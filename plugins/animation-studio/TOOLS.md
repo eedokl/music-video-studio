@@ -41,6 +41,7 @@ Legend: **required** – the plugin does not work without it · **recommended** 
 | FLUX.1 schnell fp8 (Apache 2.0) | 4 steps | painted backgrounds, comic panels, props, start images | ~7 s per image after loading | recommended (default image model) |
 | Qwen-Image-Edit 2511 fp8 Lightning (4 steps) | ComfyUI | consistent character start images (Claudia canon) from 1–2 references (`ai-video/qwen_edit.py`) | ~30 s per image, load ~9 min cold; draws two headset mics in about half the variants → `canon.py` mic check, `mic_repair.py` repair | recommended for claudia |
 | Qwen-Image 2.1 int8 + Turbo LoRA (**test model**) | ComfyUI | compare with 2511 on a shot: keeps faces, headset and wide shots better, edits more exactly (`ai-video/qwen21.py`, night-run kind `qwen21`) | ~15-25 s per image; Qwen Research License - research and evaluation only, not for published or sold films |
+| MiniMax Music 3 fp16 (MiniMax-Music3 Community License) | ComfyUI | a whole song from a caption + lyrics, German / English / mixed (`ai-video/music3.py`, guide `ai-video/references/music3.md`) | ~2.4 x the song length on 16 GB, 14.3 GB of files | optional (a song made on the machine instead of a supplied one; published songs are marked as machine-generated) |
 | Qwen-Image 2512 fp8 (+ Qwen2.5-VL 7B text encoder) | ComfyUI | lettering that must be correct inside an image (`comfy_image.py --model qwen`) | ~3× FLUX; reloads ~28 GB per image on machines with 16 GB RAM | optional |
 | SDXL Base 1.0 | ComfyUI | style LoRAs, negative prompts, img2img repaint (`comfy_image.py --model sdxl [--lora ...] [--repaint]`) | ~28 steps | optional (the watercolour repaint look itself was rejected, see below) |
 | LTX-2.3 22B distilled fp8 + Gemma-3 12B text encoder | ComfyUI | lip-sync video from start image + vocals (audio frozen via latent mask); image-to-video for B-roll | lip score r 0.92 on fast syllables, best image quality, 1280×704 | recommended (default video model) |
@@ -123,5 +124,5 @@ VRAM, 48 GB RAM, ComfyUI portable). They are not limits of the method - adjust t
 | Godot (+ Popochiu) | Games, not films – the games reuse the plugin's figures and sets. |
 | Bark (suno/bark-small) | Tried for a laugh sound effect; an ElevenLabs sound effect was preferred. |
 | rembg, insightface, Animated Drawings | Experiments (background removal, face analysis, drawing-to-animation); not part of any proven pipeline. |
-| YuE, ACE-Step 1.5, SoulX-Singer | Singing / song generation for parodies – audio, not video; planned as a separate "song-parody" skill outside this plugin. |
+| YuE, ACE-Step 1.5, SoulX-Singer | Singing / song generation – tried before MiniMax Music 3 (`ai-video/music3.py`), which is the one in the plugin. |
 | Comfy Cloud | Not needed since ComfyUI runs locally on a 16 GB GPU. |

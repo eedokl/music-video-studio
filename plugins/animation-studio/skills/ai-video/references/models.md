@@ -6,6 +6,7 @@
 | lettering in the image | Qwen-Image 2512 fp8 | ~3x FLUX | correct text; reloads ~28 GB per image on machines with 16 GB RAM |
 | character start image | Qwen-Image-Edit 2511 fp8 Lightning (4 steps) | ~20-30 s, load ~9 min cold | two refs (face + identity close-up) hold the canon best; one ref + short identity for wide shots |
 | character start image / picture edit, **test only** | Qwen-Image 2.1 int8 + Turbo LoRA, 8 steps (`qwen21.py`) | ~15-25 s, load ~2 min | Qwen Research License: research and evaluation only. Comparison below |
+| a song from lyrics (German, English, mixed) | MiniMax Music 3 fp16 (`music3.py`) | ~2.4 x the song length warm (3-min song: 7-8 min), load ~1 min | 14.3 GB of files; caption format and findings: `music3.md`; MiniMax-Music3 Community License |
 | sung shot (default) | LTX-2.3 22B distilled fp8, ia2v, one stage 1280x704 | ~150 s per 97 frames warm, load ~7 min | sharpest; mouth a bit tame; fast syllables good (r 0.92 in a test), plosives weak |
 | held note / climax | Wan2.2-S2V 14B fp8, 20 steps, 832x480 @16 fps | ~11-18 min per 4 s | most expressive mouth; drifts to profile and misses words on runs > 4 s |
 | long sung passage (12 s) | InfiniteTalk (480p, 4 chained parts) | ~19 min per 12 s | most even lip hits over long takes, holds the face (`infinitetalk.py`, chained passes) |

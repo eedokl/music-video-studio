@@ -47,7 +47,10 @@
   "minimax_h3_turbo_lora": {"file": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "folder": "loras", "loaders": ["LoraLoaderModelOnly.lora_name"], "what": "MiniMax H3 Turbo 8-step LoRA"},
   "minimax_h3_te": {"file": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "folder": "text_encoders", "loaders": ["CLIPLoader.clip_name"], "what": "Qwen3-VL 32B text encoder of H3"},
   "minimax_h3_video_vae": {"file": "minimax_h3_video_vae_int8_convrot.safetensors", "folder": "vae", "loaders": ["VAELoader.vae_name"], "what": "MiniMax H3 video VAE"},
-  "minimax_h3_audio_vae": {"file": "minimax_h3_audio_vae_fp32.safetensors", "folder": "vae", "loaders": ["VAELoader.vae_name"], "what": "MiniMax H3 audio VAE"}
+  "minimax_h3_audio_vae": {"file": "minimax_h3_audio_vae_fp32.safetensors", "folder": "vae", "loaders": ["VAELoader.vae_name"], "what": "MiniMax H3 audio VAE"},
+  "music3_dit": {"file": "minimax_music3_dit_fp16.safetensors", "folder": "diffusion_models", "loaders": ["UNETLoader.unet_name"], "what": "MiniMax Music 3 diffusion model fp16 (MiniMax-Music3 Community License: published songs marked as machine-generated)"},
+  "music3_te": {"file": "minimax_music3_text_encoder_pruned_int8_convrot.safetensors", "folder": "text_encoders", "loaders": ["CLIPLoader.clip_name"], "what": "MiniMax Music 3 language model (writes the song tokens)"},
+  "music3_vae": {"file": "minimax_music3_dav.safetensors", "folder": "vae", "loaders": ["VAELoader.vae_name"], "what": "MiniMax Music 3 audio VAE"}
  },
  "workflows": {
   "flux": {"used_by": "comfy_image.py --model flux (default); night_run kind flux", "nodes": ["CLIPTextEncode", "CheckpointLoaderSimple", "EmptySD3LatentImage", "KSampler", "SaveImage", "VAEDecode"], "files": ["flux_schnell"], "values": {"KSampler.sampler_name": "euler", "KSampler.scheduler": "simple"}},
@@ -69,7 +72,8 @@
   "infinitetalk": {"used_by": "infinitetalk.py (one pass up to 81 frames, chained passes beyond); night_run kind infinitetalk", "nodes": ["AudioEncoderEncode", "AudioEncoderLoader", "BasicScheduler", "CFGGuider", "CLIPLoader", "CLIPTextEncode", "ConditioningZeroOut", "ImageBatch", "ImageFromBatch", "ImageScale", "KSamplerSelect", "LoadAudio", "LoadImage", "LoraLoaderModelOnly", "ModelPatchLoader", "RandomNoise", "SamplerCustomAdvanced", "SaveImage", "UNETLoader", "VAEDecode", "VAELoader", "WanInfiniteTalkToVideo"], "files": ["wan21_i2v_480p", "lightx2v_i2v_lora", "umt5_xxl", "wan21_vae_bf16", "infinitetalk_patch", "wav2vec2_zh"], "values": {"BasicScheduler.scheduler": "normal", "CLIPLoader.device": "default", "CLIPLoader.type": "wan", "KSamplerSelect.sampler_name": "euler", "UNETLoader.weight_dtype": "default"}},
   "humo1.7B": {"used_by": "humo.py (default size); night_run kind humo", "nodes": ["AudioEncoderEncode", "AudioEncoderLoader", "CLIPLoader", "CLIPTextEncode", "ImageScale", "KSampler", "LoadAudio", "LoadImage", "ModelSamplingSD3", "SaveImage", "UNETLoader", "VAEDecode", "VAELoader", "WanHuMoImageToVideo"], "files": ["humo_1_7b", "umt5_xxl", "wan21_vae", "whisper_large_v3"], "values": {"CLIPLoader.device": "default", "CLIPLoader.type": "wan", "KSampler.sampler_name": "uni_pc", "KSampler.scheduler": "simple", "UNETLoader.weight_dtype": "default"}},
   "humo17B": {"used_by": "humo.py --size 17B --allow-17b", "nodes": ["AudioEncoderEncode", "AudioEncoderLoader", "CLIPLoader", "CLIPTextEncode", "ImageScale", "KSampler", "LoadAudio", "LoadImage", "LoraLoaderModelOnly", "ModelSamplingSD3", "SaveImage", "UNETLoader", "VAEDecode", "VAELoader", "WanHuMoImageToVideo"], "files": ["humo_17b", "lightx2v_i2v_lora", "umt5_xxl", "wan21_vae", "whisper_large_v3"], "values": {"CLIPLoader.device": "default", "CLIPLoader.type": "wan", "KSampler.sampler_name": "uni_pc", "KSampler.scheduler": "simple", "UNETLoader.weight_dtype": "default"}},
-  "minimax_h3": {"used_by": "minimax.py (local backend); night_run kind minimax_h3", "nodes": ["BasicGuider", "BasicScheduler", "CLIPLoader", "KSamplerSelect", "LoadAudio", "LoadImage", "LoraLoaderModelOnly", "MiniMaxH3AddGuide", "MiniMaxH3ImageToVideo", "RandomNoise", "SamplerCustomAdvanced", "SaveImage", "UNETLoader", "VAEDecode", "VAELoader"], "files": ["minimax_h3", "minimax_h3_turbo_lora", "minimax_h3_te", "minimax_h3_video_vae", "minimax_h3_audio_vae"], "values": {"BasicScheduler.scheduler": "simple", "CLIPLoader.device": "default", "CLIPLoader.type": "minimax", "KSamplerSelect.sampler_name": "res_multistep", "UNETLoader.weight_dtype": "default"}}
+  "minimax_h3": {"used_by": "minimax.py (local backend); night_run kind minimax_h3", "nodes": ["BasicGuider", "BasicScheduler", "CLIPLoader", "KSamplerSelect", "LoadAudio", "LoadImage", "LoraLoaderModelOnly", "MiniMaxH3AddGuide", "MiniMaxH3ImageToVideo", "RandomNoise", "SamplerCustomAdvanced", "SaveImage", "UNETLoader", "VAEDecode", "VAELoader"], "files": ["minimax_h3", "minimax_h3_turbo_lora", "minimax_h3_te", "minimax_h3_video_vae", "minimax_h3_audio_vae"], "values": {"BasicScheduler.scheduler": "simple", "CLIPLoader.device": "default", "CLIPLoader.type": "minimax", "KSamplerSelect.sampler_name": "res_multistep", "UNETLoader.weight_dtype": "default"}},
+  "music3": {"used_by": "music3.py (a whole song from caption + lyrics)", "nodes": ["CLIPLoader", "ConditioningZeroOut", "EmptyMiniMaxMusic3LatentAudio", "KSampler", "MiniMaxMusic3TextEncode", "SaveAudioAdvanced", "UNETLoader", "VAEDecodeAudioTiled", "VAELoader"], "files": ["music3_dit", "music3_te", "music3_vae"], "values": {"CLIPLoader.device": "default", "CLIPLoader.type": "minimax", "KSampler.sampler_name": "euler", "KSampler.scheduler": "simple", "UNETLoader.weight_dtype": "default"}}
  },
  "nodes": {
   "AudioEncoderEncode": "comfy_extras.nodes_audio_encoder",
@@ -84,6 +88,7 @@
   "ConditioningZeroOut": "nodes",
   "EmptyLTXVLatentVideo": "comfy_extras.nodes_lt",
   "EmptyLatentImage": "nodes",
+  "EmptyMiniMaxMusic3LatentAudio": "comfy_extras.nodes_minimax_music",
   "EmptySD3LatentImage": "comfy_extras.nodes_sd3",
   "FluxKontextMultiReferenceLatentMethod": "comfy_extras.nodes_flux",
   "GetICLoRAParameters": "comfy_extras.nodes_lt",
@@ -119,12 +124,14 @@
   "ManualSigmas": "comfy_extras.nodes_custom_sampler",
   "MiniMaxH3AddGuide": "comfy_extras.nodes_minimax_h3",
   "MiniMaxH3ImageToVideo": "comfy_extras.nodes_minimax_h3",
+  "MiniMaxMusic3TextEncode": "comfy_extras.nodes_minimax_music",
   "ModelPatchLoader": "comfy_extras.nodes_model_patch",
   "ModelSamplingAuraFlow": "comfy_extras.nodes_model_advanced",
   "ModelSamplingSD3": "comfy_extras.nodes_model_advanced",
   "QwenImage21Cache": "comfy_extras.nodes_qwen",
   "RandomNoise": "comfy_extras.nodes_custom_sampler",
   "SamplerCustomAdvanced": "comfy_extras.nodes_custom_sampler",
+  "SaveAudioAdvanced": "comfy_extras.nodes_audio",
   "SaveImage": "nodes",
   "SetLatentNoiseMask": "nodes",
   "SolidMask": "comfy_extras.nodes_mask",
@@ -134,6 +141,7 @@
   "UNETLoader": "nodes",
   "UnetLoaderGGUF": "custom_nodes.ComfyUI-GGUF",
   "VAEDecode": "nodes",
+  "VAEDecodeAudioTiled": "comfy_extras.nodes_audio",
   "VAEDecodeTiled": "nodes",
   "VAEEncode": "nodes",
   "VAELoader": "nodes",
