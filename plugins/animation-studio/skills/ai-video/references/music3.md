@@ -15,6 +15,7 @@ uv run "<plugin>/skills/ai-video/scripts/music3.py" --caption caption.txt --lyri
 | length | the model ends the song where the lyrics end; `--max-seconds` is only an upper limit (max. 360) |
 | trial first | `--first 4` sings the first four sections only (about a minute of song in 2-3 minutes) - judge voice and style there before the whole song |
 | seeds | another `--seed` is another performance of the same song (melody, voice colour); `--variants 2` makes two |
+| where it runs | on the machine only: MiniMax's hosted Music 3 API has taken no new users since 2026-08-20 |
 | licence | MiniMax-Music3 Community License: free commercial use below 20 million USD yearly revenue; a commercial product shows the name "MiniMax-Music3"; **a published song is marked as machine-generated** (credits, description). The licence does not say who owns the song |
 
 ## The caption
@@ -94,8 +95,12 @@ Der Chef kommt von der Messe, grinst wie'n Honigkuchenpferd,
 
 - **The text is sung complete and in order.** A German song of 57 lines (491 words, three verses, three choruses,
   bridge, two spoken interludes, spoken intro and outro) came out whole in both takes; Whisper heard every line.
-- **Single words slip**, the same ones in both takes of that song: "Tests" was sung as "Tats", "Qualität" with a
-  wrong first sound. Check a kept song word by word (song-analysis `analyze.py` aligns the sung words to the lyrics;
+  A German rap of 76 lines (619 words, 3:25) too, with every chorus repeat.
+- **Rap works**, fast lines included. A verse made of spelled abbreviations ("Ka-Pe-I, Er-O-I, das Em-Vau-Pe ...")
+  was performed letter by letter as written.
+- **Single words slip** - two or three per song, and the same ones in both takes of a song: "Tests" was sung as
+  "Tats", "Qualität" with a wrong first sound, "Excel-Makro" as "Extra-Makro"; the name "Uwe" was missed in
+  all three songs. Check a kept song word by word (song-analysis `analyze.py` aligns the sung words to the lyrics;
   read the lines it could not place) and re-roll with another seed, or respell the word.
 - **Write abbreviations the way they should sound.** "El-Ge-Te-Em" was sung as four German letters; "KI" came out
   as the English word "key" (write "Ka-I").
@@ -107,9 +112,13 @@ Der Chef kommt von der Messe, grinst wie'n Honigkuchenpferd,
   chorus) - `--max-seconds` does not stretch it.
 - **The style follows the caption, not a reference song.** The same lyrics with the style text of another song model
   give a recognisably different song. There is no "sounds like this track" input.
-- **Other voices** (a spoken male announcement, a robot voice in a song with a female lead): the lines are performed
-  at their place; whether they sound like another person has to be judged by ear for each take - the demos have one
-  singer only, so do not rely on it. A duet with two fixed singers is not something this model promises.
+- **One voice performs everything.** A caption asked for a female lead, a spoken male manager voice in intro and
+  outro and a flat robot voice in two interludes. The lines are performed at their place, but by the lead: measured
+  on the separated vocals, the "manager" speaks at the lead's pitch (176 Hz in one take, 256 Hz in the other - no
+  male voice) and the "robot" moves over 3-6 semitones instead of staying flat. The pitch also wanders from section
+  to section (176 Hz in a verse, 260-270 Hz in the chorus and the outro of the same take). Every demo song has one
+  singer. For a second person or a robot, speak those lines with the voice block and mix them over an
+  `[Instrumental]` section - do not expect a duet.
 
 ## After the song
 

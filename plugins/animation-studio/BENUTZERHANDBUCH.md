@@ -149,6 +149,12 @@ Die vollständige Liste mit Versionen steht in `TOOLS.md`. Kurzfassung:
 - **Ein KI-Modell zur Zeit.** Alle Skills teilen sich eine GPU-Sperre. Auf dem Referenzrechner (16 GB
   Grafikspeicher, 48 GB Arbeitsspeicher) passen zwei große Modelle nicht gleichzeitig hinein. Startet ein zweiter KI-Job, wartet er, bis
   der erste fertig ist. Claude löscht nie die Sperre eines anderen Jobs.
+- **Ein Lied auf dem eigenen Rechner (optional).** Haben Sie noch keinen Song, kann Claude ihn mit MiniMax Music 3
+  aus Liedtext und Stilbeschreibung erzeugen – Deutsch, Englisch oder gemischt, bis 6 Minuten. Sagen Sie zum
+  Beispiel: „Mach aus diesem Text einen Song: deutscher Pop-Rap, 96 BPM, rauchige Frauenstimme.“ Claude singt erst
+  die ersten Abschnitte zur Probe und dann das ganze Lied. Der Text wird vollständig gesungen, einzelne Wörter
+  können verrutschen. Es singt immer **eine** Stimme: kein Duett, keine zweite Sprecherstimme. Der Stil folgt der
+  Beschreibung, nicht einem Vorbild-Song. Braucht 14 GB Modelldateien in ComfyUI.
 - **Modelle sind groß** (5–25 GB je Modell) und nicht im Plugin enthalten. Claude kann den Modell-Cache auf ein
   Laufwerk mit genug Platz legen (Schlüssel `hf_home` / `torch_home`). Heruntergeladen wird nur mit Ihrer
   Zustimmung.
@@ -1146,6 +1152,8 @@ Installation (ca. 40 MB) erfolgt nur nach Ihrer Zustimmung.
 - **KI-Inhalte werden gekennzeichnet.** Claudia-Filme bekommen in den letzten 3 Sekunden einen Hinweis wie „Bilder
   und Video KI-generiert (…) – Claudia by anabology“. Der Abspann-Entwurf enthält ebenfalls einen
   KI-Hinweis und „Claudia by anabology“, wenn sie vorkommt.
+- **Ein mit MiniMax Music 3 erzeugtes Lied** muss bei Veröffentlichung als maschinell erzeugt gekennzeichnet werden;
+  ein kommerzielles Produkt nennt den Namen „MiniMax-Music3“ (Lizenz des Modells).
 - **Firmennamen nur als neutrale Schrift**, nie Logos; keine echten Politiker.
 - Brickfilme heißen nie „LEGO“-Film.
 
@@ -1198,6 +1206,7 @@ Sagen Sie einfach: „Mach weiter, wo der Render abgebrochen ist.“
 | Wörter eines 4-Minuten-Songs (Whisper large-v3, GPU) | ca. 1,5 min |
 | Gesangstrennung eines 4-Minuten-Songs (Demucs) | ca. 27 s auf der GPU, ca. 2 min auf der CPU |
 | FLUX-Bild | ca. 7 s pro Bild nach dem Laden |
+| Lied erzeugen (MiniMax Music 3) | ca. 2,4-mal die Liedlänge: 3-Minuten-Song 7–8 min; Probe von 1 min ca. 2,5 min |
 | Claudia-Nachtlauf für einen 3-Minuten-Song | ca. 4–7 Stunden |
 | Lyric-Video Endrender (3–4 min Song) | ca. 6–10 min |
 | Brickfilm mit EEVEE | ca. 0,4–0,6 s pro Bild |
