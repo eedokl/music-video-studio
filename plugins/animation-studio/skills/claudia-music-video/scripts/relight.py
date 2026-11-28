@@ -66,7 +66,7 @@ LIGHTS = {
 }
 STILL = "Photographic 35mm film still, {short}, fine film grain, shallow depth of field."
 SEEDS = [11, 23, 37, 51]                      # Nachtschicht: 11 / 23
-TAKE_DIRS = ("lipsync", "s2v", "infinitetalk", "humo", "minimax_h3", "ltx25", "moving", "broll")
+TAKE_DIRS = ("lipsync", "s2v", "infinitetalk", "humo", "minimax_h3", "ltx25", "seedance", "moving", "broll")
 ACTED = ("lipsync", "claudia_moving")
 
 

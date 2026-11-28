@@ -19,7 +19,8 @@ instrumental gaps > 2.5 s become B-roll shots; shots longer than --max-len are s
 shorter than 1.2 s merged. Techniques are drawn with the project's creative seed (creative.rng): about --lipsync share
 of the sung shots sing on camera, never three of the same in a row. --s2v: lip-sync shots with a HELD note (longest
 sung word >= 1.4 s, not in a [Speaker]/spoken part, shot <= 4.7 s) get engine "s2v", at most 15 % of the sung shots
-(~15 min GPU each). Set "engine" by hand for an emotional close-up the rule misses.
+(~15 min GPU each). Set "engine" by hand for an emotional close-up the rule misses. Engine "seedance" (hosted, paid) is
+never set here: only by hand, after the user agreed to the cost (SKILL.md, "Seedance instead of LTX").
 Framings and cameras never repeat back to back. A new seed gives a different plan; ideas recorded by the user win.
 --takes long: sung lines joined to takes of 6-9 s; --takes mixed: verses / bridge / intro long, chorus / hook short
 (project.json "short_markers"), every sung shot marked "take": "long" | "short".

@@ -359,6 +359,38 @@ def neg_multishot(s):
     return re.sub(r"\s{2,}", " ", re.sub(r"(sudden scene change|scene cut),?\s*", "", neg_lipsync(s))).strip().rstrip(",")
 
 
+SEEDANCE_RULES = "One continuous take, no cuts. No text, letters or logos anywhere; paper and screens stay blank."
+
+
+def seedance_prompt(s, wardrobe, line):
+    """Prompt of a hosted Seedance take (ai-video seedance.py, references/seedance.md): who in @Image1 sings @Audio1
+    with the lyric quoted, framing and camera, the character in full, the beats with song-time marks ([[t]] becomes
+    take seconds), who does not sing. The shot's own "seedance_prompt" replaces all of it."""
+    if s.get("seedance_prompt"):
+        return s["seedance_prompt"]
+    words = re.sub(r"\s+", " ", (line or "").replace('"', "").replace("\u201e", "").replace("\u201c", "")).strip().rstrip(",;:.")
+    cast = cast_of(s)
+    if cast is None:
+        who, subj, poss, noun, wd, others = ID_VIDEO, "she", "her", "woman", s.get("wardrobe") or wardrobe, []
+    else:
+        a = cast[0]
+        who, subj, poss, noun = a["video"] + _opts(a, s), a["subj"], a["poss"], a["noun"]
+        wd, others = _wardrobe(a, s, wardrobe), cast[1:]
+    cap = subj.capitalize()
+    head = f"The {noun} in @Image1 sings @Audio1. {cap} lip-syncs to @Audio1 exactly" + (f': "{words}".' if words else ".")
+    place = s.get("set_short") or s.get("set", "")
+    frame = (f"{s.get('framing', 'Medium shot').capitalize()}, {s.get('camera', 'locked camera on a tripod')}."
+             + (f" {place[0].upper() + place[1:]}." if place else "") + f" {cap} is {who}, wearing {wd}.")
+    if s.get("timeline"):                             # spans count from the shot start
+        beats = "\n".join(f"[[{s['from'] + float(t0):.2f}]]: {str(act).strip().rstrip('.')}." for t0, _t1, act in s["timeline"])
+    else:
+        act = (s.get("action") or "").strip().rstrip(".")
+        beats = f"{act[0].upper() + act[1:]}." if act else ""
+    quiet = "".join(f" The {b['noun']} next to {cast[0]['obj']} keeps {b['poss']} mouth closed." for b in others)
+    tail = f"Only {subj} sings.{quiet} {poss.capitalize()} mouth is closed whenever @Audio1 is silent. {SEEDANCE_RULES}"
+    return "\n\n".join(x for x in (head, frame, beats, tail) if x)
+
+
 def s2v_prompt(s, look_vid):
     cast = cast_of(s)
     if cast is not None:

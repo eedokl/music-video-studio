@@ -661,6 +661,7 @@ falschen Seite ergibt falsche Mikrofone in den meisten Startbildern.
 | `infinitetalk` | lange gesungene Passagen als ein Take statt mehrerer Schnitte |
 | `humo` / `minimax` | Rettungsversuch für Zeilen mit vielen p/b/m, bei denen LTX scheitert |
 | `ltx25` | Versuch: ein Schnitt innerhalb einer gesungenen Einstellung (6–8 s); nur auf ausdrücklichen Wunsch, braucht zusätzliche Modelldateien, die meisten Takes sind Ausschuss |
+| `seedance` | **kostenpflichtig, in der Cloud (Higgsfield):** Einstellungen, die die lokalen Modelle nicht schaffen – ganze Figur, Gehen, Requisiten, zwei Personen, bewegte Kamera beim Singen. Nur auf Ihren ausdrücklichen Wunsch; Claude nennt vor jedem einzelnen Take den Preis und wartet auf Ihr Ja |
 | B-Roll | bewegte Bilder zu den Motiven, Personen nur anonym oder von hinten |
 | `typo` | gezeichnete Typografie ohne KI (Eilmeldung, Stempel, Abfahrtstafel, Titel) |
 | `placed` | ein vorhandener Clip mit singendem Mund ohne eigenen Ton wird auf die Gesangskurve gelegt |
@@ -1234,6 +1235,11 @@ Immer gilt: **ein KI-Job zur Zeit.** Während ein Nachtlauf läuft, warten ander
 Alle Modelle laufen auf Ihrem Rechner; Songs, Präsentationen und Bilder werden nicht hochgeladen. Ausnahmen, die Sie
 kennen sollten (jeweils nur nach Rückfrage):
 
+- **Higgsfield / Seedance** (Cloud-Video für einzelne Einstellungen im Claudia-Musikvideo) ist optional und kostet
+  Credits pro Sekunde. Sie melden sich selbst mit der Higgsfield-CLI an; das Plugin liest und speichert weder
+  Zugangsdaten noch Kontostand. Startbild, Liedzeile und ein Stück der Gesangsspur verlassen den Rechner. Jeder
+  Take ist zunächst ein Probelauf mit Preisangabe und wird erst nach Ihrer Freigabe erzeugt – immer einzeln.
+  Lehnt der Dienst einen Take ab, meldet Claude das und fragt Sie, statt den Text selbst umzuformulieren.
 - **ElevenLabs** (Stimmen, Musik, Geräusche) und **MiniMax Hailuo** (Cloud-Video) sind optional. Der Schlüssel kommt
   nur aus einer Umgebungsvariable, wird nie gespeichert oder angezeigt; Texte bzw. Bilder verlassen dann den
   Rechner, und es kostet Geld. MiniMax läuft standardmäßig nur als Probelauf.

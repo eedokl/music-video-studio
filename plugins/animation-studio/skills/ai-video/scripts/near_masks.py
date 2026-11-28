@@ -4,6 +4,8 @@ pass behind people (code_cut/draw.js cuts them out with the mask).
 
 Usage (needs torch + transformers: the configured gpu_python; `--kind matte` needs onnxruntime instead):
   <gpu_python> near_masks.py <work> [--takes t1,t2] [--kind depth|matte] [--near 0.26 0.38] [--width 640]
+  <gpu_python> near_masks.py --frames <folder of frames | video> --out <folder> [--ref X Y [--ref-level V]]
+                             [--from s --to s]            masks for ANY picture (film-finish overlays.py "behind")
   From Python (any interpreter):  _studio.use("ai-video"); import near_masks; near_masks.run(work, takes=[...])
 Result: <work>/masks/<take>/0001.png ... (white, alpha = near; same numbering as frames/<take>) and
 clips.json[take]["masks"] = true. Without --takes: every take that needs one (its world or the edit has "dust", or an
@@ -12,6 +14,11 @@ overlay with "behind": true lies on one of its parts).
 --kind depth (default): Depth Anything V2 Small, every frame normalised by itself, alpha rises from --near A to B
   (0..1 of the frame's depth range). Fast (a film in about a minute on a GPU), soft edges: right for dust, haze, glow.
   Furniture in front of the person counts as near too. Takes the GPU lock.
+--ref X Y (0..1 of the frame; depth only): near = nearer than THIS spot instead of a fixed part of the depth range. The
+  spot is where an overlay hangs (a clock on the far wall): the reference is the farthest tenth of the depth values
+  in a box around it, and whatever is clearly nearer than that covers the overlay - a hand in front of the wall, also
+  when the wall is not the farthest thing in the picture. --ref-level V (0-255) fixes the level instead, for frames in
+  which the spot itself is covered. Masks of --frames are named like the frames (a video: 000001.png ...).
 --kind matte: a salient-object matting model as ONNX (config key `matte_model` or --matte-model, e.g. BRIA RMBG-1.4,
   check its licence) on the CPU, about 8 s per frame: clean edges for single shots where cards or notes fly behind
   a person. Keep it to the shots that need it.
@@ -42,6 +49,44 @@ def run(work, takes=None, kind="depth", near=(0.26, 0.38)):
     subprocess.run(cmd, check=True)
 
 
+def near_of_ref(d, ref, box=0.09, level=None):
+    """Alpha (1 = near) of a depth map d (0..255, large = near) against the spot ref = (x, y) in 0..1: the farthest
+    tenth of the values in a box around it is the wall the overlay hangs on; alpha rises over 16 depth steps from 10
+    steps nearer than that (level: a fixed depth value instead of the measured wall)."""
+    import numpy as np
+    h, w = d.shape
+    r = max(2, int(box * w))
+    x, y = int(ref[0] * w), int(ref[1] * h)
+    wall = float(np.percentile(d[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1], 10)) if level is None else float(level) - 18
+    return 1.0 - np.clip((wall + 26 - d) / 16, 0, 1)
+
+
+def source_frames(src, t_from=None, t_to=None):
+    """(name, PIL image) of every frame: a folder of pictures, or a video (optionally a time range)."""
+    from PIL import Image
+    src = Path(src)
+    if src.is_dir():
+        files = sorted(f for f in src.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg"))
+        if not files:
+            raise SystemExit(f"{src} holds no pictures")
+        for f in files:
+            yield f.stem + ".png", Image.open(f).convert("RGB")
+        return
+    from encoding import video_size
+    w, h = video_size(src)
+    cmd = [config.need("ffmpeg"), "-v", "error"]
+    cmd += (["-ss", str(t_from)] if t_from else []) + ["-i", str(src)] + (["-t", str(t_to - (t_from or 0))] if t_to else [])
+    p = subprocess.Popen(cmd + ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    k = 0
+    while True:
+        raw = p.stdout.read(w * h * 3)
+        if len(raw) < w * h * 3:
+            break
+        k += 1
+        yield f"{k:06d}.png", Image.frombytes("RGB", (w, h), raw)
+    p.wait()
+
+
 def needed(edit):
     """Takes that carry dust or an overlay with "behind": true."""
     out = []
@@ -57,7 +102,14 @@ def needed(edit):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("work")
+    ap.add_argument("work", nargs="?", help="code-cut work folder (edit.json, frames/, clips.json) - or use --frames")
+    ap.add_argument("--frames", help="any folder of pictures or a video instead of a work folder (needs --out)")
+    ap.add_argument("--out", help="mask folder for --frames")
+    ap.add_argument("--ref", type=float, nargs=2, metavar=("X", "Y"),
+                    help="depth: near = nearer than this spot of the frame (0..1), e.g. where an overlay hangs")
+    ap.add_argument("--ref-level", type=float, help="with --ref: a fixed depth value 0-255 instead of the measured spot")
+    ap.add_argument("--from", dest="t_from", type=float, help="--frames with a video: from this second")
+    ap.add_argument("--to", dest="t_to", type=float)
     ap.add_argument("--takes", help="comma separated take names (default: every take with dust or a 'behind' overlay)")
     ap.add_argument("--kind", default="depth", choices=["depth", "matte"])
     ap.add_argument("--near", type=float, nargs=2, default=[0.26, 0.38], metavar=("A", "B"),
@@ -65,14 +117,21 @@ def main():
     ap.add_argument("--width", type=int, default=640, help="mask width in pixels (default 640)")
     ap.add_argument("--matte-model", help="ONNX matting model for --kind matte (default: config key matte_model)")
     a = ap.parse_args()
-    work = Path(a.work)
-    edit = json.loads((work / "edit.json").read_text(encoding="utf-8"))
-    clips_file = work / "clips.json"
-    clips = json.loads(clips_file.read_text(encoding="utf-8"))
-    takes = a.takes.split(",") if a.takes else needed(edit)
-    if not takes:
-        print('no take needs a mask (no "dust", no overlay with "behind": true)')
-        return 0
+    if bool(a.frames) == bool(a.work) or (a.frames and not a.out):
+        raise SystemExit("give a work folder, or --frames <folder | video> with --out <mask folder>")
+    if a.ref and a.kind != "depth":
+        raise SystemExit("--ref works on the depth map: use --kind depth")
+    if a.frames:
+        takes = [None]
+    else:
+        work = Path(a.work)
+        edit = json.loads((work / "edit.json").read_text(encoding="utf-8"))
+        clips_file = work / "clips.json"
+        clips = json.loads(clips_file.read_text(encoding="utf-8"))
+        takes = a.takes.split(",") if a.takes else needed(edit)
+        if not takes:
+            print('no take needs a mask (no "dust", no overlay with "behind": true)')
+            return 0
     import numpy as np
     from PIL import Image
 
@@ -89,6 +148,8 @@ def main():
         def alpha(img):
             d = np.asarray(pipe(img)["predicted_depth"].squeeze().float().cpu().numpy(), dtype=np.float32)   # large = near
             d = (d - d.min()) / (d.max() - d.min() + 1e-6)
+            if a.ref:
+                return near_of_ref(d * 255, a.ref, level=a.ref_level)
             return np.clip((d - a.near[0]) / max(a.near[1] - a.near[0], 1e-3), 0, 1)
     else:
         model = a.matte_model or config.get("matte_model")
@@ -105,23 +166,27 @@ def main():
             return (y - y.min()) / max(float(y.max() - y.min()), 1e-6)
 
     for take in takes:
-        src = work / "frames" / take
-        files = sorted(src.glob("*.jpg"))
-        if not files:
-            raise SystemExit(f"frames/{take} has no frames")
-        dst = work / "masks" / take
+        if take is None:                                  # --frames: any folder of pictures or a video
+            frames, dst = source_frames(a.frames, a.t_from, a.t_to), Path(a.out)
+        else:
+            files = sorted((work / "frames" / take).glob("*.jpg"))
+            if not files:
+                raise SystemExit(f"frames/{take} has no frames")
+            frames, dst = ((f.stem + ".png", Image.open(f).convert("RGB")) for f in files), work / "masks" / take
         dst.mkdir(parents=True, exist_ok=True)
-        t0 = time.time()
-        for f in files:
-            img = Image.open(f).convert("RGB")
+        t0, count = time.time(), 0
+        for name, img in frames:
             h = round(a.width * img.height / img.width)
             al = Image.fromarray((alpha(img) * 255).astype(np.uint8)).resize((a.width, h), Image.BILINEAR)
             m = Image.new("RGBA", (a.width, h), (255, 255, 255, 0))
             m.putalpha(al)
-            m.save(dst / (f.stem + ".png"))
-        clips.setdefault(take, {})["masks"] = True
-        clips_file.write_text(json.dumps(clips, ensure_ascii=False), encoding="utf-8")
-        print(f"{take}: {len(files)} masks ({a.kind}) in {time.time() - t0:.1f} s", flush=True)
+            m.save(dst / name)
+            count += 1
+        if take is not None:
+            clips.setdefault(take, {})["masks"] = True
+            clips_file.write_text(json.dumps(clips, ensure_ascii=False), encoding="utf-8")
+        print(f"{take or a.frames}: {count} masks ({a.kind}{', against the spot ' + str(a.ref) if a.ref else ''}) "
+              f"in {time.time() - t0:.1f} s", flush=True)
     return 0
 
 

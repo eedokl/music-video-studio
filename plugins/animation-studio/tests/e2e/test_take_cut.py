@@ -3,9 +3,11 @@ moves 4 px per frame) - natural pieces, a seam inside a take, a soft slow-down, 
 then the reports (freezes, seams, trace), a part of the film, the fit crop, the takes' own sound and the refusals."""
 import subprocess
 
-from common import FPS, Fail, Test, expect, expect_film, ffmpeg, has_audio, need, script, tone, video_frames, write_json
+from common import (FPS, Test, audio_samples, expect, expect_film, ffmpeg, first_loud, has_audio, loudest, need,
+                    read_json, script, tone, video_frames, write_json)
 
 CUT = script("film-finish", "take_cut.py")
+FX = script("film-finish", "take_fx.py")
 W, H, STEP, BAR = 480, 180, 4, 40          # an even step: 4:2:0 video places the bar on even pixels only
 
 
@@ -109,8 +111,35 @@ def run_take_cut(ctx):
         r = ctx.uv(CUT, "cut", d / "bad.json", check=False)
         expect(r.returncode == 2 and word in r.stdout, f"a wrong list must stop with exit 2 and '{word}':\n{r.stdout[-600:]}")
     expect(not (d / "bad.mp4").exists(), "a refused list still wrote a film")
+    # the effects track: each take's noises on film time with the same cut, retimed pieces silent, chosen windows only
+    (d / "fx").mkdir()
+    for name, bursts in (("a", [1.0]), ("b", [0.5, 3.2])):       # 3.2 s of take b lies in the raw (retimed) piece
+        expr = "+".join(f"0.5*sin(2*PI*2000*t)*between(t\\,{x}\\,{x + 0.3})" for x in bursts)
+        ctx.ff("-f", "lavfi", "-i", f"aevalsrc={expr}:s=48000:d=4", "-ac", "2", d / "fx" / f"{name}.wav")
+    out = ctx.uv(FX, "build", d / "takes_cut.json").stdout
+    expect("5 pieces with their effects, 2 retimed piece(s) silent" in out, f"take_fx.py build:\n{out}")
+    fx = audio_samples(d / "fx_all.wav")
+    expect(abs(len(fx) / 48000 - 7.0) < 0.02, f"fx_all.wav is {len(fx) / 48000:.2f} s, the film 7.00 s")
+    t_a, t_b = first_loud(fx, 48000, 3000), first_loud(fx, 48000, 3000, 2.0)
+    expect(t_a is not None and abs(t_a - 19 / 24) < 0.03, f"the noise of take a (take second 1.0 = film frame 19) sits at {t_a}")
+    expect(t_b is not None and abs(t_b - 4.5) < 0.03, f"the noise of take b sits at {t_b}, expected 4.5 s")
+    expect(loudest(fx, 48000, 5.9, 7.0)[1] < 300, "a retimed piece must stay silent in the effects track")
+    out = ctx.uv(FX, "candidates", d / "takes_cut.json").stdout
+    wins = read_json(d / "fx_windows.json")
+    expect(len(wins) == 2 and not any(w["on"] for w in wins) and wins[0]["from"] <= 0.8 <= wins[0]["to"] and "nobody listened" in out,
+           f"candidates: expected the two noises as windows, all switched off:\n{out}")
+    r = ctx.uv(FX, "mix", d / "takes_cut.json", check=False)
+    expect(r.returncode != 0 and "switched on" in r.stdout, "mix with every window off must refuse")
+    wins[0]["on"] = True
+    write_json(d / "fx_windows.json", wins)
+    ctx.uv(FX, "mix", d / "takes_cut.json", "--film", film)
+    pick = audio_samples(d / "fx_pick.wav")
+    level = loudest(pick, 48000, 0.7, 1.2)[1] / loudest(fx, 48000, 0.7, 1.2)[1]
+    expect(0.2 < level < 0.3, f"a window at -12 dB should play at a quarter of the level, got {level:.2f}")
+    expect(loudest(pick, 48000, 4.0, 5.2)[1] < 100, "a window that is switched off plays")
+    expect_film(ctx, d / "takes_cut_fx.mp4", 168)
     ctx.note(f"168 frames exact, pieces of one take joined on the frame, soft piece steps {min(steps):.2f}..{max(steps):.2f}, "
-             f"raw piece doubled, 1 jump + 4 smooth seams, part and fit cuts, 3 refusals")
+             f"raw piece doubled, 1 jump + 4 smooth seams, part and fit cuts, 3 refusals; effects track on film time, 1 of 2 windows mixed")
 
 
-TESTS = [Test("film-finish-take-cut", run_take_cut, about="take_cut.py: frame-exact cut from takes, soft / raw retime, seam reports")]
+TESTS = [Test("film-finish-take-cut", run_take_cut, about="take_cut.py: frame-exact cut from takes, soft / raw retime, seam reports; take_fx.py effects track")]

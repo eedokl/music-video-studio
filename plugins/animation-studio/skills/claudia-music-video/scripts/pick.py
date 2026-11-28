@@ -114,7 +114,7 @@ def done(files):
     return [f for f in files if ".part." not in f.name and ".encoding." not in f.name]
 
 
-OTHER_ENGINES = ("s2v", "infinitetalk", "humo", "minimax_h3", "ltx25")       # ai/<folder> of the non-LTX-2.3 takes
+OTHER_ENGINES = ("s2v", "infinitetalk", "humo", "minimax_h3", "ltx25", "seedance")       # ai/<folder> of the non-LTX-2.3 takes
 
 
 def multishot_faults(c, meta, q, s):

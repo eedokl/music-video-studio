@@ -30,6 +30,11 @@ project.json:
            place: top_right, top_left, top, middle; a gag already shown >= 0.5 s is replaced on its spot instead).
   gags with pictures: {"word": "chips", "icon": "chip"} (built in: money, chip, kiss, heart, arrow_up, arrow_down,
            star, bolt) or {"word": "...", "image": "gags/laugh.png", "text": "HA!"} (own PNG, optional word under it)
+  gags behind people: {"word": "five", "image": "gags/clock.png", "place": "top_left", "behind": true} - the gag is cut
+           out wherever something in the picture is nearer than the spot it hangs on (a hand passes in front of the
+           clock on the wall). Needs masks/<section>/*.png (alpha = near), one per frame of the section, from ai-video
+           near_masks.py --frames scenes/<section> --out masks/<section> --ref <x> <y>; without them the gag is drawn
+           in front and a note says so.
 Output: overlays/<section>.mov (PNG codec with alpha, frame 0 = section start), events in analysis/gags.json.
 Usage: uv run overlays.py <section> [--project .]
 """
@@ -39,7 +44,7 @@ import math
 import subprocess
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 import _studio  # noqa: E402
 _studio.use("song-analysis")
@@ -97,7 +102,7 @@ def gag_events(P, S, E, words, section=None):
                         place = free[0]
                     out.append({"t": round(w["t"], 3), "text": r.get("text", ""), "color": r.get("color", "#ffd23f"),
                                 "icon": r.get("icon"), "image": str(P.path(r["image"])) if r.get("image") else None,
-                                "place": place, "duration": dur, "word": w["word"],
+                                "place": place, "duration": dur, "word": w["word"], "behind": bool(r.get("behind")),
                                 "size": int(r.get("size", P.get("gag_size", 64)) * P.scale)})
                     last[key] = w["t"]
                 break
@@ -355,6 +360,13 @@ def main():
     out = P.dir / "overlays" / f"{a.section}.mov"
     out.parent.mkdir(exist_ok=True)
     n = round((E - S) * fps)
+    back = [g for g in gags if g.get("behind")]
+    masks = sorted((P.dir / "masks" / a.section).glob("*.png")) if back else []
+    if back and len(masks) < n:
+        cx, cy = PLACES.get(back[0]["place"], (0.5, 0.2))
+        print(f'note: {len(back)} gag(s) with "behind": true are drawn IN FRONT - masks/{a.section}/ has {len(masks)} of {n} '
+              f"masks. Make them: ai-video near_masks.py --frames scenes/{a.section} --out masks/{a.section} --ref {cx} {cy}")
+        masks = []
     p = subprocess.Popen([ffmpeg(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(fps),
                           "-i", "-", "-c:v", "png", "-pix_fmt", "rgba", str(out)], stdin=subprocess.PIPE)
     empty = Image.new("RGBA", (W, H), (0, 0, 0, 0)).tobytes()
@@ -364,14 +376,20 @@ def main():
             p.stdin.write(empty)
             continue
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        if masks and any(g["t"] <= t <= g["t"] + g["duration"] for g in back):
+            for g in back:                                # drawn first, then cut out where the picture is nearer
+                draw_gag(img, g, t)
+            near = Image.open(masks[i]).convert("RGBA").getchannel("A").resize((W, H), Image.BILINEAR)
+            img.putalpha(ImageChops.multiply(img.getchannel("A"), ImageChops.invert(near)))
         draw_lyrics(img, lines, t, f_text, beats)
         for g in gags:
-            draw_gag(img, g, t)
+            if not (masks and g.get("behind")):
+                draw_gag(img, g, t)
         p.stdin.write(img.tobytes())
     p.stdin.close()
     p.wait()
     print(f"-> {out.relative_to(P.dir)}: {n} frames, {len(gags)} gags ({', '.join(g['text'] for g in gags) or '-'}), "
-          f"lyric lines {len(lines)}")
+          f"lyric lines {len(lines)}" + (f", {len(back)} gag(s) behind what is near" if masks else ""))
 
 
 if __name__ == "__main__":

@@ -10,6 +10,11 @@ slow spots stretched softly (`take_cut.py` of the film-finish block). Found on o
 and name the price first. One take, look at it, then the next: never a run over many takes without a release.**
 Nothing about the account (login, keys, balance) belongs in a project file, a prompt or this plugin.
 
+**In this plugin:** `seedance.py` of this block makes the takes from `<work>/seedance/takes.json` (`cost`, `make`,
+`keep`, `probe`, `upscale`, `list`). `make` takes one take and is a dry run that prints the job and its price; it
+sends only with `--send --confirm-credits <that price>`. In claudia-music-video a shot gets it with
+`"engine": "seedance"`. The rest of this page is what the script cannot know for you.
+
 ## The CLI
 
 `@higgsfield/cli` (npm, global). The user logs in once with `higgsfield auth login` and picks the workspace.
@@ -127,7 +132,8 @@ letters or logos anywhere; paper and screens stay blank."
 Each take has its own sound track: the voice sung again plus the noises of the action (paper, steps, a phone).
 Splitting the voice off leaves a usable effects track, but Seedance invents a beat in some takes, which lands in
 it. So never mix a whole track: let only chosen windows through, high-passed, and start them quiet (the first
-levels were about 12 dB too loud). Slowed pieces stay silent - a stretched noise sounds wrong.
+levels were about 12 dB too loud). Slowed pieces stay silent - a stretched noise sounds wrong. film-finish
+`take_fx.py` does this on the cut list of `take_cut.py`: `split`, `build`, `candidates`, then the user's choice, `mix`.
 
 ## The cut
 
@@ -135,6 +141,8 @@ Every "jump" the viewer found was the cut, never the take. `take_cut.py` of the 
 pieces on the film's frame grid, pieces of one take joined on frame numbers, retimes on whole source frames with
 `fps=24:round=up`, never a piece padded with its last frame, the frame count checked after every cut. Before
 showing a cut run its `seams` and `freezes` reports; `trace` shows which take frame every film frame is.
+Overlays that must pass behind a person (a clock on the wall behind her hand): gag key `"behind": true` in
+film-finish `overlays.py`, with masks from `near_masks.py --frames ... --ref x y` of this block.
 
 ```
 uv run "<plugin>/skills/film-finish/scripts/take_cut.py" cut takes_cut.json

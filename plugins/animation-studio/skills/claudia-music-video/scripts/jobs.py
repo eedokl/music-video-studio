@@ -14,6 +14,9 @@ Per shot (project.json "sections"):
                   plosive-heavy lines where LTX measures weak; both rejected as default - static face / robotic body)
                   engine "ltx25" = LTX-2.5 clips with a CUT inside the shot (experimental, 6-8 s; the shot's "cuts":
                   [{"framing": "frontal medium shot from the waist up", "action": "..."}], 3 seeds, "ltx25_seeds")
+                  engine "seedance" = a hosted, PAID Seedance take (ai-video seedance.py): the start images are made
+                  here as usual, but NO clip job goes into jobs.json - the night run never generates it. The shot is
+                  written to seedance/takes.json; each take is made one at a time with the user's release.
   broll           FLUX stills (variants) -> pick -> LTX-2.3 "moving still" on the instrumental (no singing)
   claudia_moving  Qwen start images -> canon pick -> LTX-2.3 moving on the instrumental (she acts, does not sing)
   typo            no AI job: NEWSFLASH / stamps / departure board / title drawn by render_shots (typo.py)
@@ -118,7 +121,33 @@ def seed_tag(seed, default, P=None, folder=None, shot=None):
     return f"_sd{seed}"
 
 
-TAKE_DIRS = ("lipsync", "s2v", "infinitetalk", "humo", "minimax_h3", "ltx25", "moving")
+def seedance_takes(P, hosted, vocals, only):
+    """Write the shots with engine "seedance" to seedance/takes.json (ai-video seedance.py) and print what they would
+    cost. Nothing is generated here or in the night run: every take is made one at a time with the user's release."""
+    f = P.dir / "seedance" / "takes.json"
+    cfg = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    cfg.setdefault("vocals", rel(P, vocals))
+    cfg.setdefault("deliver", "ai/seedance")
+    if (P.analysis / "song_sheet.json").exists():
+        cfg.setdefault("sheet", rel(P, P.analysis / "song_sheet.json"))
+    shots = {s["name"]: s for s in P.sections()}
+    takes = {}
+    for k, v in (cfg.get("takes") or {}).items():     # hand-made takes stay; a shot that left the engine goes
+        if k not in shots or shots[k].get("engine") == "seedance" or v.get("shot") != k:
+            takes[k] = v
+    takes.update(hosted)
+    cfg["takes"] = takes
+    f.parent.mkdir(exist_ok=True)
+    f.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    if hosted:
+        secs = sum(max(4, int(-(-(h["to"] - h["from"] + 0.2) // 1))) for h in hosted.values())
+        print(f'engine "seedance": {len(hosted)} shot(s) ({", ".join(sorted(hosted))}) -> seedance/takes.json. HOSTED AND PAID: '
+              f"about {secs} s of drafts, roughly {3 * secs} credits per round of takes (estimate at 3 credits per second; "
+              "the exact price: ai-video seedance.py cost). The night run does not make them. Ask the user, then one take "
+              "at a time: seedance.py make <project> <shot> (dry run) and, with their OK, --send --confirm-credits <price>.")
+
+
+TAKE_DIRS = ("lipsync", "s2v", "infinitetalk", "humo", "minimax_h3", "ltx25", "seedance", "moving")
 
 
 def keep_old(P, shots, tag):
@@ -321,6 +350,7 @@ def main():
 
     mic_tries = max(1, min(3, int(P.get("mic_tries", 2))))
     n_added = 0
+    hosted = {}                                       # shots with engine "seedance": never part of the night run
     sf = P.dir / "selection.json"
     sj = json.loads(sf.read_text(encoding="utf-8")) if sf.exists() else {}
     sel_start = dict(sj.get("start") or {}, **((sj.get("manual") or {}).get("start") or {}))
@@ -410,6 +440,11 @@ def main():
                     pr["lipsync_plain"] = lp_a
                     problems += [f"{name} lipsync (plain): {e}" for e in claudia.check(lp_a, "lipsync", s)]
                 n_ltx = nseed if s.get("engine", "ltx") == "ltx" else 1      # s2v/infinitetalk: + 1 LTX seed
+                if s.get("engine") == "seedance":             # hosted and paid: no clip job, the user releases each take
+                    n_ltx = 0
+                    xp = pr["seedance"] = claudia.seedance_prompt(s, wardrobe, line)
+                    hosted[name] = {"shot": name, "from": s["from"], "to": s["to"], "prompt": xp,
+                                    **({"image": rel(P, P.path(s["start_image"]))} if s.get("start_image") else {"pick": name})}
                 if mode == "mixed" and s.get("engine", "ltx") == "ltx" and not a.seeds:
                     n_ltx = max(n_ltx, 4)                     # a real A/B: 2 seeds of each prompt
                 if s.get("engine", "ltx") != "ltx" and dur > clips.ltx_seconds(max_frames, speed, 0.25):
@@ -567,6 +602,10 @@ def main():
     if any(j["kind"] == "qwen21" for j in jobs):      # test model: its own phase after 2511 (the headset edit needs the
         d["phases"].insert(2, "qwen21")               # 2511 picture); the pick runs once, after the last picture phase
         d["hooks"]["after:qwen21"] = d["hooks"].pop("after:qwen_edit")
+    if hosted or (P.dir / "seedance" / "takes.json").exists():
+        seedance_takes(P, hosted, vocals, only)
+    d["hosted"] = [{"shot": s["name"], "engine": "seedance"} for s in P.sections()   # all of them, also with --only
+                   if s.get("engine") == "seedance" and s["technique"] == "lipsync"]
     n_new = len(jobs)
     d = merged(P.dir / "jobs.json", d, only, "jobs")
     jobs = d["jobs"]

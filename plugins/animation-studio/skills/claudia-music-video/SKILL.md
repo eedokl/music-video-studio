@@ -99,6 +99,28 @@ close-up) and `claudia_v2`; ask the user before adding a figure (it is their fac
 | `infinitetalk` | long sung passages (one take instead of several cuts, chained 81-frame passes) or held notes where the start image must stay | ~80 s per second of video, 832x480 @25 fps; + 1 LTX seed when <= 4.7 s |
 | `ltx25` (LTX-2.5) | experimental, by hand only: ONE cut inside a sung shot of 6-8 s (few takes are usable - tell the user before the run) - add `"cuts": [{"framing": "frontal medium shot from the waist up", "action": "..."}]`; frontal and medium or closer after the cut (jobs.py refuses wide / profile); needs extra model files (ai-video `references/multishot.md`) | ~5 min per seed, 3 seeds (`ltx25_seeds`); pick.py rejects a missing or extra cut, a lost streak, a second hair clip |
 | `humo` / `minimax` | rescue for plosive-heavy lines where LTX measured ~0 (HuMo 1.7B / local MiniMax H3); both rejected as default (static face / robotic body) | HuMo ~130 s, H3 ~42 s per second of video (H3 renders >= 5.2 s); + 1 LTX seed, the measurement picks |
+| `seedance` (Seedance 2.5 on Higgsfield, **hosted and paid**) | by hand only, never set by plan.py, and only after the user said yes to paying: shots the local models do not reach - full body, walking, props, a second person, a moving camera while she sings. Up to about 8 s and one lyric line per take | about 3 credits per second for a 480p draft, a few takes per shot; start image, lyric and a piece of the vocal leave the machine. No night-run job: see below |
+
+**Seedance instead of LTX - when, and how it runs.** LTX-2.3 stays the default: it is free, runs at night without
+anyone, and keeps time to the frame because the vocal is anchored. Offer Seedance when the user wants what LTX does
+not deliver in this film - she walks through the room, handles things, the camera travels, two people act together -
+and accepts that it costs credits and that the film is then made in the cut: Seedance sings the line again, so takes
+come 0.2-0.6 s early or late, and long held words and pauses are sung too fast.
+- Set `"engine": "seedance"` on those shots. `jobs.py` makes their start images as usual, writes them to
+  `seedance/takes.json`, prints an estimate, and puts **no clip job** into jobs.json; the night run names them and
+  makes nothing. A shot's own `"seedance_prompt"` replaces the built prompt (`[[song second]]` marks become take
+  seconds).
+- **Every take needs the user's release.** Name the price, ask, make ONE take, show it, then the next:
+  `uv run "${CLAUDE_PLUGIN_ROOT}/skills/ai-video/scripts/seedance.py" make <project> s05` is a dry run that prints the
+  job and its price; only `--send --confirm-credits <that price>` generates. Never loop over the shots.
+- A job rejected by the service (`nsfw`: its audio check gives no reason) is reported and not retried. Do not
+  reword a prompt or a lyric to get it through: tell the user, offer `seedance.py probe` (other boundaries for the
+  piece of the vocal) or a silent take, and let them decide.
+- A finished take lands in `ai/seedance/` with its clip json, so `takes.py` and `pick.py` see it next to the LTX
+  takes. A film made mostly of Seedance takes is cut with film-finish `take_cut.py` (offset per take, soft
+  slow-downs, seam reports) instead of `render_shots.py`; upscale only the takes the cut uses
+  (`seedance.py upscale`, again with a release).
+- Read ai-video `references/seedance.md` before the first take: costs, lip-sync limits, prompt traps.
 
 Why S2V by default for held notes: in the Europe 2031 studio film (same rule) V3 kept S2V in 5 of 6 such shots
 (lip scores 0.63 / 0.53 / 0.40 / 0.39; one with ~0 was still chosen for its expression, one switched to LTX); in the

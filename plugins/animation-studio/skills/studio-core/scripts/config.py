@@ -50,6 +50,7 @@ PROGRAMS = {  # key: (names on PATH, required?, what for)
     "node": (["node"], False, "three.js renders (lyric videos, multiplane, comic flight)"),
     "browser": (["chrome", "msedge", "chromium"], False, "headless browser for three.js renders"),
     "realesrgan": (["realesrgan-ncnn-vulkan"], False, "upscaling painted panels and slide figures"),
+    "higgsfield": (["higgsfield"], False, "hosted Seedance takes (ai-video seedance.py; paid, the user logs in)"),
 }
 
 # settings that are not programs (folders, URLs, command lines, lists) - known keys for check_tools --set

@@ -511,6 +511,13 @@ def main():
               "check_tools.py --set comfy_dir=<folder> or environment variable COMFY_DIR - nothing will be deleted",
               flush=True)
     order = R.d.get("phases") or list(MODEL)
+    if R.d.get("hosted"):                             # paid takes of a hosted service: never made by a night run
+        line = ("NOT part of this run (hosted, paid - one take at a time with the user's release, ai-video seedance.py): "
+                + ", ".join(f"{h.get('shot')} ({h.get('engine')})" for h in R.d["hosted"]))
+        if a.dry_run or a.status:
+            print("[night_run] " + line, flush=True)
+        else:
+            R.log(line)
     want = [p for p in a.phases.split(",") if p] or order
     only = [x for x in a.only.split(",") if x]
     jobs = [j for j in R.d["jobs"] if not only or any(j["id"].startswith(o) for o in only)]
