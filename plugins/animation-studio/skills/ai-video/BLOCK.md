@@ -116,3 +116,4 @@ uv run "<plugin>/skills/ai-video/scripts/preflight.py" --list               # wo
 
 Models, timings and the comparison of lip-sync models: `references/models.md`.
 Night-run job format and the selection hand-off: `references/night-run.md`.
+Seedance 2.5 on Higgsfield (hosted, paid per second; ask the user before every job): the CLI, what it costs, the lip-sync limits, the audio check, prompts: `references/seedance.md`. The cut for such takes: film-finish `take_cut.py`.

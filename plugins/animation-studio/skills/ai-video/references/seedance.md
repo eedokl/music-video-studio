@@ -1,0 +1,141 @@
+# Seedance 2.5 on Higgsfield: sung takes from a start image and a piece of the vocal
+
+A hosted model, paid per second in credits. It makes takes that the models on the machine do not reach: full
+body, walking, props, a second person, a moving camera - with the character singing. It does not keep time as
+exactly as an audio-anchored local model, so the film is made in the cut: short takes, each placed by ear and eye,
+slow spots stretched softly (`take_cut.py` of the film-finish block). Found on one whole film (4 min, 51 takes,
+2026-11-28); the numbers below are from that film.
+
+**Every job costs credits. Ask the user before every new generation - an image, a take, a probe, an upscale -
+and name the price first. One take, look at it, then the next: never a run over many takes without a release.**
+Nothing about the account (login, keys, balance) belongs in a project file, a prompt or this plugin.
+
+## The CLI
+
+`@higgsfield/cli` (npm, global). The user logs in once with `higgsfield auth login` and picks the workspace.
+
+- **Call the real binary from a script**: `<npm root -g>/@higgsfield/cli/vendor/hf.exe` (find it next to the
+  `higgsfield` shim: `<shim folder>/node_modules/@higgsfield/cli/vendor/`). The `.cmd` shim goes through cmd.exe,
+  which mangles a prompt of several lines.
+- **A value that starts with `@` is read as a JSON file.** Prompts start with `@Image1`, so every prompt is written
+  to a file as one JSON string (`json.dumps(text)`) and passed as `--prompt @takes/01_prompt.json`. Paths are
+  relative to the folder the CLI runs in.
+- `generate cost <model> <the same options>` is free and gives the price of exactly that job.
+  `generate create <model> ... --wait --wait-timeout 30m --wait-interval 10s --json` waits and prints the job as
+  JSON: `status`, `id`, `result_url` (download it at once).
+- Unlimited plans do not apply through the CLI: every job is charged.
+
+```
+hf generate create seedance_2_5 --mode omni_reference --prompt @takes/07_prompt.json --duration 4
+   --resolution 720p --aspect_ratio 16:9 --generate_audio true --draft true
+   --start-image start/07.png --audio-references audio/07_voc.wav
+```
+
+With `omni_reference` the start image is `@Image1` in the prompt, further `--image-references` are `@Image2`, ...;
+the piece of the vocal is `@Audio1`.
+
+## What it costs
+
+| Job | Credits |
+|---|---|
+| Seedance 2.5 draft (`--draft true`; comes out at 480p whatever `--resolution` says) | 3 per second |
+| Seedance 2.5 at 720p, no draft | 7 per second |
+| a draft made final (`--draft_job_id <id>`) | 16 per second: **always 1080p (or 4K)** - there is no 720p final of a draft, the server overwrites the request |
+| `seedance_2_0_mini`, 4 s at 480p | 2 per take (for probing the audio check) |
+| GPT Image 2.6 (`gpt_image_2_6`), one start image | 2 (`--batch_size 2` charges two jobs, `--wait` returns one) |
+| `bytedance_video_upscale` to 1080p, standard | about 0.2 per second (pro: about 2 per second) |
+
+`generate cost` shows the price of a final only when `--draft_job_id` is part of the estimate. Durations are whole
+seconds, 4 at least.
+
+**The route that paid off: draft at 480p, then the upscale.** Draft + final is 19 credits per second; draft + upscale
+is 3.2. The upscale (`--video-references <job id or file> --resolution 1080p --model_version standard --preset aigc
+--fps 24`) returned the same number of frames at 1918x1080; a take made on Higgsfield is passed by its job id (no
+upload). The pro version hardened the skin and made the character look older - compare both on one take before
+choosing. A fresh 720p job instead of the draft is a new random take, not a better copy of the draft.
+Cut the film from the drafts first; upscale only the takes the cut uses, then cut the same list again from the
+upscaled files (`take_cut.py --picture-root`).
+
+## Lip sync
+
+Seedance does not play the reference: it **sings it again** into its own sound track, and the mouth follows that
+track. So the take is in time only as far as the new performance is.
+
+- **The piece of the vocal is exactly as long as the take.** A shorter piece is stretched over the take: 2.4 s of
+  singing in a 4 s take put the last word 1.3 s late. Let the piece run on into the next words, name those words in
+  the prompt ("after that @Audio1 runs on and she keeps lip-syncing: ..."), and cut before them. With that, 4 s
+  takes came out exact to under 0.1 s.
+- **One lyric line per take.** Two-line takes of 6-8 s stuttered or repeated words in the second half.
+- **Up to about 8 s is safe.** 7 s: exact. 14 s: a constant 0.67 s early (usable: slide it in the cut). 15 s: drifts
+  by 0.3-0.9 s - unusable. Takes of 4-6 s still come 0.2-0.4 s early or late (constant); about one in four needs
+  another take.
+- **Long held words and pauses are sung too fast** ("raus", "Polonaise", a rest between two sentences; whole slow or
+  spoken passages are compressed). Fix it in the cut with a soft speed change: the piece enters and leaves at normal
+  speed and is slowest in the middle. A hard switch to slow motion reads as a stop.
+- Start the piece about 0.2 s before the first word, so a take that comes early still has it.
+- A line that never syncs (three tries): let the character be silent and give the eye something else to do, or
+  split the line into two takes. A dedicated 4 s take for just the flagged words, started from a frame of the running
+  take, came out exact where a slow-down looked bad - but it can also look worse than the soft slow-down: show both.
+- Measure on the **picture**: the mouth curve of the take (`mouth.py curve`) against the level of the vocal, per take.
+  Comparing sound tracks alone (speech recognition on the take against the song) cannot see a picture that runs
+  ahead. Word stamps on held notes are unreliable. Viewers see 0.3 s: do not pass such a take as "usable".
+- In slow passages the mouth leads the take's own sound by about 0.3 s: place the picture 0.3 s later there.
+
+## The audio check: status `nsfw`
+
+A job can end with `status: "nsfw"` and nothing else: Higgsfield gives no reason. A rejected job is refunded
+(`ip_detected` likewise; an unchanged retry of that one passed).
+
+- **The piece of audio itself is checked.** A harmless prompt plus 2 s of the isolated voice was rejected; the same
+  image with stage directions and no audio passed; the written lyric without audio passed. Speech recognition heard
+  nothing offensive in the piece.
+- The check judges the whole piece and flips when its start or end moves by 0.2 s. What worked: other boundaries
+  for the piece (start earlier in the line before, end later), or a silent take for that line. The full mix instead
+  of the isolated voice was rejected as well.
+- **Probe with `seedance_2_0_mini`** (2 credits for a passing 4 s probe): it rejects the same pieces. A piece that
+  passes on mini can still fail on 2.5.
+- A word in the lyric looked like the cause once and was not proven to be. **Do not reword a prompt or a lyric to
+  get past a filter on your own initiative.** Report the rejection with what was probed, and let the user decide.
+
+## Prompts
+
+Shape that worked: who is in `@Image1` and that they sing `@Audio1`, with the lyric quoted; framing and camera; the
+character description again in full (wardrobe, microphone, hair); then the beats with take seconds
+("1.3 s: "bin" - she walks towards the lens"); then who does not sing; then "One continuous take, no cuts. No text,
+letters or logos anywhere; paper and screens stay blank."
+
+- **Words of the lyric get acted out.** A line with "grinst" gave an unnatural grin: write "never smiles".
+- **Mouths move in pauses.** Write "lips pressed together in the pause"; for other people in the picture "the
+  dancers keep their mouths closed", "only she sings".
+- **Lock the camera** ("locked camera on a tripod") when a prop must stay in place: with a walking camera a pile of
+  paper travelled along.
+- **A new angle needs its own start image.** A reference image without a start image copies the framing of the
+  reference, and cuts between such takes are jump cuts. A face-only reference loses wardrobe and microphone: the
+  reference is a full picture of the character in the look of the film.
+- **A continuation take starts from the frame the cut leaves on** - that exact frame of the running take, not one
+  half a second later (people jumped at four cuts). Such a take comes back **re-framed**: the start frame fills only
+  the top left part of the new take (841x464 of 854x480, the same in every case); crop it back in the cut (`"fit"`
+  in `take_cut.py`). Enter it at its frame 0, and expect its first ~8 frames to be soft.
+- Extension mode (`video_extension`) returns only the new part. Its first frame continues the source, but it cut to
+  a new angle when the source ended with the person leaving the picture: end part 1 in a pose part 2 can continue.
+- Start images (GPT Image 2.6): the first reference is a correct full still of the character; sides are given both
+  ways ("on her right cheek, which is the LEFT side of the picture"). A second character needs both reference
+  photos and the full face text, or he drifts. Stills from another image model do not match the look: do not mix.
+
+## The sound of the takes
+
+Each take has its own sound track: the voice sung again plus the noises of the action (paper, steps, a phone).
+Splitting the voice off leaves a usable effects track, but Seedance invents a beat in some takes, which lands in
+it. So never mix a whole track: let only chosen windows through, high-passed, and start them quiet (the first
+levels were about 12 dB too loud). Slowed pieces stay silent - a stretched noise sounds wrong.
+
+## The cut
+
+Every "jump" the viewer found was the cut, never the take. `take_cut.py` of the film-finish block holds the rules:
+pieces on the film's frame grid, pieces of one take joined on frame numbers, retimes on whole source frames with
+`fps=24:round=up`, never a piece padded with its last frame, the frame count checked after every cut. Before
+showing a cut run its `seams` and `freezes` reports; `trace` shows which take frame every film frame is.
+
+```
+uv run "<plugin>/skills/film-finish/scripts/take_cut.py" cut takes_cut.json
+```
