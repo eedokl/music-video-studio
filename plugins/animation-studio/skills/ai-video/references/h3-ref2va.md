@@ -1,0 +1,106 @@
+# MiniMax H3 reference-to-video: several copies of one figure, sung to the real vocal
+
+`scripts/minimax_ref.py` - a shot from a written description and reference pictures, without a start image.
+Studied 2026-11-29 on a published music video made this way (50 shots of 3-12 s, one desktop GPU) and repeated
+locally on one sung line. **Licence first:** the local H3 weights are not licensed in the EU, the UK, the USA and
+South Korea, outputs included (`models.md`). Use it to learn and compare; LTX stays the engine of a published film.
+
+## What the method is
+
+1. Song first: isolated vocal, word times (`song-analysis`), one shot per lyric line.
+2. Per look ONE reference picture of the figure (knees up, neutral, plain background - `qwen_edit.py`, ~35 s each).
+3. Per shot a prompt + the reference pictures it needs + its slice of the vocal. Nothing starts from a first frame, so
+   every shot is a new set-up of the same described room.
+4. Shots between the lines are generated with a silent track, so nobody mouths the song.
+5. Cut frame-exact to the lines, lyric text drawn in code (`film-finish/code_cut.py`), upscale last.
+
+## The three kinds of shot that carry such a film
+
+| shot | references | audio mode | measured here (124 frames, 1024x576, 20 steps) |
+|---|---|---|---|
+| solo close-up, frontal, static camera | face picture + streak close-up | `ref` or `lock` | 580-620 s; figure, clip, one headset on the correct cheek hold |
+| row of four copies in four outfits, hips up | four look pictures, `<Subject 1..4>` | `ref` or `lock` | 735 s; all four mouths move together on the vocal, outfits exact; small canon details slip (see below) |
+| silent b-roll (walks, handles a prop) | one look picture + close-up | `silence` | 590 s; lips stay closed, the described action is played in order |
+
+A wall of sixteen is four four-figure shots as a 2x2 split in the edit, not one generation.
+
+## Quality profiles (`--quality`)
+
+Resolution is set by the size the shot is GENERATED at, not by an upscaler afterwards. Measured 2026-11-29 on one
+shot (four figures in a row, 5.2 s, seed 31, 16 GB card; every variant fitted, ComfyUI pages the model). The profiles
+use the community few-step build PRISM DMAD PDMD (8 steps, euler) and two passes: small first pass -> video latent
+enlarged x2 by the community H3 latent upscaler -> 4 refining steps at the final size, audio latent passed through.
+
+| profile | sizes | time for 5.2 s | small faces at 1080p | use |
+|---|---|---|---|---|
+| `dev` | 672x384 -> 1344x768 | ~7 min | clearly better than one pass at 1024x576, eyes still soft | try ideas, check movement and lips |
+| `prod` | 960x544 -> 1920x1088, scheduler beta57, pass 2 denoise 0.4 | ~21 min | crisp: eyes, freckles, small props hold | production default |
+| `prod-h` | as `prod`, scheduler simple, denoise 0.5 | ~21 min | as crisp, skin a little harder | flavour of prod |
+| `prem` | 1024x576 -> 2048x1152 | ~25 min | as crisp as prod | premium (room for a crop) |
+
+Compared and not made a profile:
+- one pass 1024x576 (5 min): soft, the outer faces of a row smear;
+- one pass 1344x768 (11 min): like `dev`, slower;
+- FlashVSR+ x2 on a small take (+2 min): cleaner edges but waxy skin, a star-shaped clip became a blob - an upscaler
+  does not bring back a face that was generated too small;
+- original H3 weights, 20 steps, 1344x768 (28 min): softer than PRISM at the same size and 2.5x slower;
+- scheduler beta57 or full-size reference pictures (`ref_image_size` max) at 1024x576: no real gain.
+The first-pass size changes the composition even with the same seed: a `dev` take is a different take than `prod`,
+so approve the shot idea in `dev` and pick the seed again in `prod`.
+A whole film of ~50 shots (335 s generated): about 8 h in `dev`, about 23 h in `prod`.
+
+What the profiles need on the machine (preflight.py names what is missing; the plugin ships none of the weights):
+- `diffusion_models/PRISM_DMAD_PDMD_w6a8_g32.safetensors` (Hugging Face KalponicStudio/PRISM-H3-Video-Ojon, 15.9 GB,
+  a W6A8 quantization of the PRISM merge of two community fine-tunes; licence of the source models, so the H3 limits
+  apply);
+- `latent_upscale_models/minimax_h3_latent_upscaler_3d_conv_v1_fp16.safetensors` (Hugging Face
+  LBH-123-AI/Minimax_h3_latent_Upscaler, 691 MB, weights Apache-2.0) in ComfyUI's OWN models folder unless the
+  machine's extra_model_paths maps `latent_upscale_models`;
+- the loader node: copy `assets/comfy_nodes/h3_latent_upscale_own.py` into ComfyUI's `custom_nodes/` and restart
+  ComfyUI once. It is our own re-write of the upscaler's 3D network (the weights load with strict=True); the
+  upscaler's own node pack is not needed. Newer ComfyUI versions may bring a built-in node for this file (unverified).
+
+## Audio: reference or lock
+
+- `ref`: the vocal is `<Audio 1>`. The model "reuses" it and the mouth follows its timing: with one second of
+  silence put before the vocal, the whole mouth curve moved about one second later.
+- `lock`: the same vocal is also anchored at frame 0 with `MiniMaxH3AddGuide` (the audio half of the joint latent is
+  given and never denoised - what community workflows call an audio lock). On the same line and seed the mouth curve
+  was nearly the same as with `ref` (r mouth/loudness 0.29 locked, 0.32 reference only). One line, one seed: no
+  proof that the lock is worth it for the picture. Its real use: the sound H3 writes into the clip is the given vocal.
+- Loudness correlation stays low (0.2-0.45) although the timing follows: H3 plays its own mouth shapes on the right
+  syllables. Judge by eye on a face strip, as always.
+- The vocal slice may be shorter than the clip; the mouth closes after the line.
+
+## Prompt
+
+Six sections as in MiniMax's reference prompt guide (docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md in MiniMaxAI/MiniMax-H3):
+`subject_definitions`, `summary`, `retention_analysis`, `detailed_description`, `overall_soundscape`,
+`non_diegetic_music`.
+
+- One line per figure: `<Subject 2> is the woman in <Picture 2>, <identity text>, wearing <outfit>.` Pictures are
+  numbered in the order of `--ref`.
+- Copies of one figure: say so ("identical copies of the same woman; only their clothes differ") and name the order
+  "from image left to image right". Add "Exactly four women ... There are no other people."
+- Sung line: `<Audio 1> is ...` in the definitions, `fully_copy` in the retention analysis, and the line itself in
+  the description as `<d>[German] text</d>`; for a group "all four sing it together in unison".
+- Silent shot: no `<Audio>` line, "Her lips stay closed for the whole shot; she does not speak or sing",
+  soundscape "Silence; no voice, no music".
+- Give each figure one small own movement (tilt, shrug, sway); without it a row stands like a photo.
+
+## What goes wrong
+
+- Wide rows lose small canon details: three of four copies had the headset boom on the wrong or on both cheeks and
+  the hair streak faded. Close-ups hold them. Check every take with a face strip; plan canon-critical lines as solos.
+- A reference picture carries its own details into the shot (a clip drawn too far forward stays there).
+- The 4-step Turbo LoRA posterises - 20 steps without LoRA.
+- Lengths: 17k+5 frames (124, 141, ... 362); the node rounds up, cut the rest away.
+- Enlarging the latent with stock nodes (bicubic) between two passes drew thin line scribbles over the picture -
+  the second pass needs the trained latent upscaler (quality profiles above).
+- The PRISM build moves more than the original weights (head, hair, wide mouth) and looks glossier, with a wider
+  hair streak; whole-body action written as timed beats (walk towards the camera, hold a card to a reader, leave
+  through a door one after another) was played as written at the first try in five of five pilot shots.
+- "Native Audio Lock" in community workflows is a custom node that patches the model to denoise video only; here
+  the stock `MiniMaxH3AddGuide` audio anchor is used. No lip-sync measurement exists for either.
+- Look pictures from Qwen-Image-Edit drew a second headset boom until the prompt said which cheek carries the one
+  boom AND that the other cheek is bare; make three variants per look and pick by eye.

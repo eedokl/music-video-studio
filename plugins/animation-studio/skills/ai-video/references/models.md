@@ -40,6 +40,9 @@ seed 31, one seed only, judged from 16-frame strips):
 | Ref2VA full 20 steps (no LoRA) | 570 s | 0.36 | 0.47 / 0.21 | photographic and clean; bob, star clip, one headset on the correct cheek hold; head tilts, eyes move, mouth closes after the line; shoulders still; streak drawn as a wide double streak |
 Reading: the robotic body was partly a Turbo/FL2VA effect, reference sheets work without a start image, lip sync is
 not better than FL2VA. Not pursued because of the licence.
+Follow-up 2026-11-29 (`minimax_ref.py`, `h3-ref2va.md`): the reference vocal alone already sets the mouth timing (a
+vocal delayed by 1 s moved the mouth by 1 s); anchoring it too ("audio lock") measured the same. Four copies of the
+figure in four outfits sing in one shot; a silent track keeps the lips closed in b-roll.
 
 Lip-sync comparison (r = mouth vs vocals, best lag +-3; A fast syllables / B plosives / C held call):
 LTX-2.3 0.92 / -0.03 / -, S2V - / - / 0.53, InfiniteTalk 0.90 / 0.20 / 0.58, HuMo 17B 0.39 / 0.22 / 0.55,
