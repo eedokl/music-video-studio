@@ -11,6 +11,7 @@
   uv run take_cut.py freezes film.mp4            frozen frames next to motion (a padded seam: 1-3 of them, then a jump)
   uv run take_cut.py seams takes_cut.json film.mp4    every seam inside one take: a designed jump, or smooth (measured)
   uv run take_cut.py trace film.mp4 take.mp4 --from s --to s    which take frame every film frame shows
+  uv run take_cut.py patch film.mp4 patch.json [-o out.mp4]     a finished film with some frame ranges replaced
 
 takes_cut.json (paths relative to its folder; times in song seconds):
   {"fps": 24, "size": [854, 480], "song": "song.wav",
@@ -43,6 +44,21 @@ What the cut guarantees (each rule is a fault a viewer found in a real film):
 --picture-root: the picture comes from the same relative paths under another folder (the upscaled takes: same
 frames, larger), timing and sound still from the takes of the list. Results never overwrite: an existing output
 gets a new name. The filter graph goes through a file (a film's graph is longer than a Windows command line).
+
+patch: a variant of a finished film (another language version, a re-cut intro, a shot without its written text) is
+the film itself with a few frame ranges replaced - not a second cut of everything. patch.json (paths relative to it):
+  {"fps": 24, "frames": 5934, "sound": "sound_en.wav",
+   "parts": [{"file": "pieces/intro.mp4",  "first": 0,    "from": 0,    "to": 442},
+             {"file": "pieces/bot2.mp4",   "first": 4027, "from": 4171, "to": 4315},
+             {"file": "pieces/outro.mp4",  "first": 5539}]}
+  first      the film frame the piece's first frame stands for
+  from, to   film frames taken from the piece (to exclusive); default: the whole piece from "first" on
+  frames     length of the result; default: the film's length, or the end of the last part when that lies later
+  sound      the result's sound track (cut or padded to the length); default: the film's own sound
+Everything is counted in frames of the film's grid: frame = round(seconds * fps), and a piece cut with `cut` whose
+first "from" and last "to" are such frame numbers / fps has exactly the frames it replaces. A piece may be longer
+than the range it is used for (a shot cut whole, used from the frame where the written text begins). Pieces must
+have the film's size and frame rate. The picture is encoded once more (--crf, default 16).
 """
 import argparse
 import json
@@ -455,6 +471,104 @@ def trace(a):
     return 1 if bad else 0
 
 
+def video_size(path):
+    r = subprocess.run([ffmpeg(), "-i", str(path)], capture_output=True, text=True, errors="replace").stderr
+    m = re.search(r"Video:.*?[ ,](\d{2,5})x(\d{2,5})[ ,\[]", r)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def patch(a):
+    film = Path(a.film).resolve()
+    spec_path = Path(a.patch).resolve()
+    try:
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        stop(f"cannot read {spec_path.name}: {e}")
+    base = spec_path.parent
+    if not film.exists():
+        stop(f"{film} not found")
+    fps = float(spec.get("fps") or video_fps(film) or 24)
+    size, n_film = video_size(film), packet_frames(film)
+    parts = []
+    for i, p in enumerate(spec.get("parts") or []):
+        f = base / p.get("file", "")
+        if not p.get("file") or not f.exists():
+            stop(f'parts[{i}]: file {p.get("file")!r} not found')
+        n, first = packet_frames(f), int(p.get("first", 0))
+        lo, hi = int(p.get("from", first)), int(p.get("to", first + n))
+        if not first <= lo < hi <= first + n:
+            stop(f"parts[{i}] {f.name}: frames {lo}..{hi} asked, the piece holds film frames {first}..{first + n} "
+                 f"({n} frames)")
+        if video_size(f) != size:
+            stop(f"parts[{i}] {f.name}: size {video_size(f)} is not the film's {size}")
+        pf = video_fps(f)
+        if pf and abs(pf - fps) > 0.01:
+            stop(f"parts[{i}] {f.name}: {pf:g} fps, the film has {fps:g}")
+        parts.append((lo, hi, first, f))
+    if not parts:
+        stop('"parts" is empty - nothing to replace')
+    parts.sort(key=lambda x: x[0])
+    for (_l0, h0, _, f0), (l1, _h1, _, f1) in zip(parts, parts[1:]):
+        if l1 < h0:
+            stop(f"{f0.name} (to {h0}) and {f1.name} (from {l1}) overlap")
+    total = int(spec.get("frames") or max(n_film, parts[-1][1]))
+    inputs, graph, labels, at = ["-i", str(film)], [], [], 0
+
+    def piece(src, a0, a1):
+        graph.append(f"[{src}:v]trim=start_frame={a0}:end_frame={a1},setpts=PTS-STARTPTS,setsar=1[p{len(labels)}]")
+        labels.append(f"[p{len(labels)}]")
+
+    for lo, hi, first, f in parts:
+        if lo >= total:
+            break
+        if lo > at:
+            if lo > n_film:
+                stop(f"film frames {max(at, n_film)}..{lo} come from nowhere: the film has {n_film} frames and no part covers them")
+            piece(0, at, lo)
+        inputs += ["-i", str(f)]
+        piece(len(inputs) // 2 - 1, lo - first, min(hi, total) - first)
+        at = min(hi, total)
+    if at < total:
+        if total > n_film:
+            stop(f"film frames {max(at, n_film)}..{total} come from nowhere: the film has {n_film} frames")
+        piece(0, at, total)
+    graph.append(f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,setpts=N/{fps:g}/TB[vout]")
+    sound = base / spec["sound"] if spec.get("sound") else None
+    if sound is not None and not sound.exists():
+        stop(f'sound {spec["sound"]!r} not found')
+    out = Path(a.out).resolve() if a.out else film.with_name(f"{film.stem}_patched{film.suffix}")
+    stem, k = out.stem, 2
+    while out.exists():                                   # results never overwrite
+        out = out.with_name(f"{stem}_v{k}{out.suffix}")
+        k += 1
+    script = out.with_name(f".{out.stem}_filter.txt")
+    script.write_text(";\n".join(graph), encoding="utf-8")
+    tmp = out.with_name(f".tmp.{out.name}")
+    cmd = [ffmpeg(), "-v", "error", "-y", *inputs]
+    amap = None
+    if sound is not None:
+        cmd += ["-i", str(sound)]
+        amap = f"{len(inputs) // 2}:a:0"
+    elif has_audio(film):
+        amap = "0:a:0"
+    cmd += [script_option(), str(script), "-map", "[vout]"]
+    if amap:
+        cmd += ["-map", amap, "-af", f"apad=whole_dur={total / fps:.4f}", "-c:a", "aac", "-b:a", "256k"]
+    cmd += [*h264(crf=a.crf, preset=a.preset), "-pix_fmt", "yuv420p", "-frames:v", str(total), "-t", f"{total / fps:.4f}", str(tmp)]
+    r = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
+    script.unlink(missing_ok=True)
+    if r.returncode:
+        raise SystemExit(f"take_cut: ffmpeg failed:\n{r.stderr[-1500:]}")
+    tmp.replace(out)
+    got, err = packet_frames(out), check_video(out)
+    ok = got == total and not err
+    used = sum(min(hi, total) - lo for lo, hi, _, _ in parts if lo < total)
+    print(f"{out.name}: {total / fps:.2f} s, {got} of {total} frames {'ok' if got == total else 'FRAME COUNT WRONG'}, "
+          f"{used} frames from {len(parts)} pieces, the rest from {film.name}"
+          + (f"; sound {sound.name}" if sound else "") + (f"; decode errors: {err[:200]}" if err else ""))
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -483,9 +597,17 @@ def main():
     t.add_argument("--from", dest="t_from", type=float, required=True, help="film seconds")
     t.add_argument("--to", dest="t_to", type=float, required=True)
     t.add_argument("--fps", type=float, default=24)
+    p = sub.add_parser("patch", help="a finished film with some frame ranges replaced by other pieces")
+    p.add_argument("film")
+    p.add_argument("patch")
+    p.add_argument("-o", "--out")
+    p.add_argument("--crf", type=int, default=16)
+    p.add_argument("--preset", default="medium")
     a = ap.parse_args()
     if a.cmd == "cut":
         return cut_film(a)
+    if a.cmd == "patch":
+        return patch(a)
     if a.cmd == "freezes":
         return 1 if report_freezes(a.film, a.fps) else 0
     if a.cmd == "seams":

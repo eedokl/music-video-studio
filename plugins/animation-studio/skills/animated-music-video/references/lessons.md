@@ -40,7 +40,9 @@ Every rule comes from a real mistake or from the user's feedback while making th
 - Scenes write their action times (gestures, typing) to JSON; sounds are placed from that and land on the frame.
 - The sound bank has no laughter or voices: use a user-made sound or a voice model; a TTS-pitched laugh sounds bad.
 - Second language version: re-cutting the song to the picture sounded chopped – the original song with one global
-  offset was preferred.
+  offset was preferred. Measure first whether the other version runs parallel (song-analysis `time_lag.py`): a newly
+  generated one drifted by more than a second over four minutes; `second_audio.py --tempo auto` resamples it instead
+  of cutting it. Spoken parts and phrasing need more: film-finish `references/second-language.md`.
 
 ## Cut and build
 

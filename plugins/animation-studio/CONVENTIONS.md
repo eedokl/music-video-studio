@@ -63,6 +63,9 @@ Anything two user skills need goes into a building block – never copy code bet
 ## Shared machinery
 
 - GPU: any AI model run takes the shared lock first: `from gpu_lock import acquire; acquire("job", model="...")`.
+  Take it only through this module: it is re-entrant inside one process, but a second lock module on the same lock
+  file (a project's own older helper) makes the process wait for itself - seen with `whisper_device.py`, which
+  takes the lock on its own.
   It waits for other jobs and flushes ComfyUI on a model change. Never delete another job's lock.
 - Song projects: `song-analysis/scripts/song_project.py` (`Project`): `project.json`, `song.wav`, `lyrics.txt`,
   `stems/`, `analysis/`, `cache/`. Times are always song seconds.

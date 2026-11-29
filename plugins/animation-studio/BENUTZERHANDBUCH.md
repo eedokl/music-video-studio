@@ -239,7 +239,15 @@ Wortauslöser funktionieren standardmäßig als Wortanfang („token“ trifft �
 - **48-fps-Film** (braucht RIFE; Claude fragt vor der Installation),
 - **Pop-up-Video** mit Making-of-Karten im Stil der 80er-„Pop-up Videos“,
 - **Abspann** mit Gags, Filmausschnitten, Outtakes und einer Szene nach dem Abspann,
-- **zweite Tonspur** in einer anderen Sprache (eine andere Fassung des Songs, mit einem einzigen Zeitversatz),
+- **zweite Tonspur** in einer anderen Sprache (eine andere Fassung des Songs, ungeschnitten). Das Plugin misst
+  vorher, ob die andere Fassung parallel läuft: Ein neu erzeugter Song ist oft etwas langsamer oder schneller und
+  läuft dann über die Filmlänge um mehr als eine Sekunde weg. Mit „gleiche das Tempo an“ wird er um den gemessenen
+  Betrag (unter 1 %, nicht hörbar) schneller oder langsamer abgespielt statt nur verschoben,
+- **Sprachfassung eines fertigen Films** (z. B. „mach eine englische Fassung, die Lippen sollen noch passen“):
+  Der Liedtext wird silbengleich auf die Mundbewegungen geschrieben, der Film bleibt bis auf wenige Stellen
+  derselbe – gesprochene Ansagen, einzelne anders phrasierte Zeilen und Schrift im Bild werden neu geschnitten
+  und in den fertigen Film eingesetzt. Erreichbar sind etwa 0,15 s Genauigkeit im Gesang; die Mundformen
+  bleiben die der ersten Sprache,
 - **Untertitel** als SRT/VTT oder eingebrannt,
 - **Übergabe an Kdenlive** (`film.otio`, `film.mlt`) für den Handschnitt.
 
