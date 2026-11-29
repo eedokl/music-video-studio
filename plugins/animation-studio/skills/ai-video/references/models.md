@@ -58,6 +58,18 @@ in a finished picture (2.1 leaves the picture almost as it is; the multiple-angl
 face). 2.1 with four to seven references paints the person several times - one sheet per person, three references at
 most. The bf16 file, the base model with 20-25 steps, cfg 3, 2K, a reference resolution of 1536 and `<image1>` tags
 gave no visible gain.
+A second run of the same day (872 pictures, 52 shots from seven films) adds three things. Framing: 2.1 keeps the
+person in a wide shot but frames tighter than asked - a full-figure wide shot came out medium in 3 of 3, "from behind"
+came out frontal in 3 of 3; check the framing on the sheet, a back view always goes to 2511. Prompt: 2511 needs the
+character description in the prompt (without it the bob became long hair), 2.1 takes the person from the sheet alone
+and gave the same picture with or without it. 2511 adding a headset put a table microphone into the picture as well
+in several edits.
+
+Tried and not taken up - Krea 2 Turbo with the community identity/edit LoRAs (`conradlocke/krea2-identity-edit` V2,
+node pack `comfyui-krea2edit`; 247 of the 872 pictures, ~40 s each): the most photographic look and one woman alone
+recognised in 44 of 45, back view and over-the-shoulder followed. But two people fail (man + woman recognised in 1 of
+15 and 7 of 18; 2.1: 7 and 14), the man drifts from picture to picture (older, a cap or headband at random), two
+references at most (no third person), and the LoRAs are free for non-commercial use only. No script in the plugin.
 
 Licences: Qwen-Image 2.1 (model, Turbo LoRA, Comfy-Org files): Qwen Research License - research and evaluation only,
 commercial use needs a licence from Qwen; do not use it for a film that is published or sold. LTX-2 Community License (free under USD 10M revenue, AI content must be labelled); Wan, Qwen-Image 2512 and

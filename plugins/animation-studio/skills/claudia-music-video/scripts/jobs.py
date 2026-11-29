@@ -216,8 +216,9 @@ def image_kind(P, s, task="start"):
     """night-run kind of one picture job: "qwen_edit" (Qwen-Image-Edit 2511, the default) or "qwen21" (Qwen-Image 2.1,
     TEST MODEL under the Qwen Research License). project.json "image_model": "2511" | "qwen21" | "auto"; a shot may
     say it itself. "auto" follows the comparison of 2026-11-28 (ai-video references/models.md): edits of a finished
-    picture (task "edit": headset added, relight, reference without headset), wide shots, two people and a painted
-    headset -> 2.1; profiles and camera angles, and every other close or medium shot (light, acting) -> 2511.
+    picture (task "edit": headset added, relight, reference without headset), wide shots (2.1 frames them tighter
+    than asked - look at the sheet), two or three people and a painted headset -> 2.1; profiles, back views and
+    camera angles, and every other close or medium shot (light, acting) -> 2511.
     -> (kind, reason)"""
     m = str((s or {}).get("image_model") or P.get("image_model") or "2511").lower()
     if m in ("2511", "qwen_edit"):
