@@ -57,6 +57,14 @@ image that smiles with closed lips, or one with the mouth wide open - it then he
 of 7 takes), use InfiniteTalk for that shot (`"engine": "infinitetalk"`). Its frozen background is right there and
 wrong as soon as something behind the person should move.
 
+## 6 The same film with a hosted video model (Seedance)
+
+With Seedance the order of section 1 turns round: it speaks the line again with its own pauses, so no take fits a
+sound track made before. Speak the lines, shoot the takes with the lines as audio reference, then lay the clean
+lines where the takes speak them (`voice/scripts/take_speech.py`) and build the sound track last. What else changes
+(framing sentence for singles, whole-body start images for walking, the takes' own sound):
+`ai-video/references/seedance.md`, section "Spoken scenes".
+
 ## What it costs (RTX 5060 Ti 16 GB)
 
 Voices ~1 min per version of 11 lines; master + crops + edits ~15 min; 5 clips x 2 seeds ~45 min; the cut ~3 min.

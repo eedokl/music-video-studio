@@ -86,6 +86,35 @@ track. So the take is in time only as far as the new performance is.
   ahead. Word stamps on held notes are unreliable. Viewers see 0.3 s: do not pass such a take as "usable".
 - In slow passages the mouth leads the take's own sound by about 0.3 s: place the picture 0.3 s later there.
 
+## Spoken scenes (a sketch, a dialogue)
+
+Found on the sketch "Schalter eins" (2026-11, 21 takes, 69 s, two people and a dragon in a cave). A spoken line as
+`@Audio1` is treated like a sung one: Seedance **speaks it again**, and with its own timing.
+
+- **The take does not keep the line's timing.** Silence in front of the line is ignored; speech began 1-3 s into
+  the take. Pauses between two sentences came out longer than in the line. The words themselves were kept.
+- **So the sound follows the picture.** Do not cut the takes to an approved sound track: measure where each take
+  speaks, cut the clean line at its pauses and lay every sentence where the take has it - voice block
+  `take_speech.py` (`measure`, `fit`). The shot is a window of the take; the sound track is built from the fitted
+  shot files afterwards. The length of the film is known only after the takes are in.
+- Tempo changes of the clean line stay within 0.9-1.15. At 1.3 the user heard the voice as sped up; speak such a
+  line again with a brisker direction instead.
+- **A single needs a strict framing sentence** ("Close-up of her head and shoulders, she fills the frame; nothing
+  else of the room is seen") and no props or people outside the frame in the prompt - otherwise the take reframes
+  (she sat alone on a bench in a wide shot). A start image is followed loosely as soon as the prompt describes
+  things the image does not show.
+- **A two-shot with one speaker works**: name who speaks `@Audio1` and write that the other one listens with closed
+  lips. A reaction of the listener at the end of the take is acted every time: end the shot before it if the next
+  shot shows the same reaction (the user saw him "surprised twice").
+- **Walking**: from a start image cut at the waist the two glided; a gait prompt did not help. A start image
+  with the whole body and the feet on the ground gave steps.
+- **Hands**: look at every finger in the start image. A bent finger in the image stays for the whole take.
+- A voice from off is laid over a take without an audio reference (`"audio": false`).
+- The takes' own sound (steps, a clatter, a stamp) is usable under the dialogue at 0.14-0.3 of its level, high-passed;
+  several takes carried invented music - listen before keeping one. Visible events without a sound of their own (a
+  paw hitting the floor, a burst of fire) need an effect laid at the frame where they happen.
+- Draft takes are 854x480 at 24 fps, 4 s at least. Show the user the 480p cut before any upscale.
+
 ## The audio check: status `nsfw`
 
 A job can end with `status: "nsfw"` and nothing else: Higgsfield gives no reason. A rejected job is refunded
@@ -126,6 +155,16 @@ letters or logos anywhere; paper and screens stay blank."
 - Start images (GPT Image 2.6): the first reference is a correct full still of the character; sides are given both
   ways ("on her right cheek, which is the LEFT side of the picture"). A second character needs both reference
   photos and the full face text, or he drifts. Stills from another image model do not match the look: do not mix.
+
+## When the CLI stalls
+
+- **`higgsfield` hangs on an upload or a `generate` without creating a job** (seen three times in one evening on
+  uploads of takes for the upscale). Nothing is charged. Stop that process and run the same call
+  again; give every call a timeout.
+- Stopping `hf.exe` by name stops every waiting call of the machine, also another take that is still being made.
+  The job itself goes on at the service: find it with `generate list` and fetch the result when it is done.
+- HTTP 520 on an upload: the same call passed on the second try.
+- `account status` prints the user's e-mail address: do not copy that line into a log or a report.
 
 ## The sound of the takes
 

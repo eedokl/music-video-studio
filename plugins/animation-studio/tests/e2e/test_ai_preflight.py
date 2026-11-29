@@ -118,7 +118,7 @@ from pathlib import Path
 scripts, out = sys.argv[1], sys.argv[2]
 sys.path.insert(0, scripts)
 import numpy as np
-import comfy, comfy_image, comfy_video, ltx, ltx25, s2v, infinitetalk, humo, minimax, qwen_edit, qwen21, mic_repair, face_pass, music3
+import comfy, comfy_image, comfy_video, ltx, ltx25, s2v, infinitetalk, humo, minimax, qwen_edit, qwen21, mic_repair, face_pass, music3, seedvr
 R = {
  "face_pass": [face_pass.workflow("c.mp4", "i.png", "a.wav", 169, "p", "n", 7, "x")],
  "flux": [comfy_image.workflow("p", 1280, 720, 5)],
@@ -140,6 +140,7 @@ R = {
  "humo17B": [humo.workflow("i.png", "a.wav", "p", 97, 31, "x", "17B")],
  "minimax_h3": [minimax.workflow("i.png", "a.wav", "p", 124, 31, "x")],
  "music3": [music3.workflow("caption", "[Verse] la", 1)],
+ "seedvr2": [seedvr.workflow("c.mp4"), seedvr.workflow("c.mp4", chunk=True)],
 }
 posted = []                                   # mic_repair builds its graph inside _refine: capture what it would POST
 comfy.ensure = comfy.lock = lambda *a, **k: None

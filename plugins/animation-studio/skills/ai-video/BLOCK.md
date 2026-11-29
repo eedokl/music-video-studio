@@ -59,6 +59,7 @@ uv run "<plugin>/skills/ai-video/scripts/preflight.py" --list               # wo
 | `s2v.py` | Wan2.2-S2V: most expressive singing, 832x480 @16 fps, ~15 min per 4 s - single held notes only |
 | `infinitetalk.py` | InfiniteTalk: start image + vocals, any length (chained 81-frame passes with 9 motion frames), 832x480 @25 fps |
 | `upscale.py` | shared Real-ESRGAN upscaler (config `realesrgan`): `upscale_rgba` (colour + alpha separately), `upscale_image`, `upscale_video` (480p AI clips -> 720p) |
+| `seedvr.py in.mp4 out.mp4` | local video upscale with SeedVR2 3B in ComfyUI (core nodes, files `seedvr2_3b` / `seedvr2_vae` from Comfy-Org/SeedVR2): a 480p take -> 960p in 6-9 min per 4 s; `--color lab` (default) keeps the colours, `--chunk` for longer clips. Much more drawing than the hosted upscale, but harder skin: it thickened freckles and added stubble - for wide shots and shots without a near face; show a face first |
 | `comfy_video.py` | Wan 2.2 TI2V 5B / LTXV 2B image-to-video without sound (backgrounds, weather) |
 | `estimate_depth.py` | Depth Anything V2 Small depth maps (`run([images])` from any interpreter, runs in `gpu_python`) |
 | `clips.py` | clip conventions: `<clip>.json` (song_start, fps, delay_frames, lead_in, clip_start, tempo ...), `frame_index()` = the ONE placement rule, `ltx_fit()`/`s2v_frames()` lengths, `cut_audio()`, `quiet_start()`, `prepare_vocal()` |

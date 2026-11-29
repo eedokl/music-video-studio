@@ -16,6 +16,7 @@ Scripts: `<plugin>/skills/voice/scripts/` – run with
 | `tempo.py` | pitch-neutral tempo change of a spoken line to fit a slot: pauses > 0.40 s → 0.30 s (only when it must get shorter), ffmpeg atempo with a factor clamped to 0.80–1.35 (`fits: false` when the clamp hit), optional tail silence and words-per-minute cap, Whisper word times re-mapped. CLI `voice.py tempo line.wav -o fit.wav --slot 2.4` (or `--factor 1.08`), `voice.py say ... --slot 2.4`; API: item keys `"slot"` / `"tempo"` / `"tail"` in `speak()` → result gets `"tempo": {factor, before, after, fits}` |
 | `tts_worker.py` | runs inside the Qwen3-TTS venv (`tts_python`), started by voice.py; takes the GPU lock |
 | `hear.py` | Whisper check + word times (GPU python or uv/CPU); Whisper takes the GPU lock itself |
+| `take_speech.py measure\|fit` | sound follows picture: lays a clean spoken line where a video take speaks it (a model like Seedance speaks the audio reference again with its own pauses). `fit plan.json`: per shot the take, its window, the line and its text with "|" between the pieces -> one wav per shot, every piece at the take's start, tempo within 0.9-1.15 (CLIPPED is reported); `"at"` / `"cuts"` set a piece by hand |
 | `assets/cast.json` | the cast: engine, English voice description, sample sentence, reference, fallbacks, fx presets |
 | `assets/voices/<who>.wav` | the reference samples (the fixed voices) of the bundled characters |
 
@@ -25,7 +26,7 @@ Scripts: `<plugin>/skills/voice/scripts/` – run with
 |---|---|---|
 | `qwen` – Qwen3-TTS 1.7B (VoiceDesign + Base) | natural, expressive; the final choice for character voices | `tts_python` = python.exe of a venv with `qwen-tts` and CUDA torch (`uv venv; uv pip install qwen-tts torch --index-url https://download.pytorch.org/whl/cu128`); models download to `hf_home` (~2 x 4 GB) |
 | `piper` – Piper ONNX voices (CPU) | clear, a bit flat, deterministic, instant | `piper` = piper executable (`pip install piper-tts`), `piper_voices` = folder with `<model>.onnx` + `.onnx.json` (e.g. de_DE-thorsten-high) |
-| `elevenlabs` – ElevenLabs cloud TTS (optional, opt-in) | very natural, many languages; costs credits; the line text leaves the machine | env `ELEVENLABS_API_KEY` only (never in a file, never printed) + per figure `{"engine": "elevenlabs", "voice_id": "...", "model": "eleven_multilingual_v2"}`. Ask the user before using it; designed/library voices only, never a clone of a real person |
+| `elevenlabs` – ElevenLabs cloud TTS (optional, opt-in) | very natural, many languages; costs credits; the line text leaves the machine | env `ELEVENLABS_API_KEY` only (never in a file, never printed) + per figure `{"engine": "elevenlabs", "voice_id": "...", "model": "eleven_multilingual_v2"}`. Ask the user before using it; designed/library voices only, never a clone of a real person. Notes: "ElevenLabs in practice" below |
 | `system` – Windows System.Speech (SSML) | robotic, instant, always there on Windows | nothing |
 
 Force one with `--engine` or the environment variable `TTS_ENGINE=system`.
@@ -68,6 +69,28 @@ in square brackets (`"[deadpan] ..."`). `turns.json`: `[{"who", "text", "name"}]
 `voice_id`. `take.json` gets the time of every turn; `--split` writes one wav per turn with the pauses inside, so the
 pieces played back to back are the take. Same rules as the engine: key from `ELEVENLABS_API_KEY` only, ask the user
 first, library or designed voices only. In the one comparison so far the user preferred the local directed voices.
+
+## ElevenLabs in practice (cloud, opt-in)
+
+From the sketch "Schalter eins" (2026-11): two library voices for a German dialogue, a title tune and two effects.
+
+- **`eleven_v3` with a direction in square brackets** (`"[deadpan, brisk] Schalter eins. ... Mittagessen."`) and
+  `"language_code": "de"` in the request. "..." gives a pause the line can be cut at.
+- **One word alone gets the accent of the voice's home language**: an English library voice said the German
+  "Seins." with a sharp English s, while the same word inside a sentence was German. Speak a short sentence that
+  contains the word ("Meins? Nein. Seins.") and cut the word out. The user still heard it: for a film whose lines are
+  single words, choose a voice that is native in the language.
+- **Whisper cannot check a single word** ("Seins" was heard as "Signs", and a reading without the final s passed).
+  Accept one-word lines by ear only; a missing final consonant shows as missing level above 4.5 kHz at the word's end.
+- The `mp3_44100_192` output format is refused on the starter plan (HTTP 403): use `mp3_44100_128`.
+- A voice from there and a local Qwen voice in the same film: match the level of every line to the line it replaces.
+- **Music** (`POST /v1/music`, model `music_v1`, `music_length_ms`, `force_instrumental`): a 14 s title tune from a
+  prompt that names the instruments, the turn in the middle and the ending. It came out about 8 dB quieter than
+  the speech, and the last second was a silent ring-out - measure before cutting an outro from it. Offer two tunes.
+- **Sound effects** (`POST /v1/sound-generation`): one effect per request, described as a sound, not as a scene
+  ("a heavy clawed paw slams on a stone floor, one dull thud, short"). Lay it at the frame of the event.
+- The key comes from the environment of that one process only - never printed, never written into a project. Only
+  the texts and prompts are sent.
 
 ## Post-processing and the Whisper check
 

@@ -140,6 +140,7 @@ Die vollständige Liste mit Versionen steht in `TOOLS.md`. Kurzfassung:
 | Krita | gemalte Hintergründe als `.kra` zum Übermalen | optional |
 | Kdenlive mit melt + OpenTimelineIO | Übergabe des fertigen Schnitts zur Handbearbeitung | optional |
 | Real-ESRGAN, RIFE | Hochskalieren, 48-fps-Fassung | optional |
+| SeedVR2 3B (in ComfyUI) | lokales Hochskalieren fertiger Takes mit viel mehr Zeichnung; erfindet Hautdetails, deshalb nicht für nahe Gesichter | optional |
 
 ### 2.4 Grafikkarte und KI-Modelle – was Sie wissen sollten
 
@@ -697,6 +698,10 @@ stecken; mit dem Look `standard` kommt die Papiertextur obendrauf.
 - Vokalisen ohne Wörter („Ooh“) und Profilansichten lassen sich nicht sinnvoll messen – mit dem Auge beurteilen.
 - FLUX-Bilder können erfundene Schrift auf Bildschirmen oder Tafeln enthalten – im Kontaktabzug aussortieren.
 - Real-ESRGAN glättet Sommersprossen.
+- SeedVR2 macht das Gegenteil: Es zeichnet Sommersprossen dichter und dunkler und gibt glatt rasierten
+  Gesichtern Bartstoppeln. Gut für Totalen, Stoff, Metall und Hintergründe; ein nahes Gesicht vorher ansehen.
+- Gesprochene Szenen mit Seedance: Das Modell spricht die Zeile mit eigenen Pausen neu. Deshalb wird der Ton
+  erst nach dem Dreh an die Takes gelegt („Ton folgt Bild“), nicht umgekehrt.
 - Bleibende Schwäche aller Modelle: Lippen schließen sich bei kurzen p/b/m nicht sauber.
 
 **Beispiel-Prompts:**
