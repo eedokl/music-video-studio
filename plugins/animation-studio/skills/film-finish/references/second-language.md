@@ -100,3 +100,10 @@ the other sound track.
 - The other song is usually louder or softer than the first; bring it to the first one's level so the sound
   effects keep their balance.
 - Tell the user which of the remaining faults are mouth shapes (not repairable by timing) and which are timing.
+
+## A version that runs parallel from the start
+
+A newly generated song has to be laid on the film afterwards (above). A **cover on the original's melody** - the
+melody as a score, the translated lines sung on its notes - keeps the sections and line starts of the original:
+median 0.34 s, one line of 59 more than 2 s off, on the song measured. How to make and pick such a take:
+`song-analysis/references/song-cover.md` of this plugin.

@@ -127,4 +127,5 @@ VRAM, 48 GB RAM, ComfyUI portable). They are not limits of the method - adjust t
 | Bark (suno/bark-small) | Tried for a laugh sound effect; an ElevenLabs sound effect was preferred. |
 | rembg, insightface, Animated Drawings | Experiments (background removal, face analysis, drawing-to-animation); not part of any proven pipeline. |
 | YuE, ACE-Step 1.5, SoulX-Singer | Singing / song generation – tried before MiniMax Music 3 (`ai-video/music3.py`), which is the one in the plugin. |
+| YuE2 (ComfyUI core nodes) + SheetSage2 | A song sung again in another language **on the original's melody**: SheetSage2 writes the melody as an ABC score (CC BY-NC 4.0, non-commercial), YuE2 sings translated lyrics on it (melody mode). Not run by the plugin; method and measured settings in `song-analysis/references/song-cover.md`, takes scored with `song-analysis/scripts/cover_score.py`. |
 | Comfy Cloud | Not needed since ComfyUI runs locally on a 16 GB GPU. |
