@@ -2,7 +2,9 @@
 latent upscaler `minimax_h3_latent_upscaler_3d_conv_v1` (LBH-123-AI, weights Apache-2.0), audio part untouched.
 The network is re-written here from the published description (their node pack is not installed); the weights load
 with strict=True, so a wrong layout fails loudly. Height and width grow, the time axis stays.
-Whole clip in one go (no temporal chunking): meant for clips up to ~12 s at 1024x576."""
+Long clips are worked through in overlapping pieces along the time axis (WINDOW latent frames, OVERLAP shared,
+blended with a linear ramp): a 7 s clip at 1920x1088 in one go overflowed 16 GB VRAM, Windows paged it into system
+memory and the take crawled for an hour (2026-11-29)."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -79,6 +81,39 @@ class Upscaler3D(nn.Module):
         return self.conv_out(F.silu(self.norm_out(h)))
 
 
+WINDOW, OVERLAP = 24, 8          # latent frames (124 video frames = 37 latent frames)
+
+
+def upscale_video(net, x, scale, ho, wo):
+    """x [B,24,T,h,w] normalised, on the device -> [B,24,T,ho,wo] float32. Pieces of WINDOW frames, OVERLAP blended."""
+    t = x.shape[2]
+    if t <= WINDOW:
+        return net(x, scale, (t, ho, wo)).float()
+    out = torch.zeros((x.shape[0], 24, t, ho, wo), device=x.device, dtype=torch.float32)
+    weight = torch.zeros((1, 1, t, 1, 1), device=x.device, dtype=torch.float32)
+    step = WINDOW - OVERLAP
+    start = 0
+    while True:
+        end = min(start + WINDOW, t)
+        a = max(0, end - WINDOW)                       # the last piece is as long as the others
+        y = net(x[:, :, a:end], scale, (end - a, ho, wo)).float()
+        w = torch.ones(end - a, device=x.device)
+        if a > 0:                                      # ramp in over the frames shared with the piece before
+            n = min(OVERLAP, end - a)
+            w[:n] = torch.linspace(1 / (n + 1), n / (n + 1), n, device=x.device)
+        if end < t:                                    # ramp out towards the next piece
+            n = min(OVERLAP, end - a)
+            w[-n:] = torch.minimum(w[-n:], torch.linspace(n / (n + 1), 1 / (n + 1), n, device=x.device))
+        w = w.view(1, 1, -1, 1, 1)
+        out[:, :, a:end] += y * w
+        weight[:, :, a:end] += w
+        del y
+        if end >= t:
+            break
+        start += step
+    return out / weight
+
+
 class H3LatentUpscaleOwn:
     @classmethod
     def INPUT_TYPES(cls):
@@ -109,7 +144,7 @@ class H3LatentUpscaleOwn:
         std = torch.tensor(STD, device=dev).view(1, 24, 1, 1, 1)
         with torch.no_grad():
             x = ((video.to(dev, torch.float32) - mean) / std).half()
-            y = net(x, ((ho / h) + (wo / w)) / 2, (t, ho, wo)).float() * std + mean
+            y = upscale_video(net, x, ((ho / h) + (wo / w)) / 2, ho, wo) * std + mean
         out = y.to(video.device, video.dtype)
         del net
         mm.soft_empty_cache()
