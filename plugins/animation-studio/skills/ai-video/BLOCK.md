@@ -63,7 +63,7 @@ uv run "<plugin>/skills/ai-video/scripts/preflight.py" --list               # wo
 | `comfy_video.py` | Wan 2.2 TI2V 5B / LTXV 2B image-to-video without sound (backgrounds, weather) |
 | `estimate_depth.py` | Depth Anything V2 Small depth maps (`run([images])` from any interpreter, runs in `gpu_python`) |
 | `clips.py` | clip conventions: `<clip>.json` (song_start, fps, delay_frames, lead_in, clip_start, tempo ...), `frame_index()` = the ONE placement rule, `ltx_fit()`/`s2v_frames()` lengths, `cut_audio()`, `quiet_start()`, `prepare_vocal()` |
-| `mouth.py` | lip measurement: mouth openness (MediaPipe 13/14 over 78/308) vs vocal curve (Rhubarb / level / mix / both), r for lags -6..+6, `rating()` for seed selection; `motion_check()` hidden cut / frozen / motion; `fit_placement()` entry frame + tempo for clips without own sound |
+| `mouth.py` | lip measurement: mouth openness (MediaPipe 13/14 over 78/308) vs vocal curve (Rhubarb / level / mix / both), r for lags -6..+6, `rating()` for seed selection; `motion_check()` hidden cut / frozen / motion; `fit_placement()` entry frame + tempo for clips without own sound; `follows <take>` = does the mouth follow the take's OWN sound (hosted takes that return their vocal): follows / weak / no face |
 | `cvio.py` | unicode-safe OpenCV file access: `imread`/`imwrite` (np.fromfile + imdecode / imencode + tofile), `video_capture` (non-ASCII paths on Windows) - use instead of `cv2.imread/imwrite/VideoCapture` |
 | `face_id.py` | is a start image the character? face similarity against the character's reference images (MediaPipe + an ArcFace-type ONNX model, config `face_id_model`, CPU); below 0.40 = a stranger; used by claudia-music-video `pick.py start` for characters without a measured canon |
 | `canon.py` | accent colour on the right side of the face (e.g. Claudia's streak), images and videos; `clips` = hair clips counted beside the face, `measure_frames()` for chosen frames of a video |
@@ -114,9 +114,13 @@ uv run "<plugin>/skills/ai-video/scripts/preflight.py" --list               # wo
   use `--curve mix` (Rhubarb + loudness) there. Faces in profile are not measurable.
 - **Mic canon:** Qwen-Edit draws a second headset boom in about half the variants - `canon.py` rejects them,
   `mic_repair.py` repairs the best one (retouch first; Qwen-Edit alone failed on some images in the reference V5 run).
+- **Hosted takes that return their vocal (MAGI-2, Seedance): place them by sound, not by mouth.** Sound against
+  the vocal stem gives the offset; the mouth against the song was ambiguous over +-1.5 s and once 1 s wrong.
+  `mouth.py follows` only flags takes whose lips are weak (`references/magi2.md`).
 - **Cloud models are opt-in:** keys only from environment variables, never printed or stored; dry run by default.
 - **Label AI content** in every film (LTX-2 Community License; plugin rule).
 
 Models, timings and the comparison of lip-sync models: `references/models.md`. LTX against MiniMax H3 on the same shots (where movement comes from, small faces, a second stage for LTX): `references/ltx-vs-h3.md`.
 Night-run job format and the selection hand-off: `references/night-run.md`.
 Seedance 2.5 on Higgsfield (hosted, paid per second; ask the user before every job): the CLI, what it costs, the lip-sync limits, the audio check, prompts: `references/seedance.md`. The cut for such takes: film-finish `take_cut.py`.
+MAGI-2 on Higgsfield (silent and sung takes, two worlds in one film, placing sung takes, the mouth check): `references/magi2.md`.

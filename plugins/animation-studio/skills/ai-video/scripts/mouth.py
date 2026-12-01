@@ -28,6 +28,12 @@ Needs Python 3.12 with mediapipe (both pinned in the header):  uv run mouth.py s
   python mouth.py fit <clip.mp4> --project P --from t0 --to t1 [--write]
          a clip WITHOUT its own vocals (old Wan clip, any singing take): search entry frame and tempo 0.9-1.1 so
          that its mouth follows the vocals of [t0, t1); --write stores song_start/clip_start/tempo in <clip>.json
+  python mouth.py follows <take.mp4> [...] [--max-lag 1.5]
+         a take that carries the vocal it was made from (hosted models: MAGI-2, Seedance): does the mouth follow the
+         take's OWN sound? lag/r of the mouth against the take's audio level. "follows" (|lag| <= 0.2 s, r >= 0.3)
+         = place the take by its sound (sound against song); "weak" = the lips are poor whatever the offset; "no face"
+         = not measurable (< 50 % frames with a face, small or profile faces). Never place a take by the mouth alone:
+         against the song, mouth lags over +-1.5 s were ambiguous and once 1 s wrong (references/magi2.md).
 Config: face_landmarker = path of MediaPipe's face_landmarker.task (download it once from the MediaPipe model page).
 """
 import argparse
@@ -149,6 +155,35 @@ def level_curve(wav, fps=FPS):
     return r / (np.percentile(r, 98) + 1e-9)
 
 
+def follows(clip, max_lag=1.5):
+    """Mouth of a take against the take's own sound (level curve at the clip's frame rate), lags +-max_lag s.
+    Global z-scores, sums divided by the full length: short overlaps at the edges are not favoured."""
+    import cv2
+    cap = cv2.VideoCapture(str(clip))
+    fps = cap.get(cv2.CAP_PROP_FPS) or FPS
+    cap.release()
+    m = mouth_curve(clip)
+    face = float(np.mean(~np.isnan(m))) if len(m) else 0.0
+    out = dict(clip=str(clip), fps=round(fps, 3), face=round(face, 2))
+    if face < 0.5:
+        return dict(out, verdict="no face")
+    idx = np.arange(len(m))
+    ok = ~np.isnan(m)
+    m = np.interp(idx, idx[ok], m[ok])
+    a = level_curve(clip, fps=int(round(fps)))
+    n = min(len(a), len(m))
+    if n < 2 * fps:
+        return dict(out, verdict="too short")
+    z = lambda x: (x - x.mean()) / (x.std() + 1e-9)
+    a, m = z(a[:n]), z(m[:n])
+    lags = np.arange(-int(max_lag * fps), int(max_lag * fps) + 1)
+    r = np.array([(a[:n - k] * m[k:]).sum() / n if k >= 0 else (a[-k:] * m[:n + k]).sum() / n for k in lags])
+    j = int(np.argmax(r))
+    lag, best = float(lags[j] / fps), float(r[j])
+    verdict = "follows" if abs(lag) <= 0.2 and best >= 0.3 else "weak"
+    return dict(out, lag=round(lag, 2), r=round(best, 3), verdict=verdict)
+
+
 def vocal_curves(project_dir, kind="rhubarb"):
     """-> list of curves (one for rhubarb/level, two for mix) on the song timeline of a song-analysis project."""
     a = Path(project_dir) / "analysis"
@@ -238,19 +273,24 @@ def fit_placement(clip, t0, t1, curves, tempos=(0.9, 0.95, 1.0, 1.05, 1.1), step
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["score", "curve", "fit"])
+    ap.add_argument("what", choices=["score", "curve", "fit", "follows"])
     ap.add_argument("--write", action="store_true", help="fit: store the placement in <clip>.json")
     ap.add_argument("clips", nargs="+")
     ap.add_argument("--project", default=".")
     ap.add_argument("--from", dest="t0", type=float)
     ap.add_argument("--to", dest="t1", type=float)
     ap.add_argument("--curve", default="rhubarb", choices=["rhubarb", "level", "mix", "both"])
+    ap.add_argument("--max-lag", type=float, default=1.5, help="follows: lag search in seconds")
     a = ap.parse_args()
     if a.what == "curve":
         for c in a.clips:
             v = mouth_curve(c)
             print(c, f"{len(v)} frames, face {np.mean(~np.isnan(v)):.2f}, range "
                      f"{np.nanpercentile(v, 95) - np.nanpercentile(v, 5):.3f}")
+        return
+    if a.what == "follows":
+        for c in a.clips:
+            print(json.dumps(follows(c, a.max_lag)))
         return
     curves = vocal_curves(a.project, a.curve)
     if a.what == "fit":
