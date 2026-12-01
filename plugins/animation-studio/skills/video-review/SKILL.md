@@ -1,6 +1,6 @@
 ---
 name: video-review
-description: "Compare two or more versions of a finished video with the same timeline shot by shot – side by side, synced, sound from one – pick the better version per shot and cut a new version from the picks without re-rendering (frames are copied from the chosen version, the audio is copied unchanged). Use this whenever the user has several takes/versions/renders of the same film (V1/V2, old vs. new render, two AI-video passes, a re-rendered section) and wants to choose between them, mix the best shots, see \"what changed\", or asks for \"a V3 from the best of both\" – for films from any skill of this plugin or any other video with a shared timeline. Also the reference check when a film is rebuilt after a reference film: effect checklist + dense side-by-side strips at every event moment (ref_check.py)."
+description: "Compare two or more versions of a finished video with the same timeline shot by shot – side by side, synced, sound from one – pick the better version per shot and cut a new version from the picks without re-rendering (frames are copied from the chosen version, the audio is copied unchanged). Use this whenever the user has several takes/versions/renders of the same film (V1/V2, old vs. new render, two AI-video passes, a re-rendered section) and wants to choose between them, mix the best shots, see \"what changed\", or asks for \"a V3 from the best of both\" – for films from any skill of this plugin or any other video with a shared timeline. Also the reference check when a film is rebuilt after a reference film: effect checklist + dense side-by-side strips at every event moment (ref_check.py), and a moving light measured frame by frame (ref_light.py)."
 ---
 
 # Video review – pick per shot, cut without re-rendering
@@ -64,6 +64,14 @@ Hand-made reference scripts hide effects in a few lines of a scene script, so co
    around appear and disappear), reference above, rebuild below -> `refcheck/report.md`, worst SSIM first.
 4. **Look at every strip** and fill in the status column (ok / different / missing + what). Fix, rebuild, re-run.
    A low SSIM is only a pointer; a high SSIM does not prove an effect is there – the status column decides.
+
+**A moving light** (a scanner band, a light sweeping over a face) is measured, not judged from strips:
+`uv run "${CLAUDE_PLUGIN_ROOT}/skills/video-review/scripts/ref_light.py" measure ref.mp4 --from S --to S [--offset ref-minus-song s] --out light.json`
+reads EVERY frame (column brightness minus a per-shot baseline): centre, width and lift per frame, the cuts, the speed
+of each shot (straight-line fit) and keyframes that film-finish `light_sweep.py` draws as they are.
+`ref_light.py compare --ref ref.mp4 --mine film.mp4 --from S --to S --offset ...` puts the rebuild next to it.
+Sample every frame and measure past the cut: keyframes every 0.4 s made an even reference sweep look uneven, and a
+light that "stops in the middle" may simply be cut there in the reference too.
 
 ## How the cut works (`scripts/pick_cut.py`)
 

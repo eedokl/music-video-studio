@@ -135,14 +135,31 @@ More continuity findings from the full dev run of that film (51 takes, 2026-11-3
   hard, opaque white neon tube that hid the figure and crossed twice as fast as asked. The reference's light is
   half-transparent and lights what it passes. Generated the shot without the light and laid a soft band over it in the
   cut (multiply on bright surfaces + faint screen haze, linear path and timing per shot): exact speed, exact look.
-  The plan script of that film has it as `light.py`.
+  Tool: film-finish `light_sweep.py` (path and brightness keyframes, flat-topped band, song-time keyframes with
+  `--at`). Prompting it better is worth a try only when "roughly like this" is enough: no wording sets WHERE the
+  light is at which frame or how it swells and fades, and every attempt costs a whole GPU take.
+- **Do not fix the speed of a generated light by playing the take faster.** The light crossed in 4.4 s instead of 2 s,
+  and the take was played 2.42x faster (the figure stood still, so only the light showed it) - a stop-gap that the
+  code light replaced completely.
 - **Framing words can flip.** A "static frontal wide shot ... full figure" came out as a face close-up twice (two
   seeds); "the whole glass chamber seen from about ten metres away, she stands at its back wall" came out far too wide.
   What held: "a static frontal full-length shot ...: her whole figure from the top of her head to her feet fills
   almost the full height of the picture, ... a little floor below her feet and the ceiling light panels just above".
-- **Match a reference light by measuring it**: column brightness against a frame without the light gives centre,
-  width, edge and lift per frame; the drawn band then follows those keyframes (there: a flat-topped band 6 % wide,
-  +100..140 of 255, slowing from right edge to 0.4 in 2.2 s - not "across the whole picture").
+- **Close-up wording that held** (after a "close-up" came out as a medium shot): "a tight static frontal close-up
+  ...: her face fills the picture from the top of her hair to her chin, only the tops of her shoulders at the lower
+  edge" - again the picture edges named, not the shot size.
+- **Match a reference light by measuring it - every frame, past the cut**: video-review `ref_light.py measure`
+  (column brightness minus a per-shot baseline -> centre, width, lift per frame, cuts, speed fit, keyframes that
+  `light_sweep.py` reads as they are); `ref_light.py compare` checks the rebuild with the same numbers.
+  Keyframes read off every 0.4 s made a sweep that sped up and slowed down three-fold; frame by frame the reference
+  band moved perfectly evenly (0.23 picture widths/s, from 0.93 to 0.39 in 2.3 s, a flat-topped band 6 % wide,
+  +95..150 of 255). Both reference lights "stopped in the middle of the picture" only because the cut came there -
+  so measure across the cut before calling that a fault. The second light was another kind: a warm soft band that
+  swells over a second, drifts only a little (0.34 -> 0.47) and fades slowly in place until the cut - it needs a
+  brightness curve (`amp`), not just a path.
+- **Moving a cut without a new take**: when a cut moves later (here 0.3-1.3 s, to make room for a light), lip sync
+  stays if the take is entered later instead of regenerated: per-shot lead-in = new cut time - the take's song start
+  (the take's own `song_start`). Only works while the take is long enough after the new cut.
 - **Reference pictures leak their props**: a look picture with a loose headset cable puts that cable into every shot.
 
 Not solved: a chart on a monitor that had grown to full height in one shot started empty again in the next ("already
