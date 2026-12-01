@@ -88,6 +88,70 @@ Six sections as in MiniMax's reference prompt guide (docs/VIDEO_PROMPT_WRITING_G
   soundscape "Silence; no voice, no music".
 - Give each figure one small own movement (tilt, shrug, sway); without it a row stands like a photo.
 
+## Continuity between shots (nothing starts from a first frame, so nothing is carried over)
+
+Every reference-to-video shot is a new set-up from text. Two faults came up at once in the first cut of a rebuilt
+film (2026-11-30): the figure walked away from a door in shot 1 and stood at it again in shot 2, and a wide shot grew
+a second door with a second card reader. Read off the reference film frame by frame (one frame every 1.4 s), this is
+what keeps a section together:
+
+- **One anchor place per section, shot frontally.** The figure stands at one spot (in front of the door; at one
+  desk; behind one glass wall) for the whole verse. Close-up, medium shot and the two-shot are all taken from the
+  same side of the same spot.
+- **The camera moves, not the figure**, when the next shot plays at the same spot. An opening "walk towards the
+  camera" became a camera move towards the figure standing still.
+- **A shot ends in the pose the next one starts in** (turned to the reader -> head back to the camera -> sings).
+- **One place text per set, word for word in every prompt of that set**, with the objects on fixed sides and
+  counted: "exactly one closed steel door in the middle of the back wall; exactly one key-card reader on the wall
+  just to the image right of the door frame; there is no second door and no second reader".
+- **A second figure works at the same objects** (closes that door, uses that reader), back to the camera, "never
+  turns round and does not sing".
+- **A second place only where the song needs it** (two lines at a desk with a chart), and rows of several figures in
+  a neutral part of the room without the anchor object.
+
+Close-ups that open wide and push in: three "static close-up" shots began as a wide shot and travelled in, which
+would have repeated the opening camera move three times. What was tried, in order:
+1. a face close-up cut from the look picture as second reference + "the camera does not move, she does not walk"
+   - still pushed in;
+2. a place text that names only what is near (the door out of focus behind her) instead of the whole room - began
+   closer, still pushed in, and the door looked different from the wide shots;
+3. only the face close-up as reference - still pushed in;
+4. the sentence said positively ("Locked-off camera on a tripod: the framing is exactly the same in every frame")
+   AND another seed - held. Seed and wording were changed together, so which one did it is open; with the same
+   wording and seed a second close-up still closed in from waist-up to close-up.
+So: write what should be, never what should not; give a close-up only the close-up reference; and count on needing
+a second seed. A push-in that starts in the framing the shot before ended in is no jump and can stay.
+
+More continuity findings from the full dev run of that film (51 takes, 2026-11-30):
+- **An object's state at the start of a shot is not obeyed.** "The door stands wide open" still began with the door
+  shut and swinging open during the first second, in every take, also with "from the first frame to the last ...
+  motionless". What worked: start the take 1.6 s before the cut instead of 0.5 s (per-shot lead-in), so the opening
+  falls before the cut. Three of four takes were then open at the cut; the fourth needed another seed.
+- **Do not name the camera as an object.** "Locked-off camera on a tripod" in a shot through glass drew a tripod and
+  two hands as a reflection in front of the figure. Without the tripod the reflection stayed, because the place text
+  said "a glass wall between her and the camera, with faint reflections". Described as "perfectly clean, clear
+  glass" with no camera in the sentence, the tripod went; a faint pair of hands remained.
+- **A moving light is drawn in code, not generated.** "A column of light glides across the picture" came out as a
+  hard, opaque white neon tube that hid the figure and crossed twice as fast as asked. The reference's light is
+  half-transparent and lights what it passes. Generated the shot without the light and laid a soft band over it in the
+  cut (multiply on bright surfaces + faint screen haze, linear path and timing per shot): exact speed, exact look.
+  The plan script of that film has it as `light.py`.
+- **Framing words can flip.** A "static frontal wide shot ... full figure" came out as a face close-up twice (two
+  seeds); "the whole glass chamber seen from about ten metres away, she stands at its back wall" came out far too wide.
+  What held: "a static frontal full-length shot ...: her whole figure from the top of her head to her feet fills
+  almost the full height of the picture, ... a little floor below her feet and the ceiling light panels just above".
+- **Match a reference light by measuring it**: column brightness against a frame without the light gives centre,
+  width, edge and lift per frame; the drawn band then follows those keyframes (there: a flat-topped band 6 % wide,
+  +100..140 of 255, slowing from right edge to 0.4 in 2.2 s - not "across the whole picture").
+- **Reference pictures leak their props**: a look picture with a loose headset cable puts that cable into every shot.
+
+Not solved: a chart on a monitor that had grown to full height in one shot started empty again in the next ("already
+full", "a still picture that does not animate" both failed).
+
+Check continuity on the dev profile first (8 frames per take in one strip, shots in film order under each other) and
+cut the section with sound before any prod take is rendered: every continuity fault above was found in dev.
+The plan script of that film, as a worked example: `scenes/too_much_video/pipeline/plan.py` (machine-local).
+
 ## What goes wrong
 
 - Wide rows lose small canon details: three of four copies had the headset boom on the wrong or on both cheeks and
