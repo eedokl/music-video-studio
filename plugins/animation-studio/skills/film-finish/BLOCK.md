@@ -45,3 +45,7 @@ or title `"y"` mean px of a 720-high frame and scale with it. With "size" set, s
 Rules: write to temp files and rename (a player holding the old file must not break the build – the new file then
 gets a new name); compute transitions from the untouched cut; never `-shortest` with the look; only one session
 builds a project's film. `PREVIEW=1` → NVENC for work-in-progress files.
+
+Several music videos cut into one long film (pieces rebuilt one by one, bridges between songs, credits -> post-credits
+scene -> outtakes -> epilogue, swapping a film the player holds) and the checks before a public upload (licences,
+privacy, AI label, chapters): `references/series-film.md`.

@@ -40,6 +40,31 @@ The mouth was checked against this on 22 sung takes (MediaPipe mouth openness):
 So: **place by sound, use the mouth only as a flag.** `mouth.py follows` marks takes as "weak" (the mouth does not
 follow the take's own sound - 6 of 19 here); those are the takes to re-make if the lips matter.
 
+## Doubled frames: work on 24-fps copies
+
+Higgsfield delivers MAGI-2 (and Seedance) takes at 25 fps although the model renders 24: one frame per second is a
+copy (raw frame 24, 49, 74, ...; now and then one earlier). Pans stutter once a second. Run `scripts/drop_doubles.py
+<project>/takes` once after every download - it writes `takes24/<name>.mp4` (one frame shorter per second, sound
+copied) and `doubles.json`; cut the film from `takes24/`. Sung takes lose the sync of their copied sound, so measure
+their offset on the copy, or use `--middle` (`<name>_m.mp4`: same length, the double replaced by the mean of its
+neighbours) where a take's length is fixed. A small `auswahl.json`-style map {shot: file} per project says which
+version a shot uses, so a re-made take replaces one entry, not the cut script.
+
+## A take with more action: continue from one of its own frames
+
+To liven up an existing silent shot (a calm flight -> a dive through an ice canyon):
+
+1. Pick the frame where the new action should begin (from the 24-fps copy) and save it as the start image.
+2. New MAGI take from it: style sentence first ("keep the painterly style of image 1 in every frame ... do not turn it
+   into 3D"), "keep the rider and the mount exactly as in image 1", "one continuous shot, no cuts", then the action
+   with a clear **end goal** (here: climb out of the canyon towards the moon) so the take does not wander.
+3. Drop its doubles, then join: old take up to the start frame + new take from its first frame - the seam is invisible
+   because the new take starts on that very frame.
+4. If a fixed event follows (a sung line), shorten the OLD part, not the new one: here 0.4 s of the old take were
+   kept instead of the planned 2 s so the climb to the moon stayed in. The last 0.4 s (freeze) are never used.
+
+Cost: one 7-s take = 17.5 credits; ask first.
+
 ## Filling gaps in the cut
 
 - A silent take that ends a little early before a fixed sung take: stretch THAT take softly with RIFE in-between
@@ -47,10 +72,15 @@ follow the take's own sound - 6 of 19 here); those are the takes to re-make if t
 - A short cutaway (another take, 0.6-0.9 s) laid over a seam hides a jump; only where the user asks.
 - Hard cuts by default; dissolves only where the user wants them.
 
-## Two small pieces that worked
+## Small pieces that worked
 
-- **A spoken line in the game world** ("Where is X?") as a game-style speech bubble over the shot: dark
-  translucent box, thin gold rim, white serif text, tail to the speaker's head; fades 0.2 s in / 0.25 s out, held
-  for the whole shot minus 0.4 s at each end. An overlay, never in the picture prompt.
+- **A spoken line in the game world** ("Where is X?"): first built as a game-style speech bubble (dark translucent
+  box, gold rim, tail to the speaker). The user then preferred **words that appear one after another, like in the
+  lyric video**: white serif text with a dark rim, no box, placed beside the speaker's head (not over another face).
+  Each word comes in **when the lips move in the existing take** - measure the mouth (MediaPipe openness, or look at a
+  frame strip) and lay the words on it; never generate a new take just to move the lips. All words fade out together
+  0.25 s before the shot ends. Keep the bubble as a switch (`SPRECH=blase`-style env) in case the user wants it back.
+- **Drop lines the picture or the song already tells:** a head shake needs no "No, sorry"; "I am the raid leader"
+  was sung anyway. Ask which lines can go before styling them.
 - **Post-credits scene:** the credits dissolve straight (1 s) into it - the user found a black pause before it too
   long. A synthesized campfire crackle was rated only weakly as "crackling" by earshot; ask for a real recording.
