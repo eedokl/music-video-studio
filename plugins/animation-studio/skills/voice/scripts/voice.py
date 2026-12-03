@@ -191,6 +191,22 @@ def system_line(text, e, raw, language):
         subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True, capture_output=True)
 
 
+def _eleven_open(req, timeout):
+    """urlopen with a retry on HTTP 429 (too many requests at once): 5 parallel requests got 429 on one of them
+    (sound effects, 2026-12); wait 3, 8, 20 s. Other errors are raised at once."""
+    import time
+    import urllib.error
+    import urllib.request
+    for wait in (3, 8, 20, None):
+        try:
+            return urllib.request.urlopen(req, timeout=timeout).read()
+        except urllib.error.HTTPError as err:
+            if err.code != 429 or wait is None:
+                raise
+            print(f"elevenlabs: HTTP 429 (too many requests) - retry in {wait} s", flush=True)
+            time.sleep(wait)
+
+
 def elevenlabs_line(text, e, raw, seed=0, language="de"):
     """ElevenLabs text-to-speech -> raw wav. Key from ELEVENLABS_API_KEY only; errors never echo the key."""
     import urllib.error
@@ -207,7 +223,7 @@ def elevenlabs_line(text, e, raw, seed=0, language="de"):
                                  data=json.dumps(body).encode("utf-8"),
                                  headers={"xi-api-key": key, "Content-Type": "application/json", "Accept": "audio/mpeg"})
     try:
-        mp3 = urllib.request.urlopen(req, timeout=120).read()
+        mp3 = _eleven_open(req, 120)
     except urllib.error.HTTPError as err:
         raise SystemExit(f"elevenlabs: HTTP {err.code} - {err.read()[:300].decode('utf-8', 'replace')}")
     tmp = Path(raw).with_suffix(".mp3")
@@ -500,7 +516,7 @@ def dialogue(turns, out, project_dir=None, seed=0, language="de", model="eleven_
                                  data=json.dumps(body).encode("utf-8"),
                                  headers={"xi-api-key": key, "Content-Type": "application/json"})
     try:
-        d = json.loads(urllib.request.urlopen(req, timeout=300).read())
+        d = json.loads(_eleven_open(req, 300))
     except urllib.error.HTTPError as err:
         raise SystemExit(f"elevenlabs: HTTP {err.code} - {err.read()[:300].decode('utf-8', 'replace')}")
     out = Path(out)

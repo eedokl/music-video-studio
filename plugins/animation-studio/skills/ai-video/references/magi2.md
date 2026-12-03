@@ -6,6 +6,9 @@ painted game world and a realistic "real life" - with real photos in the end cre
 
 **Every job costs credits. Ask the user before every generation and name the price** (`generate cost` is free).
 Measured: MAGI-2 2.5 credits per second (a 6-s take = 15), GPT Image 2.6 start image 1 credit (16:9, 1k, medium).
+`--duration` is a whole number of seconds up to 30; the file is a little longer (7 -> 7.12 s, 8 -> 8.08 s,
+12 -> 12.24 s at 25 fps). A start image (`--start-image`, `--end-image`) cannot be combined with
+`--image-references`: put the look into the start image (GPT Image 2.6 with the references) instead.
 
 ## Takes
 
@@ -20,6 +23,11 @@ Measured: MAGI-2 2.5 credits per second (a 6-s take = 15), GPT Image 2.6 start i
   storybook light) and one for the real world (35 mm, shallow depth of field, film grain). Characters of the
   painted world come from two character sheets (image references); the start images are GPT Image 2.6 with those
   sheets + the pose as text.
+- **MAGI's own sound** (`--generate_audio true`) brought music into a take whose prompt said "no music, no
+  speech". Check every take's sound with earshot (`describe`) and replace it by an ambience (ElevenLabs effect
+  or a recording) where it does not fit.
+- Outtakes, a blooper reel and an epilogue into the real world made with MAGI: film-finish
+  `references/series-film.md` ("Outtakes", "Epilogue").
 - **A real photo is uploaded only with the user's explicit OK for that photo.** A painted twin of a real photo
   works without any upload: character sheets + the pose and place described in words (4 of 4 usable, 1 credit each).
 
@@ -70,7 +78,9 @@ Cost: one 7-s take = 17.5 credits; ask first.
 - A silent take that ends a little early before a fixed sung take: stretch THAT take softly with RIFE in-between
   frames (film-finish `take_cut.py` `"mode": "soft_rife"`) (only with the user's OK, never sung takes) instead of a black gap - 0.96 speed was invisible.
 - A short cutaway (another take, 0.6-0.9 s) laid over a seam hides a jump; only where the user asks.
-- Hard cuts by default; dissolves only where the user wants them.
+- Hard cuts by default; dissolves only where the user wants them. Where one is wanted and the take goes wrong
+  at its end (eyes, hands), start the dissolve at the defect and let the take run on underneath
+  (series-film.md "Hiding a defect").
 
 ## Small pieces that worked
 

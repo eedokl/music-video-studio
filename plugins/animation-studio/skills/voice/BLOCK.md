@@ -87,6 +87,13 @@ From the sketch "Schalter eins" (2026-11): two library voices for a German dialo
 - **Music** (`POST /v1/music`, model `music_v1`, `music_length_ms`, `force_instrumental`): a 14 s title tune from a
   prompt that names the instruments, the turn in the middle and the ending. It came out about 8 dB quieter than
   the speech, and the last second was a silent ring-out - measure before cutting an outro from it. Offer two tunes.
+- **Too many requests at once**: five effects sent in parallel got HTTP 429 on one of them. Send two or three at
+  a time; `voice.py` waits and retries a 429 by itself (3, 8, 20 s).
+- **Shouted set calls** ("Fourteen, take two!" for an outtake clapperboard): `eleven_v3`, "[shouting]" in front,
+  one fixed voice for every call, and keep the text to the number and the take - longer calls ran 2-3.8 s and
+  made every outtake drag. film-finish `outtake_reel.py` takes the wav as `call`.
+- **Check every effect with earshot**: studio-core `ear.py match <file> "<what it should be>"` ("does this sound like a bonk?")
+  before laying it; re-generate with a plainer description when it fails.
 - **Sound effects** (`POST /v1/sound-generation`): one effect per request, described as a sound, not as a scene
   ("a heavy clawed paw slams on a stone floor, one dull thud, short"). Lay it at the frame of the event.
 - The key comes from the environment of that one process only - never printed, never written into a project. Only
