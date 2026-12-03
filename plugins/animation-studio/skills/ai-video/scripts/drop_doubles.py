@@ -21,6 +21,10 @@ Pans stutter once a second and cuts land a frame off. This writes copies without
 A frame is removed only near the 25-frame grid (24 + 25*m +- 1) and when it hardly differs from the frame before
 (< 35 % of its neighbourhood or below 0.8 absolute, grey 160x90). In motion too calm to measure, a grid frame is
 removed only when it is almost identical - otherwise it stays (then it is no double). At most one per second.
+Takes joined from two downloads, or cut at the start, carry the double at another phase (found 2026-12: frames 11,
+36, 61 ... and 196, 221 ... in a joined flight that the fixed grid missed): a low frame that has another one 24-26
+frames away counts too. Never mark such a take "made locally" (--keep) - check it.
+On fast motion drop the doubles: a mean frame (--middle) shows as a ghost; --middle only for calm shots.
 
 Measured 2026-12 on about 60 MAGI-2 takes of one series: 5 frames removed per 5-s take, 10 per 10-s take; positions
 drift by one now and then (e.g. 123/148 instead of 124/149), which is why the grid allows +-1.
@@ -55,12 +59,19 @@ def find(path):
     d = np.r_[0, np.abs(np.diff(f, axis=0)).mean((1, 2))]
     jump = [j for j in range(1, 7) if j < len(d) and d[j] > 30]
     head = jump[0] if jump else 0
-    out = []
+    low = []
     for j in range(2, len(d) - 1):
-        if min(abs(j - 24 - 25 * m) for m in range(0, len(d) // 25 + 1)) <= 1:
-            around = float(np.median(np.r_[d[max(1, j - 6):j], d[j + 1:j + 7]]))
-            if (d[j] < 0.35 * around or d[j] < 0.8) and (not out or j - out[-1] > 3):
-                out.append(j)
+        around = float(np.median(np.r_[d[max(1, j - 6):j], d[j + 1:j + 7]]))
+        if d[j] < 0.35 * around or d[j] < 0.8:
+            low.append(j)
+    grid = {j for j in low if min(abs(j - 24 - 25 * m) for m in range(0, len(d) // 25 + 1)) <= 1}
+    # takes joined from several downloads (or trimmed at the start) carry the double at their own phase: a low frame
+    # counts as a double when another low frame lies 24-26 frames before or after it (the once-a-second rhythm)
+    chain = {j for j in low if any(24 <= abs(j - k) <= 26 for k in low)}
+    out = []
+    for j in sorted(grid | chain):
+        if not out or j - out[-1] > 3:                 # at most one per second
+            out.append(j)
     return out, len(f), head
 
 
