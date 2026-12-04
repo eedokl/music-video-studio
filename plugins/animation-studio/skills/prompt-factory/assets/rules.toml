@@ -1,0 +1,376 @@
+# Prompt factory rules - photoreal AI video (first scope, 2026-12).
+#
+# Every rule is data: what it catches, why (with the film it was learned on), how to fix it.
+# A new lesson from a film becomes a rule here, not only a note.
+#
+#   scope     prompt   = one generated job (image or video prompt; jobs.json, take json, *_prompt.json)
+#             shot     = one shot of the plan (project.json "sections")
+#             sequence = the whole plan
+#   kinds     image | video | lipsync (a video that mouths a voice) | any
+#   engines   empty = all; else e.g. ["ltx"], ["h3"], ["seedance"], ["qwen21"], ["qwen_edit"]
+#   severity  stop = must be fixed before a batch (exit code 2) | warn = look at it | info = hint
+#   check     present  = finding when `pattern` matches the prompt
+#             absent   = finding when `pattern` does NOT match the prompt
+#             custom   = a named function in factory.py (`fn`), with optional parameters
+#   when      optional regex: the rule only applies when the prompt also matches this
+#   unless_key optional shot key that switches the rule off (e.g. "wave": true)
+#   unless_project  optional {key = value} of project.json that switches the rule off (a choice the user made)
+# All patterns are case-insensitive Python regexes.
+
+# ------------------------------------------------------------------ prompt rules: people and bodies
+
+[[rule]]
+id = "hand-at-head"
+scope = "prompt"
+kinds = ["image", "video"]
+severity = "stop"
+check = "present"
+pattern = '(pushed|brushed|swept) back (by|with) (a |her |his )?hand|hand (in|on|through|at) (the |her |his )?(hair|head|face)|runs? (her|his) (hand|fingers) through|touch(es|ing)? (her|his) (face|hair)'
+why = "The image model draws the hand literally; nearly every start image of 'Das Warum' began with a hand in the hair (2026-11-20)."
+fix = "Describe the hair state without a hand ('hair loosely pushed back') and give the hands a place below the shoulders (on the table, in the pockets, holding an object)."
+source = "memory hand-im-haar; Das Warum"
+
+[[rule]]
+id = "young-reads-teenage"
+scope = "prompt"
+kinds = ["image", "video"]
+severity = "warn"
+check = "present"
+pattern = '\byoung\b'
+why = "'young' makes adult figures look teenage (Claudia canon, Europe 2031)."
+fix = "Give an age: 'in her late twenties', 'a 28-year-old woman'."
+source = "claudia.check; lessons Europe 2031"
+
+[[rule]]
+id = "wave-into-camera"
+scope = "prompt"
+kinds = ["video", "image"]
+severity = "warn"
+check = "present"
+pattern = '\b(waves?|waving) (at|to|into|towards|goodbye|hello)\b|\b(gives?|a) (small |little |polite |friendly )?wave\b(?! (running|runs|through|of))|points? at (the )?(camera|viewer|lens)'
+unless_key = "wave"
+why = "A wave or a point reads as a gesture to the viewer; the user rejected it ('Du bist die Maschine', 2026-11-25)."
+fix = "Drop the wave, or set the shot key \"wave\": true when the user asked for it."
+source = "lessons 'Rewriting a shot after the cut'"
+
+[[rule]]
+id = "mumble-mood"
+scope = "prompt"
+kinds = ["lipsync"]
+engines = ["ltx", "ltx25", "s2v"]
+severity = "warn"
+check = "present"
+pattern = '\b(sings?|speaks?|says?|whispers?)\b[^.]{0,20}\b(quietly|softly|lazily|tiredly|sleepily)\b|\b(quietly|softly) (sings?|speaks?|says?)\b'
+why = "'She sings quietly' made the mouth mumble: mouth range 0.11-0.14, lip score around 0 (El-Ge-Te-Em)."
+fix = "Keep the strong mouth sentence; put the mood into face and body ('tired eyes, slow head movements'), not into the verb."
+source = "lessons El-Ge-Te-Em 'She sings quietly makes her mumble'"
+
+[[rule]]
+id = "lyric-gets-acted"
+scope = "prompt"
+kinds = ["lipsync"]
+engines = ["seedance"]
+severity = "warn"
+check = "present"
+pattern = '\b(grins?|grinst|lacht|laughs?|smiles?|weint|cries)\b'
+why = "Words of the lyric get acted out: a line with 'grinst' gave an unnatural grin (Seedance)."
+fix = "Write the opposite into the direction ('never smiles') when the word is only in the lyric."
+source = "ai-video references/seedance.md"
+
+# ------------------------------------------------------------------ prompt rules: text, props, light
+
+[[rule]]
+id = "no-text-in-ltx-positive"
+scope = "prompt"
+kinds = ["video"]
+engines = ["ltx", "ltx25"]
+severity = "stop"
+check = "present"
+pattern = '\bno (text|letters|logos?|words)\b'
+why = "In an LTX positive prompt 'no text' draws text; letters belong in the negative prompt."
+fix = "Move text/letters/logos to the negative prompt."
+source = "claudia.check"
+
+[[rule]]
+id = "light-sentence"
+scope = "prompt"
+kinds = ["video"]
+engines = ["ltx", "ltx25", "s2v"]
+severity = "stop"
+check = "absent"
+pattern = 'light|palette|glow|spotlight|beams|\bsun|dusk|dawn|neon'
+why = "Without a light/look sentence LTX jumps scenes; 'lit by lamps' failed (Nachtschicht)."
+fix = "Add one sentence with the word light: 'warm lantern light from the left, cinematic 35mm film look'."
+source = "claudia.check; lessons Nachtschicht"
+
+[[rule]]
+id = "logo-asked"
+scope = "prompt"
+kinds = ["image", "video"]
+severity = "warn"
+check = "present"
+pattern = '\b(a|the|its|their|company|brand|her|his) logo\b'
+why = "Companies appear only as neutral text; a logo request produces fake brands."
+fix = "Name no logo; companies as neutral text added in code."
+source = "claudia.check"
+
+[[rule]]
+id = "text-on-prop"
+scope = "prompt"
+kinds = ["image", "video"]
+severity = "warn"
+check = "present"
+pattern = '\b(sign|note|sticky note|poster|screen|label|banner|card)\b[^.]{0,40}\b(reads|saying|says|with the words?|written)\b'
+why = "Writing on a prop is unreadable or wrong; it is added in code (El-Ge-Te-Em sticky note)."
+fix = "Keep paper and screens blank in the prompt; add the words in the cut (film-finish overlays)."
+source = "lessons El-Ge-Te-Em 'Writing on a prop is added in code'"
+
+[[rule]]
+id = "camera-named-as-object"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "warn"
+check = "present"
+pattern = '\btripod\b|locked-off camera'
+why = "H3 drew the tripod into a shot through glass."
+fix = "Say 'the view does not move' instead of naming the camera."
+source = "ai-video references/h3-ref2va.md"
+
+[[rule]]
+id = "liquid-without-source"
+scope = "prompt"
+kinds = ["video"]
+severity = "info"
+check = "present"
+pattern = '\b(drips?|dripping|spills?|splash(es|ing)?)\b|\bdrops? (falls?|of|runs?)\b|\bpours?\b(?![^.]{0,60}\b(into|from|over)\b)'
+why = "'A last drop falls into the empty jug' made water drip from nowhere."
+fix = "Name source and target: 'she tips the jug, a thin stream runs into the glass'."
+source = "lessons El-Ge-Te-Em 'Liquids need a source and a target'"
+
+[[rule]]
+id = "black-background-fills"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "custom"
+fn = "long_and_matches"
+params = { pattern = 'black background|pure black|against black', min_seconds = 6.0 }
+why = "A black background fills up over 9 s (glow, lamps, a whole room) in 4 of 8 takes (Moneypenny teaser)."
+fix = "Keep the take short or give the dark a source ('a dark studio, one hard key light from the left')."
+source = "lessons 'One shot on a music hit'"
+
+[[rule]]
+id = "lens-pulls-focus"
+scope = "prompt"
+kinds = ["video", "image"]
+severity = "info"
+check = "present"
+pattern = 'straight into the (camera )?lens'
+why = "'Straight into the camera lens' put the focus on the prop she held, face soft (Moneypenny teaser)."
+fix = "'looks into the camera' and name what is sharp: 'her face in sharp focus'."
+source = "lessons 'One shot on a music hit'"
+
+# ------------------------------------------------------------------ prompt rules: movement and length
+
+[[rule]]
+id = "nothing-moves"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "custom"
+fn = "no_motion"
+params = { min_seconds = 0.0 }
+why = "Ausgeloggt V1 (2026-12-04): 64 talking takes with 'natural small movements, static camera' - the user saw that nothing moved. The standard ('Too Much to Carry') is a written chain of actions."
+fix = "Write one chain of actions with an end ('walks to the counter, sets the mug down, turns back to her'); a fixed camera with the figure travelling, not only small movements."
+source = "CONVENTIONS 'Before a long run'; ai-video ltx-vs-h3.md; memory vor-dem-batch-methode-pilot"
+
+[[rule]]
+id = "take-too-short"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+unless_project = { takes = "short" }   # the user chose short takes for this film
+check = "custom"
+fn = "short_take"
+params = { min_seconds = 4.0 }
+why = "Takes of 2-3 s leave no room for action and no reserve for the cut; the user's standard is 6-9 s shots (Too Much, Spiegel)."
+fix = "Group lines into 6-9 s shots with action; plan +1.5-2 s reserve per take."
+source = "memory vor-dem-batch-methode-pilot; takes-laenger-planen"
+
+[[rule]]
+id = "seedance-too-long"
+scope = "prompt"
+kinds = ["lipsync"]
+engines = ["seedance"]
+severity = "warn"
+check = "custom"
+fn = "long_take"
+params = { max_seconds = 8.0 }
+why = "Seedance lip sync is exact up to about 8 s; 14-15 s drifts."
+fix = "Split into takes of at most 8 s, one lyric line each."
+source = "ai-video references/seedance.md"
+
+[[rule]]
+id = "magi-too-long"
+scope = "prompt"
+kinds = ["video"]
+engines = ["magi"]
+severity = "stop"
+check = "custom"
+fn = "long_take"
+params = { max_seconds = 30.0 }
+why = "MAGI-2 takes longer than 30 s fail."
+fix = "At most 30 s per take; continue a take from its own last frame."
+source = "ai-video references/magi2.md"
+
+# ------------------------------------------------------------------ prompt rules: models and references
+
+[[rule]]
+id = "qwen21-ignores-angle"
+scope = "prompt"
+kinds = ["image"]
+engines = ["qwen21"]
+severity = "stop"
+check = "present"
+pattern = 'from behind|back view|seen from the back|over[- ]the[- ]shoulder|\bwide shot|establishing|full[- ]body|long shot|profile view'
+why = "Night test 2026-11-28: Qwen-Image 2.1 ignores back views (3/3 frontal), wide shots and over-the-shoulder; it pulls every shot to a medium close-up."
+fix = "Route this shot to Qwen-Image-Edit 2511 (qwen_edit); add the headset afterwards with 2.1 if needed."
+source = "memory qwen-image-21; scenes/qwen_vergleich/bericht.md"
+
+[[rule]]
+id = "too-many-refs"
+scope = "prompt"
+kinds = ["image"]
+severity = "warn"
+check = "custom"
+fn = "refs_count"
+params = { max = 3 }
+why = "More than 2-3 references doubled the figure (2.1: seven single views doubled Claudia, 94-138 s per picture)."
+fix = "One views sheet + one face close-up per figure; at most three pictures."
+source = "memory qwen-image-21"
+
+[[rule]]
+id = "generated-ref"
+scope = "prompt"
+kinds = ["image", "video"]
+severity = "warn"
+check = "custom"
+fn = "generated_refs"
+why = "A generated picture as reference leaks its background (kitchen window in a street shot) and drifts the face; Ausgeloggt faces drifted from a generated still."
+fix = "References are the originals of the character library (characters/<name>/refs), never a picture made in this project."
+source = "ai-video BLOCK.md; memory qwen-image-21 (Julia test); CONVENTIONS"
+
+[[rule]]
+id = "ref-with-hand-at-head"
+scope = "prompt"
+kinds = ["image"]
+severity = "warn"
+check = "custom"
+fn = "bad_refs"
+params = { names = ['oliver_dreiviertel\.jpg$', 'bl_haus/refs/claudia_(nah|halbnah)\.png$'] }
+why = "What a reference shows travels into every shot: oliver_dreiviertel.jpg shows a hand in the hair; the bl_haus Claudia refs have the microphone on the wrong side."
+fix = "Use oliver_dreiviertel_ohne_hand.jpg / the character library refs; for headset Claudia refs_europe2031."
+source = "memory hand-im-haar; claudia-referenzbilder"
+
+# ------------------------------------------------------------------ shot rules (project.json sections)
+
+[[rule]]
+id = "shot-needs-action"
+scope = "shot"
+severity = "stop"
+check = "custom"
+fn = "shot_action"
+params = { min_words = 5, min_seconds = 4.0 }
+why = "A shot of 4 s or more without a written action becomes a static portrait; 'sings into the camera' alone is not staging (short sung close-ups may live on a nod)."
+fix = "Write what the figure does from the first to the last frame (path, prop, end pose)."
+source = "CONVENTIONS 'Before a long run'"
+
+[[rule]]
+id = "shot-hands"
+scope = "shot"
+severity = "info"
+check = "custom"
+fn = "shot_hands"
+why = "Without a hand position the model invents one - often at the head or waving."
+fix = "Name where the hands are ('both hands around the mug', 'hands in the coat pockets')."
+source = "memory hand-im-haar"
+
+[[rule]]
+id = "shot-wide-small-face"
+scope = "shot"
+severity = "info"
+check = "custom"
+fn = "shot_wide_ltx"
+why = "A face under ~90 px (1024 wide) is warped in LTX; wide staging hits that limit."
+fix = "Plan face_pass.py fix for the picked take, or the LTX second stage."
+source = "ai-video references/ltx-vs-h3.md"
+
+[[rule]]
+id = "shot-driving-car"
+scope = "shot"
+severity = "warn"
+check = "custom"
+fn = "shot_matches"
+params = { pattern = '\b(drives?|driving)\b|passing landscape|through the car window' }
+why = "A driving car does not work: the landscape froze or jumped (Autopilot V2-V5)."
+fix = "A standing car (parked, at a red light, in a car wash)."
+source = "lessons 'Two people who talk' (Autopilot)"
+
+# ------------------------------------------------------------------ sequence rules
+
+[[rule]]
+id = "seq-framing-run"
+scope = "sequence"
+severity = "warn"
+check = "custom"
+fn = "framing_run"
+params = { max_run = 3 }
+why = "Four shots of the same size in a row read as one long shot; a cut needs a change of size or angle."
+fix = "Alternate sizes (close / medium / wide) or angles inside a run."
+source = "editing basics"
+
+[[rule]]
+id = "seq-framing-share"
+scope = "sequence"
+severity = "warn"
+check = "custom"
+fn = "framing_share"
+params = { max_share = 0.5 }
+why = "LTX already pushes medium shots towards close-ups; a plan with mostly one size ends as a film of close-ups."
+fix = "Plan wides and medium shots on purpose (at least a third)."
+source = "lessons Code cut 'LTX turns medium shots into close-ups'"
+
+[[rule]]
+id = "seq-static-camera"
+scope = "sequence"
+severity = "warn"
+check = "custom"
+fn = "static_share"
+params = { max_share = 0.6 }
+why = "Ausgeloggt V1: every take 'static camera' - the film stood still."
+fix = "Give each shot either a travelling figure or a camera move."
+source = "memory vor-dem-batch-methode-pilot"
+
+[[rule]]
+id = "seq-repeated-pose"
+scope = "sequence"
+severity = "warn"
+check = "custom"
+fn = "repeated_action"
+params = { max_repeat = 2, words = 3 }
+why = "Repeated start poses (hand in hair in nearly every shot of Das Warum) make a film monotonous."
+fix = "Vary the start pose per shot and check the start-image contact sheet for repeats."
+source = "memory hand-im-haar"
+
+[[rule]]
+id = "seq-short-takes"
+scope = "sequence"
+severity = "stop"
+unless_project = { takes = "short" }   # the user chose short takes for this film
+check = "custom"
+fn = "short_share"
+params = { min_seconds = 4.0, max_share = 0.5 }
+why = "Ausgeloggt V1: 64 takes of 2 s, one per line - hours of GPU time before the user saw that the method was wrong."
+fix = "Group lines into 6-9 s shots with action (the user's standard film), render ONE pilot per kind, then the batch."
+source = "CONVENTIONS 'Before a long run'"

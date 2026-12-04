@@ -15,7 +15,7 @@ speak / song / sound / preview / render / status / credits). Run it with
 `uv run "${CLAUDE_PLUGIN_ROOT}/skills/animated-3d-film/scripts/film3d.py" ...` (it declares its packages).
 
 **Building blocks** (shared code + docs of this plugin, not skills - read the one you need):
-`${CLAUDE_PLUGIN_ROOT}/skills/<block>/BLOCK.md` for `studio-core`, `song-analysis`, `toon-2d`, `characters`, `voice`, `ai-video`, `bricks-3d`, `stage-3d`, `film-finish`. In those files
+`${CLAUDE_PLUGIN_ROOT}/skills/<block>/BLOCK.md` for `studio-core`, `song-analysis`, `toon-2d`, `characters`, `voice`, `ai-video`, `bricks-3d`, `stage-3d`, `film-finish`, `prompt-factory`. In those files
 `<plugin>` stands for `${CLAUDE_PLUGIN_ROOT}`. First use on a machine: `python "${CLAUDE_PLUGIN_ROOT}/skills/studio-core/scripts/check_tools.py" --setup` (finds the programs).
 
 Read first: `stage-3d` BLOCK.md and its `references/guide.md` (the scene API, the craft rules, the working method).

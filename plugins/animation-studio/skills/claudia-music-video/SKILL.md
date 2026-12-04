@@ -15,7 +15,7 @@ Run every script with `uv run <script>.py`: each declares its own pinned package
 (`pick.py`, ai-video `mouth.py` / `canon.py`) also pin Python 3.12.
 
 **Building blocks** (shared code + docs of this plugin, not skills - read the one you need):
-`${CLAUDE_PLUGIN_ROOT}/skills/<block>/BLOCK.md` for `studio-core`, `song-analysis`, `toon-2d`, `characters`, `voice`, `ai-video`, `bricks-3d`, `stage-3d`, `film-finish`. In those files
+`${CLAUDE_PLUGIN_ROOT}/skills/<block>/BLOCK.md` for `studio-core`, `song-analysis`, `toon-2d`, `characters`, `voice`, `ai-video`, `bricks-3d`, `stage-3d`, `film-finish`, `prompt-factory`. In those files
 `<plugin>` stands for `${CLAUDE_PLUGIN_ROOT}`. First use on a machine: `python "${CLAUDE_PLUGIN_ROOT}/skills/studio-core/scripts/check_tools.py" --setup` (finds the programs).
 
 ## 1. Interview (short, one question at a time, with a default)
@@ -250,6 +250,7 @@ uv run "$S/jobs.py" <proj> --only s05 --all-starts [--start 3] # MORE TAKES of a
 uv run "$A/night_run.py" <proj>/jobs.json --dry-run   # jobs + time estimate
 uv run "$A/night_run.py" <proj>/jobs.json             # GPU (waits for the shared lock)
 ```
+**Prompt factory before any render** (prompt-factory BLOCK.md): `uv run "${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/scripts/factory.py" lint <proj>/project.json <proj>/jobs.json` - fix every stop finding, read the warnings. After the start images: `factory.py checklist <proj>/project.json`, check the sheet against it; show the sheet to the user only when it found something, otherwise go on to one pilot per line of `factory.py pilots <proj>/project.json`.
 **Start images first**: run `night_run.py <proj>/jobs.json --phases flux,qwen_edit`, look at the start-image sheets
 with the user (headset side and size, cables, clothes, the right person), fix them, and only then run the clips -
 a wrong start image wastes every take made from it (`references/lessons.md`, "Review rounds on a finished cut").
