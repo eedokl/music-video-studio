@@ -28,8 +28,7 @@
 .sung.fx-lottery .sc.fx-spin { color: var(--accent2); filter: blur(0.6px);
   -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
 
-.sung.fx-neon { --neon: #ff3fa0; }
-.sung.fx-neon .sw, .sung.fx-neon .sw.now { color: var(--neon); -webkit-text-stroke: 1px color-mix(in srgb, var(--neon) 30%, transparent); }
+.sung.fx-neon .sw, .sung.fx-neon .sw.now { color: var(--neon, #ff3fa0); -webkit-text-stroke: 1px color-mix(in srgb, var(--neon, #ff3fa0) 30%, transparent); }
 .sung.fx-neon .sw.fx-lit, .sung.fx-neon .sw.fx-lit.now { color: var(--neon-core, #ffe0f0); }
 
 .sung.fx-echo .sw { position: relative; }

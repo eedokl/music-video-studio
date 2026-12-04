@@ -221,7 +221,7 @@ const BUILD: Record<FxMode, (L: FxLine) => (t: number) => void> = {
       const on = p < 0 ? 0 : p >= 1 ? 1 : hash(Math.floor(t * 30) + i * 31 + SEED) < 0.25 + p * 0.7 ? 1 : 0.12;
       const o = on * pulse;
       w.span.style.opacity = (0.14 + 0.86 * o).toFixed(3);
-      w.span.style.textShadow = o > 0.2 ? `0 0 ${(0.25 * o).toFixed(2)}em var(--neon), 0 0 ${(0.7 * o).toFixed(2)}em var(--neon)` : 'none';
+      w.span.style.textShadow = o > 0.2 ? `0 0 ${(0.25 * o).toFixed(2)}em var(--neon, #ff3fa0), 0 0 ${(0.7 * o).toFixed(2)}em var(--neon, #ff3fa0)` : 'none';
       w.span.classList.toggle('fx-lit', on > 0.5);
     });
   },
