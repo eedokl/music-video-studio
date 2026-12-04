@@ -32,6 +32,7 @@ The staging that gives travel through the room, for either model:
 | face identity | holds when the start image shows the face frontally; a start image in profile gave a stranger's face when she turned | holds - the reference pictures are seen all the time |
 | several copies of one figure | carries four singing figures from a start image; in one of two seeds two figures merged at the end | four clean figures in different outfits from four look pictures |
 | lips in a close-up | weak when the start image has the mouth slightly open (half-open, little articulation; r 0.0-0.2) | clear mouth shapes; the measure stays low for both models, judge by eye |
+| spoken dialogue, 2-4 people in one shot | both get ONE mixed audio track; LTX has no way to bind a voice to a face - in a medium shot with 2-4 people ("Ausgeloggt" 1.3-2.2, 8 shots) mouths moved only rarely; LTX-2.5 instead cuts to a close-up of the second speaker by itself (`multishot.md`) | each line is bound in the prompt to `<Subject N>` = `<Picture N>` with its exact words (`<Subject 1> says: <d>[German] ...</d>`, "speak in the order written below") - mouths moved clearly in the same 8 shots |
 | needs per shot | one start image (a set-up to make and check) | prompt + the look pictures of the film |
 
 ## Small faces: the limit and three remedies for LTX
@@ -72,6 +73,7 @@ eye faults come from stage 1, not from the upscaler. ComfyUI lists a new file in
 
 - H3 / PRISM: several copies of a figure in different outfits, shots without a fitting start image, a fixed camera
   with an exact chain of actions, small faces - where it may be used.
+- Dialogue with several people in one shot: H3 plays the shot; LTX only for a close-up of ONE speaker (start image with a closed mouth, 3 seeds) cut in as a reverse shot, or LTX-2.5 with a cut per speaker. Do not give LTX a two-/four-shot with one mixed dialogue track and expect lips.
 - LTX: anything that is published, fast variants, shots with a good frontal start image; for small faces add the
   second stage (whole picture) or the face pass (one figure).
 - Open: a fair lip test (start image with a closed mouth, three seeds per model), a whole section cut with both
