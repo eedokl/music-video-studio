@@ -2,11 +2,14 @@
 // duration from the audio), the word being sung is tinted, and the caller bumps the block on the beat.
 //  - mode 'pop'  : letters pop in (default)
 //  - mode 'type' : typewriter with a blinking block cursor (PC screen ending)
+//  - text effects : 'blur' 'split' 'shiny' 'cipher' 'highlight' 'luminous' 'ghost' 'lottery' 'neon' 'echo' 'mask'
+//                   'pressure' (textfx.ts - which one fits which scene: references/engine.md "Text effects")
 //  - held        : the last word is a long held note – its vowel stretches with the voice
 //  - automatic   : words analyze_song.py found held clearly longer than normal (held.json "auto" entries) stretch
 //                  by themselves ("Fifteeeen") unless the scene sets held / autoHeld: false for the line
 
 import { HELD_STYLE, type LyricLine, SEED } from './lyrics';
+import { type FxChar, type FxMode, type FxWord, isFxMode, makeFx } from './textfx';
 import { clamp, easeOut, easeOutBack, mk } from './util';
 import { AUTO_HELD, type TrackName, vocalEnv, vocalPitch } from './vocal';
 
@@ -16,13 +19,13 @@ export const LEAD = 0.08; // after song-analysis refine_timing.py (default); use
 const SPREAD = 0.65;
 const isLetter = (c: string) => /[\p{L}\p{N}]/u.test(c);
 
-interface Ch {
-  span: HTMLElement;
-  at: number;
-}
+type Ch = FxChar;
+export type LyricMode = 'pop' | 'type' | FxMode;
 
 export interface LineOpts {
-  mode?: 'pop' | 'type';
+  mode?: LyricMode;
+  keys?: number[]; // mode 'highlight': word indices that get the marker (default: capitalised words, else the longest)
+  ahead?: number; // mode 'ghost': letters of grey completion ahead of the typed text (default 16)
   held?: TrackName;
   heldWord?: number; // which word is held (default: the last one)
   heldVowel?: number; // which letter of that word to stretch (default: vowel of the last syllable)
@@ -57,9 +60,10 @@ function autoHeldAt(line: LyricLine, i: number, opts: LineOpts) {
 export class SungLine {
   readonly el: HTMLElement;
   private chars: Ch[] = [];
-  private words: { span: HTMLElement; s: number; e: number }[] = [];
+  private words: FxWord[] = [];
   private held: HeldWord | null = null;
-  private mode: 'pop' | 'type';
+  private mode: LyricMode;
+  private fx: ((t: number) => void) | null = null;
 
   constructor(parent: HTMLElement, line: LyricLine, cls = '', opts: LineOpts = {}) {
     this.mode = opts.mode ?? 'pop';
@@ -76,13 +80,13 @@ export class SungLine {
         if (auto) e = Math.max(e, auto.word_end - LEAD);
         const style = opts.heldStyle ?? HELD_STYLE;
         this.held = new HeldWord(this.el, w, s, e, opts.held ?? auto!.name, opts.heldVowel ?? auto?.vowel, style);
-        this.words.push({ span: this.held.el, s, e });
+        this.words.push({ span: this.held.el, s, e, text: w, held: true });
         if (i < ws.length - 1) this.el.appendChild(document.createTextNode(' '));
         return;
       }
       e = Math.min(Math.max(e, s + 0.12), Math.max(next, s + 0.12), s + 1.4);
       const span = mk('span', 'sw', this.el);
-      this.words.push({ span, s, e });
+      this.words.push({ span, s, e, text: w, held: false });
       const letters = [...w];
       const n = letters.filter(isLetter).length || 1;
       let k = 0;
@@ -91,13 +95,21 @@ export class SungLine {
         // letters are spread over the first part of the sung word; punctuation follows the last letter
         const at = s + ((e - s) * SPREAD * Math.min(k, n - 1)) / Math.max(1, n - 1);
         if (L) k++;
-        this.chars.push({ span: mk('span', 'sc', span, c), at: L ? at : at + 0.02 });
+        this.chars.push({ span: mk('span', 'sc', span, c), at: L ? at : at + 0.02, w: i, ch: c });
       });
       if (i < ws.length - 1) this.el.appendChild(document.createTextNode(' '));
     });
+    if (isFxMode(this.mode))
+      this.fx = makeFx(this.mode, { el: this.el, chars: this.chars, words: this.words, t0: starts[0] - LEAD, keys: opts.keys, ahead: opts.ahead });
   }
 
   update(t: number) {
+    if (this.fx) {
+      this.fx(t);
+      for (const w of this.words) w.span.classList.toggle('now', t >= w.s && t < w.e + 0.05);
+      this.held?.update(t);
+      return;
+    }
     let last: HTMLElement | null = null;
     for (const c of this.chars) {
       const age = t - c.at;

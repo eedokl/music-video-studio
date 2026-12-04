@@ -1,0 +1,47 @@
+/* Text effects of SungLine (textfx.ts). Colours come from the scene: --accent / --accent2, plus the optional
+   --shiny-base, --shiny-light, --cipher, --ghost, --neon, --neon-core, --echo, --mask-fill, --marker. */
+.sung.fx .sw.now { color: inherit; }                       /* the effect itself shows the sung word */
+
+.sung.fx-shiny .sw:not(.held) {
+  color: transparent;
+  background: linear-gradient(110deg, var(--shiny-base, #c9a24a) 0%, var(--shiny-base, #c9a24a) 42%, var(--shiny-light, #fff7d6) 50%,
+    var(--shiny-base, #c9a24a) 58%, var(--shiny-base, #c9a24a) 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text; background-clip: text;
+}
+
+.sung.fx-cipher .sc { position: relative; }
+.sung.fx-cipher .fx-real { font-style: normal; }
+.sung.fx-cipher .fx-fake { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-weight: inherit; color: var(--cipher, var(--accent)); }
+
+.sung.fx-highlight .fx-key {
+  background: linear-gradient(var(--marker, var(--accent)), var(--marker, var(--accent))) no-repeat left center / 0% 100%;
+  border-radius: 0.12em; padding: 0 0.08em; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+
+.sung.fx-ghost .sc.fx-ghosted { color: var(--ghost, #9aa3b5); }
+.sung.fx-ghost .sc.caret::after { width: 0.08em; margin-left: 0.02em; background: var(--accent); }
+
+.sung.fx-lottery .sc:not(.hv) { height: 1.22em; overflow: hidden; vertical-align: bottom; }
+.sung.fx-lottery .fx-reel { display: flex; flex-direction: column; line-height: 1.22em; }
+.sung.fx-lottery .fx-reel span { display: block; height: 1.22em; text-align: center; }
+.sung.fx-lottery .sc.fx-spin { color: var(--accent2); filter: blur(0.6px);
+  -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+
+.sung.fx-neon { --neon: #ff3fa0; }
+.sung.fx-neon .sw, .sung.fx-neon .sw.now { color: var(--neon); -webkit-text-stroke: 1px color-mix(in srgb, var(--neon) 30%, transparent); }
+.sung.fx-neon .sw.fx-lit, .sung.fx-neon .sw.fx-lit.now { color: var(--neon-core, #ffe0f0); }
+
+.sung.fx-echo .sw { position: relative; }
+.sung.fx-echo .fx-echo { position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--echo, var(--accent)); pointer-events: none; }
+
+.sung.fx-mask .sw:not(.held) { overflow: hidden; vertical-align: bottom; padding-bottom: 0.06em; }
+.sung.fx-mask .fx-in {
+  display: inline-block;
+  background: var(--mask-fill, linear-gradient(120deg, var(--accent), var(--accent2), #ffffff, var(--accent2), var(--accent)));
+  background-size: 300% 300%;
+  -webkit-background-clip: text; background-clip: text;
+}
+.sung.fx-mask .fx-in, .sung.fx-mask .fx-in .sc { color: transparent; }
+
+.sung.fx-pressure .sc { transform-origin: 50% 80%; }

@@ -16,6 +16,9 @@ const RENDER = params.has('render');
 // grain stands still by default: grain that moves every frame multiplies the file size (992 MB vs 82 MB for 3 min)
 const MOVING_GRAIN = params.has('movinggrain');
 if (RENDER) document.body.classList.add('render');
+// ?alpha=1 → overlay mode (render.py overlay): transparent page, no backdrop/grain/vignette/dips/flashes - only what
+// the scenes draw (a scene can check document.body.classList.contains('alpha') to leave its own backdrop out)
+if (params.has('alpha')) document.body.classList.add('alpha');
 if (VARIANT) document.body.classList.add(`v-${VARIANT}`); // another cut of the same song (scenes.ts VARIANTS)
 
 const world = new World3D($('stage3d'), $('labels'), RENDER);

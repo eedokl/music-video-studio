@@ -22,6 +22,9 @@ const crf = String(args.crf ?? 18); // 18 = full quality (large), 28 = about 4x 
 const width = Number(args.width ?? 1920);
 const height = Number(args.height ?? 1080);
 const out = resolve(root, args.out ?? 'out/music-video.mp4');
+// --alpha 1: transparent overlay - PNG frames, ProRes 4444 with alpha (.mov) or VP9 with alpha (.webm)
+const alpha = args.alpha === '1';
+const webm = /\.webm$/i.test(out);
 
 // machine config of the animation-studio plugin (no machine paths in this file)
 const machine = (() => {
@@ -95,11 +98,15 @@ const ff = spawn(
   ffmpegBin,
   [
     '-y', '-loglevel', 'error',
-    '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
+    '-f', 'image2pipe', '-framerate', String(fps), '-c:v', alpha ? 'png' : 'mjpeg', '-i', '-',
     '-ss', String(from), '-t', String(to - from), '-i', resolve(root, 'public/song.wav'),
     '-map', '0:v', '-map', '1:a',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart',
+    ...(!alpha
+      ? ['-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']
+      : webm
+        ? ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '30', '-row-mt', '1', '-c:a', 'libopus', '-b:a', '160k']
+        : ['-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', '-vendor', 'apl0', '-c:a', 'pcm_s16le']),
+    '-shortest',
     out,
   ],
   { stdio: ['pipe', 'inherit', 'inherit'] },
@@ -114,7 +121,9 @@ for (let t = Math.max(0, from - 4); t < from; t += dt) await page.evaluate((t, d
 const t0 = Date.now();
 for (let i = 0; i < frames; i++) {
   await page.evaluate((t, dt) => window.__renderFrame(t, dt), from + i * dt, dt);
-  const img = await page.screenshot({ type: 'jpeg', quality: 92, optimizeForSpeed: true });
+  const img = alpha
+    ? await page.screenshot({ type: 'png', omitBackground: true })
+    : await page.screenshot({ type: 'jpeg', quality: 92, optimizeForSpeed: true });
   await write(img);
   if (i % (fps * 5) === 0 || i === frames - 1) {
     const per = (Date.now() - t0) / (i + 1);

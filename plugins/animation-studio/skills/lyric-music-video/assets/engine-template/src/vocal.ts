@@ -56,3 +56,20 @@ export function vocalPitch(name: TrackName, t: number) {
   if (!folded[name]) return 0;
   return sample(folded[name], TRACKS[name], t);
 }
+
+// Loudness of the lead vocal over the whole song (install_data.py -> loudness.json, 30 values per second, 0..1,
+// the 98th percentile = 1). Drives text effects such as mode 'pressure' and the neon pulse. Empty -> 0.
+import loudness from './loudness.json';
+
+const LOUD = loudness as { fps: number; env: number[] };
+
+/** Lead vocal loudness 0..1 at song time t (0 when install_data.py found no vocals). */
+export function leadEnv(t: number) {
+  const n = LOUD.env.length;
+  if (!n) return 0;
+  const x = t * LOUD.fps;
+  if (x <= 0) return LOUD.env[0];
+  if (x >= n - 1) return LOUD.env[n - 1];
+  const i = Math.floor(x);
+  return LOUD.env[i] + (LOUD.env[i + 1] - LOUD.env[i]) * (x - i);
+}

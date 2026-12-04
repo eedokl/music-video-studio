@@ -70,3 +70,6 @@ body.idle #hud { opacity: 0; }
 .card-start h1 span { color: var(--accent); }
 #go { font: 800 20px var(--head); background: var(--accent); color: #000; border: 0; padding: 12px 28px; cursor: pointer; }
 body.render #hud, body.render #start { display: none; }
+/* overlay render (?alpha=1, render.py overlay): only the scene's own drawing stays, the rest is transparent */
+html:has(body.alpha), body.alpha, body.alpha #scene { background: transparent !important; }
+body.alpha #bg, body.alpha #grain, body.alpha #vignette, body.alpha #wipe, body.alpha #flash { display: none !important; }

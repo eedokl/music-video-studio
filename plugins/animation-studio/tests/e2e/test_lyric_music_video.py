@@ -48,6 +48,11 @@ def run_lyric(ctx):
         expect((d / "out" / "e2e.jpg").exists(), "sheet without --times wrote no out/e2e.jpg")
         ctx.uv(RENDER, d, "clip", "--from", "0.5", "--to", "1.5", "--fps", "6", "--sheet", timeout=600)
         expect((d / "out" / "clip_0.5-1.5_frames_1.jpg").exists(), "clip --sheet wrote no frame sheet")
+        # 0.52.0: transparent overlay (text over other film) - VP9 with alpha, the check names the alpha channel
+        r = ctx.uv(RENDER, d, "overlay", "--from", "0.5", "--to", "1.5", "--fps", "6", "--webm", "--title", "e2e",
+                   timeout=600)
+        expect((d / "out" / "e2e_overlay.webm").exists(), "overlay wrote no out/e2e_overlay.webm")
+        expect("alpha channel OK" in r.stdout, "overlay: the check found no alpha channel")
         main_ts = d / "video" / "src" / "main.ts"
         good = main_ts.read_text(encoding="utf-8")
         main_ts.write_text(good + "\nthrow new Error('e2e: broken on purpose');\n", encoding="utf-8")
@@ -58,7 +63,7 @@ def run_lyric(ctx):
         main_ts.write_text(good, encoding="utf-8")
         expect(r.returncode != 0, "a page error at load did not fail the render")
         expect(dt < 120, f"a page error at load took {dt:.0f} s to fail (should stop at once, not wait for the timeout)")
-        extra = f", sheet + clip --sheet ok, page error stops after {dt:.0f} s"
+        extra = f", sheet + clip --sheet + alpha overlay ok, page error stops after {dt:.0f} s"
     finally:
         unlink_links(link)                                  # the links only - never the linked node_modules
     out = d / "out"

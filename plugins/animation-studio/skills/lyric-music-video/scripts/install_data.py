@@ -17,11 +17,14 @@ Reads (all made by analyze_song.py / song-analysis):
                         merged into video/src/held.json; the template's SungLine stretches them by itself
                         (project.json "held_stretch": false leaves them out; "held_style" -> HELD_STYLE in lyrics.ts)
   song.wav              -> video/public/song.wav;  its length -> SONG_END;  project.json "seed" -> SEED
+  analysis/vocals_lead.wav  lead vocal loudness, 30 values/s, 0..1 -> video/src/loudness.json (leadEnv in vocal.ts,
+                        drives the text effects 'pressure' / 'neon'); engines without loudness.json are left alone
 Sections come from the headers: [Intro] [Verse 1] [Pre-Chorus] [Chorus] [Bridge] [Final Chorus] [Outro]
 (mapped to intro|verse1|chorus|verse2|bridge|final|outro; a pre-chorus belongs to the verse before it).
 """
 import argparse
 import json
+import subprocess
 import re
 import shutil
 from pathlib import Path
@@ -29,7 +32,7 @@ from pathlib import Path
 import _studio  # noqa: E402
 _studio.use("song-analysis")
 import creative  # noqa: E402
-from media import duration  # noqa: E402
+from media import duration, ffmpeg  # noqa: E402
 from song_project import Project  # noqa: E402
 
 
@@ -72,6 +75,23 @@ def sub(text, pattern, repl, what, required=True):
             raise SystemExit(f"engine file does not contain {what} - was it rewritten by hand?")
         print(f"note: {what} not found in the engine - left as it is (an engine that does not use it)")
     return new
+
+
+def lead_loudness(wav, fps=30):
+    """Loudness of the lead vocal, fps values per second, 0..1 (98th percentile = 1, lightly smoothed)."""
+    import numpy as np
+    sr = 16000
+    raw = subprocess.run([ffmpeg(), "-v", "error", "-i", str(wav), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    y = np.frombuffer(raw, np.float32)
+    hop = sr // fps
+    n = len(y) // hop
+    if n < 2:
+        return []
+    rms = np.sqrt((y[: n * hop].reshape(n, hop) ** 2).mean(axis=1))
+    env = np.clip(rms / (np.percentile(rms, 98) + 1e-9), 0, 1)
+    env = np.convolve(env, np.ones(3) / 3, mode="same")
+    return [round(float(v), 3) for v in env]
 
 
 def main():
@@ -136,6 +156,12 @@ def main():
         (src / "vocal.ts").write_text(v, encoding="utf-8")
     elif held:
         print("note: no vocal.ts in the engine - held.json installed but nothing reads it")
+    vocals = P.analysis / "vocals_lead.wav"
+    if (src / "loudness.json").exists():             # only engines from the current template read it
+        env = lead_loudness(vocals) if vocals.exists() else []
+        (src / "loudness.json").write_text(json.dumps({"fps": 30, "env": env}), encoding="utf-8")
+        if not env:
+            print("note: no analysis/vocals_lead.wav - leadEnv() is 0 (text effects 'pressure' / 'neon' stay flat)")
     present = sorted({s for s, _ in rows})
     auto = [k for k, v in held.items() if v.get("auto")]
     print(f"installed {len(rows)} lines (sections {present}), song {song_end:.1f} s, {h['bpm']} BPM, "

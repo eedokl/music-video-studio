@@ -14,14 +14,15 @@ Everything is a **pure function of song time**, which is what makes the MP4 expo
 | `src/main.ts` | Scene manager (builds a scene when its time starts), black-dip cut, riff-hit flash/shake/RGB split (from `hits.json`), film grain hook (stands still; `?movinggrain` moves it every frame = ~10x the file size), `VARIANT` body class, render hook, live player UI |
 | `src/scenes.ts` | **The video**: `SCENES` list + timeline rule. This is what you rewrite per song. |
 | `src/lyric.ts` | `SungLine` (letter-synced lyric), `HeldWord` (held-note stretch), `heldFx()`, `LEAD` (0.08 s after refine_timing) |
+| `src/textfx.ts` + `textfx.css` | The twelve text effects of `SungLine` (`mode: 'blur'`, `'luminous'`, ...; see "Text effects") |
 | `src/lyrics.ts` | Lyric lines + sections, `SONG_END`, `BPM`, `BEAT_OFFSET`, `beatAt()`, `beatTime()`, `beatLen()`, `snapBeat(t, div, dir)` – `SEED` – filled by `install_data.py` |
 | `src/timing.json` / `hits.json` / `held.json` | Data from the audio: `[{t, e, words[], ends[]}]` per lyric line (one entry per space-separated display word), `{hits, big}`, `{name: {t0, fps, env, pitch}}` |
-| `src/vocal.ts` | Reads held.json: `vocalEnv(track, t)` 0..1, `vocalPitch(track, t)` ≈ −6..6 semitones |
+| `src/vocal.ts` | Reads held.json: `vocalEnv(track, t)` 0..1, `vocalPitch(track, t)` ≈ −6..6 semitones; reads loudness.json: `leadEnv(t)` 0..1 = lead vocal loudness over the whole song (install_data.py, from analysis/vocals_lead.wav) |
 | `src/world3d.ts` | 3D modes (storm, city, network, globe, vault, tunnel) – recolour constants at the top per video |
 | `src/util.ts` | `mk`, `prog`, `easeOut`, `easeInOut`, `easeOutBack`, `hash`, `popStyle`, `slideIn`, `typed` |
 | `src/kit.ts` + `kit.css` | Optional motion-graphics kit: `stage()` (1920 x 1080 in px), `box`, `up` / `pop` / `stamp` / `hit`, self-drawing SVG (`svg`, `path`, `reveal`, `poly`), `subs()` subtitle lyrics, `kinetic()` big type with beat pulse, `flap()` split-flap cell, `chess()` board with moves, `scrollList()` |
 | `src/audio.ts` | Playback for the live version |
-| `scripts/render.mjs` | Export (browser + ffmpeg from env ANIMATION_STUDIO_CHROME / FFMPEG or the machine config). Options: `--fps 30 --width 1920 --height 1080 --crf 18 --from S --to S --out out/x.mp4 --query movinggrain`; an uncaught error while the page loads stops the render at once (exit 3) |
+| `scripts/render.mjs` | Export (browser + ffmpeg from env ANIMATION_STUDIO_CHROME / FFMPEG or the machine config). Options: `--fps 30 --width 1920 --height 1080 --crf 18 --from S --to S --out out/x.mp4 --query movinggrain --alpha 1` (`--alpha 1`: transparent PNG frames -> ProRes 4444 `.mov` or VP9 alpha `.webm`, page gets `?alpha=1`); an uncaught error while the page loads stops the render at once (exit 3) |
 
 ## Scene API (scenes.ts)
 ```ts
@@ -60,6 +61,47 @@ Lyric classes (template CSS): `top`, `bottom`, `center`, `huge`, plus your own. 
 - `{ held: 'track', heldWord?: n, heldVowel?: i }` – held-note stretch on word n (default last), stretching
   letter i (default: vowel of the last syllable; give `heldVowel` for words like "roles" → 1).
 - Default mode: letters stamp/pop in (edit the pop formula in `update()` for a different feel per video).
+- Text effects: `{ mode: 'blur' | 'split' | 'shiny' | 'cipher' | 'highlight' | 'luminous' | 'ghost' | 'lottery' |
+  'neon' | 'echo' | 'mask' | 'pressure' }` (next section); `keys: [2, 5]` picks the marked words of `'highlight'`,
+  `ahead: 16` the length of the grey completion of `'ghost'`.
+
+## Text effects (textfx.ts)
+Twelve entrances for a sung line, each a pure function of song time like everything else, so they render
+frame-exact. They key on the same letter times as the default stamp (letters spread over the sung word), held notes
+keep their HeldWord stretch inside any mode. Ideas after the public previews of reactbits.dev (free text animations +
+Pro "Reveal & Decode") - the code is our own; their licence (MIT + Commons Clause) forbids passing on their
+components, also ported, so never paste their code into a project or the plugin. To compare them on the song, give
+one test scene per line with `MODES[i % 12]` and step through it live (no render).
+
+| mode | what happens | fits |
+|---|---|---|
+| `blur` | each word comes out of a blur, rising a little | calm verses, ballads, a singer's close-up |
+| `split` | letters rise and tip into place on their sung time | pop chorus, energy |
+| `shiny` | a light streak runs over every word while it is sung (`--shiny-base`, `--shiny-light`) | held notes, titles, gold / fantasy |
+| `cipher` | scrambled glyphs decode into each letter as it is sung (`--cipher`) | tech, AI, code songs |
+| `highlight` | the whole line blurs in dim, words light up when sung, key words get a marker swipe (`--marker`, `keys`) | explainer songs, the message of a chorus |
+| `luminous` | the line stands dim, a soft spotlight glides from word to word with the voice | karaoke without a ball, thoughtful parts |
+| `ghost` | typed letter by letter, a grey "AI completion" runs ahead (`--ghost`, `ahead`) | AI, assistants, a machine voice |
+| `lottery` | every letter is a slot reel that spins and locks on its time | numbers, years, game show, a win |
+| `neon` | each word flickers on like a neon tube, the glow pulses with `leadEnv` (`--neon`, `--neon-core`) | night, city, bar, retro |
+| `echo` | ghost copies trail in behind each word and merge (`--echo`) | echo effects, backing vocals, call and answer |
+| `mask` | words rise out of an invisible slot, filled with a moving gradient (`--mask-fill`, any CSS image) | titles, chapters, a picture inside letters |
+| `pressure` | the sung word gets bolder and taller with the lead vocal's loudness (`leadEnv`) | loud choruses, shouts, emphasis |
+
+Rules: one or two effects carry a video (a family per voice or per section), not twelve - pick them in the visual
+identity like the fonts. `pressure` needs a variable font: a Google Fonts link with a weight range
+(`Inter:wght@100..900`, `Roboto+Flex:wght@100..1000`); with fixed weights it jumps between them. `luminous`
+measures letter positions once (and again when the line's width changes) - a scene may scale or bump the block.
+`leadEnv` is 0 when the project has no `analysis/vocals_lead.wav` (then `pressure` stays thin and `neon` steady).
+
+## Transparent overlay (render.py overlay)
+`render.py PROJECT overlay [--from S --to S] [--title T] [--webm]` renders the page with `?alpha=1`: html/body/#scene
+transparent, #bg, grain, vignette, black dips and flashes hidden - only what the scenes draw stays. Result
+`out/<title>_overlay.mov` (ProRes 4444 with alpha + song; ~30 MB per second, an edit master) or with `--webm`
+`<title>_overlay.webm` (VP9 alpha, ~0.4 MB per second, Kdenlive and browsers read it). The check prints the pixel
+format and fails without an alpha channel. Use it for lyrics or graphics over other film (AI takes, Synfig scenes,
+a brick film): lay it on the track above in the edit. Scenes that paint their own backdrop leave it out with
+`if (!document.body.classList.contains('alpha'))`; soft glows (neon, luminous) keep their alpha.
 
 ## Held notes – full recipe
 Automatic (default): `analyze_song.py` picks the 2-4 sustained held words (song-analysis `held_notes.held_words` /

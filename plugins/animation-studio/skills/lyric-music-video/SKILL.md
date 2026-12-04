@@ -112,7 +112,8 @@ Read `references/scene-catalog.md` (all past scenes, techniques, identities, lik
 4. **Install**: `install_data.py PROJECT` -> `video/src/lyrics.ts` (lines, sections, SONG_END, BPM, BEAT_OFFSET,
    SEED), `timing.json`, `hits.json`, `held.json`, `vocal.ts` track names, `public/song.wav`.
 5. **Write the video**: `video/src/scenes.ts` + `video/src/style.css` (see `references/engine.md` for the scene API,
-   SungLine/held-note options, 3D modes, the beat grid, `kit.ts`, variants and recipes). Set the fonts in `video/index.html` (Google Fonts link) AND in
+   SungLine/held-note options, the twelve text effects (`mode: 'blur'`, `'luminous'`, `'pressure'`, ... - engine.md
+   "Text effects", pick one or two per video), 3D modes, the beat grid, `kit.ts`, variants and recipes). Set the fonts in `video/index.html` (Google Fonts link) AND in
    the `document.fonts.load(...)` list of `main.ts`. Recolour/extend `world3d.ts` if you use 3D. Mark ideas done:
    `brief.py PROJECT --status N done`.
 6. **Watch it live while building** (no render): start the page with Vite (`npx vite <project>/video --port N`; in
@@ -132,6 +133,8 @@ Read `references/scene-catalog.md` (all past scenes, techniques, identities, lik
    checked. `versions out/<title>.mp4` remakes only the copies. **A finished film is never replaced**: when
    `out/<title>.mp4` exists, the new render is named `<title> v2` (v3, ...) with its own copies, so the user can
    compare (`--replace` overwrites - only when the user says the old one may go).
+   **Text over other film** (AI takes, Synfig, brick film): `render.py PROJECT overlay [--webm]` -> a transparent
+   `out/<title>_overlay.mov` (ProRes 4444) / `.webm` (VP9 alpha) for the track above in the edit (engine.md).
 8. **Deliver**: the outputs + the project without node_modules. Tell the user what each scene shows (by section),
    the files and sizes, and caveats (you cannot hear the result - sync was verified by measurement and frames; `LEAD`
    in `lyric.ts` shifts all text).
@@ -206,7 +209,8 @@ Read `references/scene-catalog.md` (all past scenes, techniques, identities, lik
 
 ## 6. Reference material
 - `references/scene-catalog.md` - every past scene, technique, identity, like/dislike. Read before designing.
-- `references/engine.md` - engine architecture, scene API, SungLine/held-note options, 3D modes, recipes.
+- `references/engine.md` - engine architecture, scene API, SungLine/held-note options, text effects, transparent
+  overlay render, 3D modes, recipes.
 - `references/study-a-reference-video.md` - how to look at a reference video so that entrances, beat pulses and
   scrolling are not missed (fine time steps, measuring instead of guessing).
 - `references/hand-timing.md` - word times by hand when Whisper cannot hear the voice (vocoder, speech synthesis).

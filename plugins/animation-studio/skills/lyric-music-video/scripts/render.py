@@ -13,6 +13,9 @@
                                                                           text entrances, on-beat events)
   ... render.py PROJECT final [--crf 20] [--title "Song Title"] [--look none|standard] [--from S --to S] [--replace]
   ... render.py PROJECT versions out/<title>.mp4                           only (re)make the smaller copies
+  ... render.py PROJECT overlay [--from S --to S] [--title T] [--webm]      transparent overlay (text over other film):
+                                                                          out/<title>_overlay.mov = ProRes 4444 with
+                                                                          alpha + song (--webm: VP9 alpha, smaller)
   ... render.py PROJECT sheet VIDEO [--times 4,12,20 | --every 6]          contact sheet of any video
   --variant NAME   another cut of the same song (page parameter v=NAME, see engine.md "variants"): files get " (NAME)"
   --online-fonts   keep loading the fonts from Google Fonts at every render (default: fetched once into public/fonts)
@@ -162,16 +165,20 @@ def tsc(video):
     print("tsc: no errors")
 
 
-def run_render(P, out, fps=30, crf=20, t0=None, t1=None, query=None, width=1920, height=1080, online_fonts=False):
+def run_render(P, out, fps=30, crf=20, t0=None, t1=None, query=None, width=1920, height=1080, online_fonts=False,
+               alpha=False):
     video = video_dir(P)
     if not online_fonts:
         localize_fonts(video)
     env = dict(os.environ, FFMPEG=ffmpeg(), ANIMATION_STUDIO_CHROME=ensure_browser(video))
     out = Path(out).resolve()
-    tmp = out.with_name(out.stem + "_tmp.mp4")
+    tmp = out.with_name(out.stem + "_tmp" + out.suffix)
     tmp.unlink(missing_ok=True)
     cmd = ["node", "scripts/render.mjs", "--fps", str(fps), "--crf", str(crf), "--out", str(tmp),
            "--width", str(width), "--height", str(height)]
+    if alpha:
+        cmd += ["--alpha", "1"]
+        query = "&".join(x for x in (query, "alpha=1") if x)
     if t0 is not None:
         cmd += ["--from", str(t0)]
     if t1 is not None:
@@ -225,7 +232,7 @@ def versions(full, dur):
 def main():
     ap = argparse.ArgumentParser(description="Render the lyric video.")
     ap.add_argument("project")
-    ap.add_argument("what", choices=["check", "preview", "clip", "final", "versions", "sheet"])
+    ap.add_argument("what", choices=["check", "preview", "clip", "final", "versions", "sheet", "overlay"])
     ap.add_argument("file", nargs="?")
     ap.add_argument("--fps", type=float)
     ap.add_argument("--crf", type=int, default=20)
@@ -242,6 +249,7 @@ def main():
     ap.add_argument("--times")
     ap.add_argument("--every", type=float, default=6.0)
     ap.add_argument("--out")
+    ap.add_argument("--webm", action="store_true", help="overlay: VP9 with alpha (.webm) instead of ProRes 4444 (.mov)")
     a = ap.parse_args()
     if a.variant:
         if not re.fullmatch(r"[\w-]+", a.variant):
@@ -305,6 +313,21 @@ def main():
                 sheet_at(f, s, ts[k:k + 16], cols=4, width=480, labels=[f"{a.t0 + i / cfps:.2f} s" for i in range(k, min(n, k + 16))])
                 names.append(s.name)
             print(f"-> every frame at {cfps:g} fps (labels = song time): {', '.join(names)}")
+    elif a.what == "overlay":
+        title = (a.title or P.get("name", "music-video")) + (f" ({a.variant})" if a.variant else "")
+        f = run_render(P, a.out or outdir / f"{title}_overlay{'.webm' if a.webm else '.mov'}", fps=a.fps or 30,
+                       t0=a.t0, t1=a.t1, query=a.query, online_fonts=a.online_fonts, alpha=True)
+        t0, t1 = a.t0 or 0.0, min(a.t1 or song, song)
+        ok = verify(f, t1 - t0)
+        info = subprocess.run([ffmpeg(), "-hide_banner", "-i", str(f)], capture_output=True, text=True,
+                              errors="replace").stderr
+        m = re.search(r"Video:.*?\b(yuva\w*|rgba\w*|argb\w*|bgra\w*|gbrap\w*|yuv\w*|rgb\w*)", info)
+        pix = m.group(1) if m else "?"
+        # VP9 keeps alpha in a side stream: ffmpeg reports yuv420p plus "alpha_mode : 1"
+        has_alpha = pix.startswith(("yuva", "rgba", "argb", "bgra", "gbrap")) or "alpha_mode" in info
+        print(f"   pixel format {pix}: {'alpha channel OK' if has_alpha else 'NO ALPHA CHANNEL'}")
+        print("overlay OK - lay it over the picture in the edit (Kdenlive: track above)" if ok and has_alpha
+              else "OVERLAY FAILED THE CHECK - see above")
     elif a.what in ("final", "versions"):
         title = (a.title or P.get("name", "music-video")) + (f" ({a.variant})" if a.variant and a.what == "final" else "")
         t0, t1 = a.t0 or 0.0, min(a.t1 or song, song)
