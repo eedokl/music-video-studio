@@ -95,6 +95,27 @@ Every project has `"seed"` and `"ideas"` (see `studio-core/scripts/creative.py`)
   ideas are recorded with `by: "user"` and always win. Reference projects show techniques, never a template to copy.
 - Defaults are a starting point, not the film: a skill that produces the same routine for every song is broken.
 
+## Before a long run (takes, images, voices)
+
+Hours of GPU time must not go into a method the user did not want. Measured on a dialogue film (2026-12): 64 takes
+of 2 s each, one per line, with a static camera, rendered before the user saw one. The user's standard was an earlier
+film with 6-9 s shots and written-out action, and every face had drifted from a generated still.
+1. **Method first:** read the engine's reference docs (`ai-video/references/`, e.g. `ltx-vs-h3.md`,
+   `h3-ref2va.md`) and the user's best comparable project. Bring that standard into the plan; do not invent one.
+2. **Shot plan in the project folder:** engine, shot lengths, staging/action per shot, the reference of every
+   figure. References are always the ORIGINALS (character library), never only a generated still (ai-video BLOCK.md).
+3. **One pilot per kind of shot**, shown to the user (strip or clip) before the batch. If the user is away, at least
+   compare it with the reference project yourself and say so in the report.
+4. **Batch through a watchdog:**
+   - one item per process
+   - a timeout per item
+   - one retry
+   - a log file
+   - test one item in the foreground first, and confirm that the job really reaches ComfyUI (queue not empty)
+
+   Plugin scripts take the GPU lock themselves. Do not hold `gpu_sperre`/`comfy.lock` around them: the run then
+   waits for itself forever.
+
 ## Tests
 
 - Each user skill has `references/reference-tests.md`: which earlier project is its reference, how to rebuild a

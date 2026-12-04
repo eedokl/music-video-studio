@@ -118,6 +118,14 @@ uv run "<plugin>/skills/ai-video/scripts/preflight.py" --list               # wo
 - **Hosted takes that return their vocal (MAGI-2, Seedance): place them by sound, not by mouth.** Sound against
   the vocal stem gives the offset; the mouth against the song was ambiguous over +-1.5 s and once 1 s wrong.
   `mouth.py follows` only flags takes whose lips are weak (`references/magi2.md`).
+- **Identity comes from the originals, never from generated pictures (no drift chains).** Every picture or take
+  that shows a known figure gets that figure's ORIGINAL reference (character library `characters/<name>/`, the
+  figure sheet or photo it was defined from) as an image reference, plus its full identity text - also when an
+  earlier generated still (a start image, a master, a frame of a take) is passed along for place, light or the
+  other figures. A generated still may carry place and composition, never be the only source of a face: each
+  generation drifts a little, and a still made from a still adds it up (2026-12: a man's broad round face became a
+  narrow long one in a group still, and eleven masters made from that still all inherited the wrong face). Check
+  new stills with `face_id.py` against the original references before takes are rendered from them.
 - **Cloud models are opt-in:** keys only from environment variables, never printed or stored; dry run by default.
 - **Label AI content** in every film (LTX-2 Community License; plugin rule).
 
