@@ -13,12 +13,23 @@ keys; the ones marked **new** are optional and only read by the factory and the 
 | `framing` | `"medium shot"` / `"wide shot"` | size variety, small-face hint, model routing |
 | `camera` | `"very slow push-in"` / `"static camera"` | static-camera share |
 | `action` | `"walks to the counter, sets the mug down, turns back to her"` | movement, repeated poses |
-| `set`, `set_short` | place text | checklist |
-| `look` | look name | light sentence (prompts) |
+| `set`, `set_short` | a set-library name (`"server_room"`) or free place text | place + light + master in compose, checklist |
+| `look` | a look-library name (`"painted_storybook"`) or a claudia look | style sentence (compose), light sentence |
+| `line` / `sing` | the sung words | sung vs silent, `<d>` / `@Audio1` / MAGI words |
+| `wardrobe` | `"a grey blazer over a white top"` | outfit (else the character's, else the brief's) |
 | `wave`, `mic` | `true` / `false` | switch rules off on purpose |
 | `hands` **new** | `"both hands around the mug"` | hand position (otherwise looked for in `action`) |
+| `language` **new** | `"de"` | the shot's language when it differs from the project's |
+| `copies` **new** | `["a black turtleneck", "a white lab coat"]` | H3: copies of one figure, one outfit each (with `refs`, one look picture each) |
+| `refs` | picture paths | reference pictures (else the characters' first refs) |
+| `start_image` | `"start/s07.png"` | Seedance / MAGI start image (else the set's `master`) |
+| `lead_in` **new** | `1.6` | seconds generated before the cut (default 0.5; a door already open at the cut) |
+| `framing_text` **new** | own framing sentence | replaces the picture-edges sentence |
+| `timeline` | `[[0.0, 1.2, "she turns"], ...]` | beats with take seconds |
 
-Project keys read: `takes` (`short` / `long` / `mixed`; missing = `short`, the plan.py default), `lead`, `mic`.
+Project keys read: `takes` (`short` / `long` / `mixed`; missing = `short`, the plan.py default), `lead`, `mic`,
+`language`, `characters`, `character_refs`, `brief.wardrobe`, and **new** `sets` / `looks` (inline items) and
+`set_library` / `look_library` / `bestof_library` (folders).
 
 ## Writing a shot that holds
 

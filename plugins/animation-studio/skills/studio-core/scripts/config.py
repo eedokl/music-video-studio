@@ -22,7 +22,7 @@ Settings (not programs):
   comfy_dir*  ComfyUI folder (optional: ai-video night_run.py --clean-comfy and the free-space check)
   animation_studio_root  the plugin folder (env ANIMATION_STUDIO_ROOT) - read by toon-2d scene shims; written by
               check_tools.py --setup and toon-2d new_scene.py
-  sfx_cache, comfy_start, comfy_models, font, rife_model, minimax_api_base, claudia_refs, character_library, actors3d, awake: see SETTINGS below.
+  sfx_cache, comfy_start, comfy_models, font, rife_model, minimax_api_base, claudia_refs, character_library, set_library, look_library, bestof_library, actors3d, awake: see SETTINGS below.
 """
 import json
 import os
@@ -70,6 +70,9 @@ SETTINGS = {
     "minimax_api_base": "MiniMax API base URL",
     "claudia_refs": "reference images of Claudia (folder, or a.png;b.png)",
     "character_library": "shared figure library (folders separated by ;) of <name>/character.json + refs, for claudia-music-video project.json \"characters\": {\"<name>\": {\"library\": true}}",
+    "set_library": "shared place library (folders separated by ;) of <name>/set.json (+ master picture), for prompt-factory compose.py: a shot's \"set\" names a place",
+    "look_library": "shared look library (folders separated by ;) of <name>/look.json, for prompt-factory compose.py: a shot's \"look\" names a look",
+    "bestof_library": "folder of proven prompts (<engine>/<entry>/entry.json + still), prompt-factory bestof.py",
     "animation_studio_root": "the plugin folder, read by toon-2d scene shims (env ANIMATION_STUDIO_ROOT)",
     "actors3d": "folder(s) of realistic 3D actors (<name>/figur.blend, Rigify) for stage-3d \"figures\": \"rigify\"",
     "awake": "0 = let the computer sleep during long jobs (default: kept awake while a job holds the GPU lock)",

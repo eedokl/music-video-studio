@@ -36,6 +36,7 @@ Every user skill was tested by rebuilding finished films of its kind and measuri
 | `ai-video` | ComfyUI client, FLUX / Qwen-Image-Edit images, a whole song from caption + lyrics (MiniMax Music 3), LTX-2.3 and Wan2.2-S2V video, hosted Seedance takes (paid, opt-in, one release per take), Depth Anything, mouth measurement, canon checks, night runs with milestones |
 | `bricks-3d` | LDraw importer, minifig rig, decals, sets, EEVEE film runner |
 | `stage-3d` | Blender stage for character films: animation tracks with easing, toy rig with acting API and lip sync, props, office set with five light moods, colour palettes, shot helpers, resumable draft / film renders that re-render only the frames a change touches, contact sheets |
+| `prompt-factory` | shots right the first time (photoreal AI video): rules as data that stop a batch with a known fault, storyboard checklist and pilot list, a compiler from the shot plan to H3 / Seedance / MAGI prompts, set / look libraries, a best-of library of proven prompts with stills |
 | `film-finish` | gag (text and picture) and lyrics overlays, sound effects, full cut on the song timeline, frame-computed transitions (zoom through, glow, screen zoom, iris, flash, dip), title, end credits with gags and outtakes, pop-up version, second audio language, 48 fps, cuts for films without a song, the frame-exact cut from takes that keep time only roughly (soft slow-downs, seam reports) and the sound effects of such takes, gags that pass behind people, generated film music, subtitles, Kdenlive hand-off, the cut of 3D films from rendered clips with the cinema / ad look, Shaders looks, the standard film look, output sizes (full / < 30 MB / ~12 MB mail), decode checks |
 
 ```
@@ -44,6 +45,7 @@ Every user skill was tested by rebuilding finished films of its kind and measuri
                   animated-3d-film      portal-music-video
                           │                    │                   │                 │
  building blocks  song-analysis · toon-2d · characters · voice · ai-video · bricks-3d · stage-3d · film-finish
+                  prompt-factory
                           └──────────────────────┬──────────────────────────────────┘
  foundation                                  studio-core
 ```

@@ -250,7 +250,7 @@ uv run "$S/jobs.py" <proj> --only s05 --all-starts [--start 3] # MORE TAKES of a
 uv run "$A/night_run.py" <proj>/jobs.json --dry-run   # jobs + time estimate
 uv run "$A/night_run.py" <proj>/jobs.json             # GPU (waits for the shared lock)
 ```
-**Prompt factory before any render** (prompt-factory BLOCK.md): `uv run "${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/scripts/factory.py" lint <proj>/project.json <proj>/jobs.json` - fix every stop finding, read the warnings. After the start images: `factory.py checklist <proj>/project.json`, check the sheet against it; show the sheet to the user only when it found something, otherwise go on to one pilot per line of `factory.py pilots <proj>/project.json`.
+**Prompt factory before any render** (prompt-factory BLOCK.md; `bestof.py search` for proven wording, `compose.py` writes the H3 / Seedance / MAGI prompts from the plan with the set and look libraries): `uv run "${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/scripts/factory.py" lint <proj>/project.json <proj>/jobs.json` - fix every stop finding, read the warnings. After the start images: `factory.py checklist <proj>/project.json`, check the sheet against it; show the sheet to the user only when it found something, otherwise go on to one pilot per line of `factory.py pilots <proj>/project.json`.
 **Start images first**: run `night_run.py <proj>/jobs.json --phases flux,qwen_edit`, look at the start-image sheets
 with the user (headset side and size, cables, clothes, the right person), fix them, and only then run the clips -
 a wrong start image wastes every take made from it (`references/lessons.md`, "Review rounds on a finished cut").

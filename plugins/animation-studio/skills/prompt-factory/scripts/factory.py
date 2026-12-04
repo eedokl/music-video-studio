@@ -132,8 +132,8 @@ def load_inputs(paths):
                 if not isinstance(v.get("prompt"), str):
                     continue
                 kind = v.get("engine") or ("h3" if "subject_definitions" in v["prompt"] else "video")
-                sec = v["frames"] / v.get("fps", 24) if v.get("frames") else \
-                    (v["end"] - v["start"] if "end" in v and "start" in v else None)
+                sec = v.get("seconds") or (v["frames"] / v.get("fps", 24) if v.get("frames") else
+                                           (v["end"] - v["start"] if "end" in v and "start" in v else None))
                 jobs.append(job(rel, sid, kind, v["prompt"], v.get("negative"), sec, v.get("refs"), shot=sid))
         elif isinstance(d, dict) and d.get("prompt") and isinstance(d.get("prompt"), str):
             fr = d.get("frames")
