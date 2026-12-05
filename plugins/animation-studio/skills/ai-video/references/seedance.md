@@ -136,7 +136,7 @@ Found on the sketch "Schalter eins" (2026-11, 21 takes, 69 s, two people and a d
 - **It speaks slower than the lines given**: 5.9 s of speech with two 0.45 s pauses filled 7.8 s of an 8 s take; a
   second line began 1.3 s later than in the input. Plan about 5 s of speech for an 8 s take.
 - **It can change a word**: "Elementar" came back as "Elemental". Run Whisper on every returned track and compare
-  word by word; repair with the clean line laid at the take's own timing (`take_speech.py fit`) or take it again.
+  word by word, then repair the sound instead of buying the take again (below).
 - **Framing from reference pictures alone is its own choice** (a full-body wide shot although the prompt said "hips
   up"; a bow hid a hooded face for the whole first line). For lips that must be seen give a start image with the
   faces near and free, and write no bow or turn-away over a line.
@@ -154,6 +154,28 @@ Found on the sketch "Schalter eins" (2026-11, 21 takes, 69 s, two people and a d
   several takes carried invented music - listen before keeping one. Visible events without a sound of their own (a
   paw hitting the floor, a burst of fire) need an effect laid at the frame where they happen.
 - Draft takes are 854x480 at 24 fps, 4 s at least. Show the user the 480p cut before any upscale.
+
+## Repairing a changed word in a returned track
+
+Tried on the escalator take (2026-12-05, "Elemental" -> "Elementar"); the user heard no difference between the two
+repairs. The lips follow the take's own sound, so the repair goes INTO that sound at the same place - never swap the
+whole track for the input.
+
+1. Split the take's sound into voice and rest (audio-separator, BS-RoFormer, `--cpu` is enough for seconds). Only the
+   voice is touched; the room sound of the take runs through.
+2. Measure the place in the take's voice and in the clean line: Whisper word times plus the loudness envelope for the
+   real start and end of the sentence (Whisper put the first word at 0.00 although speech began at 0.98 s).
+3. **First choice - only the wrong word:** cut the word from the clean line, bring it to the length of the take's
+   word with `atempo` (pitch stays; here 1.04), match its RMS to the take's voice at that place (the clean line was
+   about twice as loud: x0.56), 12 ms fades, mute the take's voice under it, add the rest back.
+4. **Fallback - the whole sentence:** the same with the complete line over the sentence's span (here tempo 1.135,
+   level x0.52). Use it when the word alone leaves an audible seam (the voice changes inside the sentence), when
+   several words of one sentence are wrong, or when the word boundary cannot be found cleanly.
+5. Check: Whisper on the repaired track must give the right words, each within ~0.1 s of its old place (0.06 s here).
+   Keep the tempo change within 0.9-1.15; beyond that take the shot again or speak the line again.
+
+A repair only fits words that look alike on the lips (one sound at the end of a word here). A different word, a
+missing or an added one moves the mouth differently - that is a new take.
 
 ## The audio check: status `nsfw`
 
