@@ -44,7 +44,9 @@ the piece of the vocal is `@Audio1`.
 | Job | Credits |
 |---|---|
 | Seedance 2.5 draft (`--draft true`; comes out at 480p whatever `--resolution` says) | 3 per second |
+| Seedance 2.5 at 480p, no draft (`--resolution 480p`) | 3 per second - the same price as a draft |
 | Seedance 2.5 at 720p, no draft | 7 per second |
+| Seedance 2.5 at 1080p, no draft | 16 per second |
 | a draft made final (`--draft_job_id <id>`) | 16 per second: **always 1080p (or 4K)** - there is no 720p final of a draft, the server overwrites the request |
 | `seedance_2_0_mini`, 4 s at 480p | 2 per take (for probing the audio check) |
 | GPT Image 2.6 (`gpt_image_2_6`), one start image | 2 (`--batch_size 2` charges two jobs, `--wait` returns one) |
@@ -86,6 +88,21 @@ track. So the take is in time only as far as the new performance is.
   ahead. Word stamps on held notes are unreliable. Viewers see 0.3 s: do not pass such a take as "usable".
 - In slow passages the mouth leads the take's own sound by about 0.3 s: place the picture 0.3 s later there.
 
+## Cashback (offer until 2027-01-01 00:00 UTC)
+
+Checked 2026-12-05 on the user's account: a Seedance 2.5 video paid with plan credits returns "Seedance 2.5 Cashback
+Credits" - 50 % on monthly plans, 80 % on Plus/Pro annual, 100 % on Ultra/Max/Team/Scale annual. Takes sent through
+the CLI earn it (24 credits spent, 24 back) and the CLI spends it by itself when it covers the whole video (the plan
+balance stayed untouched).
+
+- Earning: 480p, 720p, 1080p - not 4K, not a failed video, not a video paid with cashback, bonus seconds or unlimited.
+- Spending: only whole Seedance 2.5 videos at **480p or 1080p**; never 720p, Draft, Flash, Edit, Extend, other models
+  (MAGI-2), images or the upscale. It never pays part of a video. Cancelling the plan freezes it.
+- So during the offer: take normal 480p takes instead of drafts (same price, and cashback can pay the rerolls), or
+  spend the cashback on 1080p takes of shots with fast movement or near faces. `account status` shows only the plan
+  credits; the cashback balance is in the app (Credits card).
+- Whether bought credit packs earn is not stated. The numbers are the user's to decide - ask before every job as usual.
+
 ## Spoken scenes (a sketch, a dialogue)
 
 Found on the sketch "Schalter eins" (2026-11, 21 takes, 69 s, two people and a dragon in a cave). A spoken line as
@@ -109,6 +126,29 @@ Found on the sketch "Schalter eins" (2026-11, 21 takes, 69 s, two people and a d
 - **Walking**: from a start image cut at the waist the two glided; a gait prompt did not help. A start image
   with the whole body and the feet on the ground gave steps.
 - **Hands**: look at every finger in the start image. A bent finger in the image stays for the whole take.
+- **Several speakers in ONE take work** (two tests 2026-12-05, 8 s at 480p). Two men from two reference pictures:
+  each spoke only his own lines. Four people on an escalator from one start image, three of them speaking one after
+  the other: every line came from the right mouth, the fourth stayed silent, and the action (she turns and rides
+  backwards, the other grabs her sleeve) was played as written. Prompt: describe each person by look and place in the
+  image, give every line in quotes with who says it, in order; "whoever is not speaking keeps the lips closed",
+  "<the silent one> never speaks". The audio is the lines joined, speech from 0.5 s, near-silent noise in the pauses,
+  exactly as long as the take.
+- **It speaks slower than the lines given**: 5.9 s of speech with two 0.45 s pauses filled 7.8 s of an 8 s take; a
+  second line began 1.3 s later than in the input. Plan about 5 s of speech for an 8 s take.
+- **It can change a word**: "Elementar" came back as "Elemental". Run Whisper on every returned track and compare
+  word by word; repair with the clean line laid at the take's own timing (`take_speech.py fit`) or take it again.
+- **Framing from reference pictures alone is its own choice** (a full-body wide shot although the prompt said "hips
+  up"; a bow hid a hooded face for the whole first line). For lips that must be seen give a start image with the
+  faces near and free, and write no bow or turn-away over a line.
+- **Faults of the start image are played for 8 s.** A ceiling panel above a head travelled up the escalator with him,
+  legs that sank into the steps in the still stayed sunk, a torso twisted against the hips stayed twisted at the
+  start. Check every start image for geometry (feet on the ground, what hangs above heads, body twist) as for
+  fingers, and repair or regenerate it before the take.
+- No frozen or jumping frames in both takes (frame differences over all 193 frames); the movement calms down in the
+  last half second.
+- A local upscale (FlashVSR+) of a 480p take looked good on calm pictures; in fast movement fine structure (a
+  beard) smeared, because the 480p source is already blurred there. It returned 190 frames for 193 - count frames
+  before a frame-exact cut.
 - A voice from off is laid over a take without an audio reference (`"audio": false`).
 - The takes' own sound (steps, a clatter, a stamp) is usable under the dialogue at 0.14-0.3 of its level, high-passed;
   several takes carried invented music - listen before keeping one. Visible events without a sound of their own (a

@@ -1,4 +1,4 @@
-# Spoken dialogue takes: what the audio track must look like, H3 against MAGI-2
+# Spoken dialogue takes: what the audio track must look like, H3 against MAGI-2 (Seedance: `seedance.md`)
 
 Found 2026-12-05 on one film ("Ausgeloggt", 2-4 people in a shot, German dialogue from an ElevenLabs v4 text-to-dialogue
 per scene). 17 H3 / PRISM takes of a night run against the H3 takes of an earlier version and one MAGI-2 take of the same
@@ -60,6 +60,9 @@ speakers in one 8-s take (Higgsfield, 20 credits):
 
 - Dialogue with several people in one shot, published film or no EU-licence problem: MAGI-2 two-speaker take with
   MAGI's own sound (one pilot showed it; check every take by strip and by ear).
+- Seedance 2.5 also plays several speakers in one take (two men from reference pictures; four people from a start
+  image, three speaking) - 3 credits/s at 480p against MAGI-2's 2.5 at 1080p, slower speech, one changed word in two
+  takes; details and the cashback offer in `seedance.md` ("Spoken scenes", "Cashback").
 - Free / local test engine: H3 with the audio rules above; pilot one shot before a batch and check the LIPS, not only
   faces and costume.
 - LTX: one mixed dialogue track gives no lip binding (`ltx-vs-h3.md`).
