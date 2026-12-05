@@ -129,7 +129,7 @@ uv run "<plugin>/skills/ai-video/scripts/preflight.py" --list               # wo
 - **Cloud models are opt-in:** keys only from environment variables, never printed or stored; dry run by default.
 - **Label AI content** in every film (LTX-2 Community License; plugin rule).
 
-Models, timings and the comparison of lip-sync models: `references/models.md`. LTX against MiniMax H3 on the same shots (where movement comes from, small faces, a second stage for LTX): `references/ltx-vs-h3.md`.
+Models, timings and the comparison of lip-sync models: `references/models.md`. LTX against MiniMax H3 on the same shots (where movement comes from, small faces, a second stage for LTX): `references/ltx-vs-h3.md`. Spoken dialogue (how the audio track must look for H3 lips, MAGI-2 with two speakers in one take): `references/spoken-dialogue.md`.
 Night-run job format and the selection hand-off: `references/night-run.md`.
 Seedance 2.5 on Higgsfield (hosted, paid per second; ask the user before every job): the CLI, what it costs, the lip-sync limits, the audio check, prompts: `references/seedance.md`. The cut for such takes: film-finish `take_cut.py`.
 MAGI-2 on Higgsfield (silent and sung takes, two worlds in one film, placing sung takes, the mouth check): `references/magi2.md`.

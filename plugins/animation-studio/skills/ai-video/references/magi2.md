@@ -94,3 +94,6 @@ Cost: one 7-s take = 17.5 credits; ask first.
   was sung anyway. Ask which lines can go before styling them.
 - **Post-credits scene:** the credits dissolve straight (1 s) into it - the user found a black pause before it too
   long. A synthesized campfire crackle was rated only weakly as "crackling" by earshot; ask for a real recording.
+
+Two speakers in ONE take (spoken dialogue, tested once 2026-12-05): worked - each figure moved its lips only on its own
+lines; keep MAGI's returned sound. Details: `spoken-dialogue.md`.
