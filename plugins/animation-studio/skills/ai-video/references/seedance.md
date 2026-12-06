@@ -38,6 +38,10 @@ hf generate create seedance_2_5 --mode omni_reference --prompt @takes/07_prompt.
 
 With `omni_reference` the start image is `@Image1` in the prompt, further `--image-references` are `@Image2`, ...;
 the piece of the vocal is `@Audio1`.
+`--end-image <path or id>` (omni_reference only) fixes the last frame as well. A 12 s morph chain from a close-up
+start image (face -> dog -> other dog -> face, then a pull-back to a wider end image) followed both images and a
+prompt with second marks on the first try (2026-12-06); the changes came as soft glowing dissolves, not as
+shape-morphs.
 
 ## What it costs
 
@@ -102,6 +106,11 @@ balance stayed untouched).
   spend the cashback on 1080p takes of shots with fast movement or near faces. `account status` shows only the plan
   credits; the cashback balance is in the app (Credits card).
 - Whether bought credit packs earn is not stated. The numbers are the user's to decide - ask before every job as usual.
+- Confirmed again 2026-12-06: two plain CLI takes (`generate create seedance_2_5 --resolution 480p`, 12 s, no flag)
+  left the plan credits in `account status` unchanged; the user saw the cashback drop by 36 per take in the app.
+  Higgsfield's own wording: when the cashback covers the whole video it pays first, and the "Free with cashback"
+  switch next to Generate turns on (switched off in the app, the video is paid with credits). Check it the same way:
+  plan credits before and after the first take, the cashback balance read by the user.
 
 ## Spoken scenes (a sketch, a dialogue)
 
