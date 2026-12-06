@@ -273,6 +273,54 @@ why = "What a reference shows travels into every shot: oliver_dreiviertel.jpg sh
 fix = "Use oliver_dreiviertel_ohne_hand.jpg / the character library refs; for headset Claudia refs_europe2031."
 source = "memory hand-im-haar; claudia-referenzbilder"
 
+# ------------------------------------------------------------------ prompt rules: what the cut of a dialogue film sent back (2026-12)
+
+[[rule]]
+id = "walk-runs-into-its-end"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "absent"
+when = '\b(walk|walks|walking|run|runs|running|hurry|hurries|hurrying|stride|strides|striding|jog|jogs|jogging|march|marches|marching)\b'
+pattern = '(keeps?|still|continues?|goes on|go on) (to )?(walk|run|hurry|strid|jog|march|mov)\w*|in motion (to|until|at) the (very )?end|(do|does) not (stop|slow)|without (stopping|slowing)|never (stops?|slows?)'
+why = "Walkers slow down and stand still in the last second of a take, most of all with an end image - the 'running feeling' is gone and the cut has to come early (platform shot of a dialogue film, 2026-12-06)."
+fix = "Say that the figures are still walking / running when the take ends, give a moving take no end image, and plan it 1.5-2 s longer than its place so the cut can come before any slowing."
+source = "film-finish film-sound.md; memory takes-laenger-planen"
+
+[[rule]]
+id = "new-move-at-the-end"
+scope = "prompt"
+kinds = ["video"]
+severity = "info"
+check = "present"
+pattern = '\b(then|finally|at the end|in the last second)\b[^.]{0,40}\b(starts?|begins?|is about|gets ready|prepares?) to\b|\b(crouch(es)?|tenses?|braces?)\b[^.]{0,25}\bto (jump|leap|run)\b'
+why = "A move that only begins at the end of a take (a figure getting ready to jump) is not continued by the next shot and looks odd; the cut had to move before it."
+fix = "One action per take, and name the state the take ends in ('they are still looking up when the take ends'). The next action gets its own take."
+source = "film-finish film-sound.md"
+
+[[rule]]
+id = "angle-change-in-take"
+scope = "prompt"
+kinds = ["video"]
+severity = "info"
+check = "present"
+pattern = '\b(cuts? to|camera cuts|hard cut|next (shot|angle)|reverse (shot|angle)|second (shot|angle)|switch(es)? to (a |the )?(close|wide|medium|over)|then (a |the )?(close-up|wide shot|medium shot))'
+why = "A take with several angles leaves one or two frames of the neighbouring angle at each change; two such flashes came back as cut notes."
+fix = "Fine when wanted - but look at the three frames on both sides of every angle change (and of every film cut next to it) on a sheet before the take goes into the cut; film-finish `take_cut.py seams`."
+source = "film-finish film-sound.md"
+
+[[rule]]
+id = "dialogue-in-loud-place"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "present"
+when = '\b(says?|speaks?|asks?|answers?|replies|shouts?|whispers?|dialogue|line)\b'
+pattern = '\b(busy|crowded|bustling|loud|noisy|packed)\b[^.]{0,30}\b(market|crowd|street|mall|station|platform|fair|square|bar|pub)\b|\b(crowd|market|street|traffic) (noise|sounds?|chatter|murmur)\b|\bambient (noise|sound|chatter)\b'
+why = "Noise that the model puts into a take's own sound cannot be lowered later without lowering the line; a market scene stayed louder than wanted."
+fix = "Ask for the spoken line with a quiet background ('only their voices, the place is heard faintly') and lay the place's atmosphere in the mix (film-finish film_sound.py)."
+source = "film-finish film-sound.md"
+
 # ------------------------------------------------------------------ shot rules (project.json sections)
 
 [[rule]]

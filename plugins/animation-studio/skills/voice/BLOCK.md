@@ -92,6 +92,19 @@ From the sketch "Schalter eins" (2026-11): two library voices for a German dialo
 - **Shouted set calls** ("Fourteen, take two!" for an outtake clapperboard): `eleven_v3`, "[shouting]" in front,
   one fixed voice for every call, and keep the text to the number and the take - longer calls ran 2-3.8 s and
   made every outtake drag. film-finish `outtake_reel.py` takes the wav as `call`.
+- **`eleven_v4`: tags are delivery, not story.** A tag of one to three delivery adjectives ("[dry, patient, weary]",
+  "[grave, serious]") is played. A tag that tells a situation ("like saying it for the hundredth time", "as if that
+  settles it", "then a pause") made the model speak the line twice or double a word - 6 of 33 lines of one film
+  (2026-12). Put the situation into the choice of adjective. After every batch compare each line with its text
+  (Whisper); doubled text = simpler tag and a new seed. A one-word line ("Strom.") is cut by Whisper word times.
+- Tags in the language of the line worked ("[laut, amtlich] Einsteigen bitte!" with `"language_code": "de"`, one
+  line, checked once) - no need to switch to English for the tag.
+- **A loudspeaker line is spoken clean** and gets its loudspeaker in the mix (film-finish `film_sound.py`
+  `"pa": true`), not from a tag: the same clean file then also serves a close shot.
+- **Effects are cut to the picture, not ordered to length.** An "epic" level-up sound came as 4.5 s and was too
+  long for a lettering that fades in: keep the attack (0.8 s full), fade it out by 1.5 s. Ask for the character
+  ("deep timpani, rising shimmer, brass chord"), then trim. A creature roar measured as a low rumble rather than a
+  roar - say so to the user, the measurement cannot tell whether it works.
 - **Check every effect with earshot**: studio-core `ear.py match <file> "<what it should be>"` ("does this sound like a bonk?")
   before laying it; re-generate with a plainer description when it fails.
 - **Sound effects** (`POST /v1/sound-generation`): one effect per request, described as a sound, not as a scene

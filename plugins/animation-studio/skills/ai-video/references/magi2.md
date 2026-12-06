@@ -82,6 +82,23 @@ Cost: one 7-s take = 17.5 credits; ask first.
   at its end (eyes, hands), start the dissolve at the defect and let the take run on underneath
   (series-film.md "Hiding a defect").
 
+## What the cut sends back (dialogue film, 2026-12)
+
+Seen on finished MAGI-2 and Seedance takes in the cut, not compared between the models:
+
+- **A moving take runs into its end.** Walkers slow down and stand in the last second, most with an end image.
+  Say that they are still moving when the take ends, give no end image, plan the take 1.5-2 s longer and cut
+  before the slowing.
+- **One action per take, and name how it ends.** A figure that starts a new move in the last second (gets ready
+  to jump) cannot be cut to the next shot.
+- **Several angles in one take** leave one or two stray frames at each change - check every change on a sheet.
+- **Spoken takes with a quiet background.** Noise inside the take's sound stays as loud as the line; the place's
+  atmosphere is laid in the mix. The sound of a word rings longer than the lips show - set cut points on the wave.
+- **No lettering in the take.** Titles and game lettering ("Level 1") are overlays kept as files.
+
+The prompt factory checks the first four (`walk-runs-into-its-end`, `new-move-at-the-end`, `angle-change-in-take`,
+`dialogue-in-loud-place`); the cut side is in film-finish `references/film-sound.md`.
+
 ## Small pieces that worked
 
 - **A spoken line in the game world** ("Where is X?"): first built as a game-style speech bubble (dark translucent
