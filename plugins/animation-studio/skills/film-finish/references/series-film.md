@@ -39,6 +39,8 @@ post-credits scene, outtakes and an epilogue. The parts keep being changed while
 `credits.py` puts outtakes into windows beside the text; a separate outtake block after the post-credits scene is
 built as its own piece in the series script.
 
+*Sound of a dialogue episode, its prologue, title, card and stinger: `film-sound.md`.*
+
 ## Outtakes
 
 Nine outtakes in the film that found this (2026-12): three new AI blooper takes, four unused takes, one uncut take,
