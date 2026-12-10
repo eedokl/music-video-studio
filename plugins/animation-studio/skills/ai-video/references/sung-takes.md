@@ -60,9 +60,10 @@ This split is the user's choice after three A/B tests on real shots; it is one f
 - **Risky whatever the length:** chorus and legato (under two note entries per second, long held notes, a choir
   in the backing), and a pause of more than 2.5 s inside a take (the model sang into it, 3.5 s early). Give such
   lines their own take or Seedance with the trick.
-- **Check before paying:** voiced seconds, entries per second, share of held notes and the longest pause of each
-  planned piece can be measured on the stem for free. The project kept two small scripts for it; they are not in
-  the plugin yet.
+- **Check before paying:** `sung_risk.py --vocal <lead stem> T30a=153.6-160.6 ...` measures voiced seconds,
+  entries per second, held notes, the longest pause and the choir level of each planned piece for free and gives
+  low / medium / high with the reasons. On the twelve takes above it put the four bad ones on high and the
+  middling one on medium; it called one good take with a 4.5 s pause medium and missed a slightly late second line.
 - **Generate 1.5-2 s more than the place in the film**, and never use the last 0.4 s of a MAGI-2 take (frozen).
 - **Walking only in gaps of the song**, then a hard cut. A sung take in a wide shot with an entrance lost the
   face and the lip sync. Sung takes are close; a close-up of the character as a second image reference holds
@@ -117,7 +118,7 @@ the first pilot (r 0.76 at 0.04 s), with a walking singer and a moving camera.
 
 | Model | Comes as | Make 24 fps with |
 |---|---|---|
-| Wan 3.0 | 30 fps with a double step after every fourth frame (k % 5 == 3) | an in-between frame at each double step (RIFE), then RIFE to 24 fps |
+| Wan 3.0 | 30 fps with a double step after every fifth frame (k % 5 == 3) | `even_steps.py`: an in-between frame at each double step (RIFE), then RIFE to 24 fps |
 | Happy Wan | 24 fps holding 18 fps content (frame i % 4 == 2 doubled) | drop the doubles, RIFE back to the frame count |
 | MAGI-2 | 25 fps with every 25th frame doubled | `drop_doubles.py` (same length, no RIFE) |
 | Seedance 2.5 | 25 fps with one doubled frame per second | `drop_doubles.py` |
@@ -134,8 +135,9 @@ the first pilot (r 0.76 at 0.04 s), with a walking singer and a moving camera.
 - **Sound against sound says nothing for a model that returns our vocal** (Wan 3.0, Seedance with the trick):
   look at the mouth in the picture. For a model that sings again (Happy Wan) the sound offset is the mouth offset.
 - The mouth curve is usable over a whole take and too noisy per line: on a good take it still wandered by 0.7 s
-  per line, and on lines under 2 s it was 0.6 s off. With two faces the plugin's `mouth.py` often measures the
-  wrong one; take the face that moves.
+  per line, and on lines under 2 s it was 0.6 s off. With two faces `mouth.py` often measures the wrong one:
+  `--faces 2` follows both and takes the mouth that moves (one two-shot: "weak", r 0.15 with one face;
+  "follows", r 0.61 at 0.12 s with two).
 - On a close seated shot with fast lines both models measured weak (r 0.16-0.38: small mouth, turned head) and
   looked fine. There the eye decides.
 - **Face drift starts in the start image**, not in the take: show the references next to the faces of every

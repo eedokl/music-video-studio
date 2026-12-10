@@ -34,6 +34,9 @@ Needs Python 3.12 with mediapipe (both pinned in the header):  uv run mouth.py s
          = place the take by its sound (sound against song); "weak" = the lips are poor whatever the offset; "no face"
          = not measurable (< 50 % frames with a face, small or profile faces). Never place a take by the mouth alone:
          against the song, mouth lags over +-1.5 s were ambiguous and once 1 s wrong (references/magi2.md).
+  --faces 2 (curve, follows, score): a second person is in the picture. Up to two faces are followed by their x
+         position and the one whose mouth moves most is measured (cache <clip>.mouth2.json). With one face measured,
+         MediaPipe often took the listener's mouth in two-shots (references/sung-takes.md).
 Config: face_landmarker = path of MediaPipe's face_landmarker.task (download it once from the MediaPipe model page).
 """
 import argparse
@@ -62,18 +65,40 @@ def landmarker_model():
     return p
 
 
-def mouth_curve(video, cache=True):
-    """Mouth openness per frame of a video (NaN where no face is found). Cached next to the clip."""
+def moving_face(rows):
+    """Two people in the picture, one sings: rows = per frame [(x of the nose 0..1, openness), ...] of up to two
+    faces -> (openness per frame of the face whose mouth moves most, NaN where it is missing; 0 = left / 1 = right).
+    The faces are followed by their x position: two faces in a frame are left and right, a single one goes to the
+    track it was nearer to last. Mouth movement = 95th - 5th percentile of the openness of a track."""
+    xs = [x for row in rows for x, _ in row]
+    mid = float(np.median(xs)) if xs else 0.5
+    tracks = np.full((2, len(rows)), np.nan)
+    last = [mid - 0.2, mid + 0.2]
+    for i, row in enumerate(rows):
+        row = sorted(row)[:2]
+        for j, (x, o) in enumerate(row):
+            k = j if len(row) == 2 else int(abs(x - last[1]) < abs(x - last[0]))
+            tracks[k, i] = o
+            last[k] = x
+    rng = [float(np.nanpercentile(t, 95) - np.nanpercentile(t, 5)) if np.sum(~np.isnan(t)) > 10 else 0.0 for t in tracks]
+    k = int(np.argmax(rng))
+    return tracks[k], k
+
+
+def mouth_curve(video, cache=True, faces=1):
+    """Mouth openness per frame of a video (NaN where no face is found). Cached next to the clip.
+    faces=2: up to two faces are measured and the one whose mouth moves most is returned (`moving_face`) - for takes
+    with a second person, where the single-face measurement often follows the wrong mouth (cache <clip>.mouth2.json)."""
     video = Path(video)
-    cf = video.with_suffix(".mouth.json")
+    cf = video.with_suffix(".mouth.json" if faces == 1 else f".mouth{faces}.json")
     if cache and cf.exists() and cf.stat().st_mtime >= video.stat().st_mtime:
         return np.array([np.nan if x is None else x for x in json.loads(cf.read_text())], float)
     import cv2
     import mediapipe as mp
     from mediapipe.tasks.python import BaseOptions, vision
     opts = vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=landmarker_model()),
-                                        running_mode=vision.RunningMode.VIDEO, num_faces=1)
-    vals = []
+                                        running_mode=vision.RunningMode.VIDEO, num_faces=faces)
+    vals, rows = [], []
     with vision.FaceLandmarker.create_from_options(opts) as lm:
         cap = video_capture(video)
         fps = FPS     # timestamps as in the reference analysis (1000/24 per frame, also for 16/25 fps clips): with the
@@ -84,14 +109,16 @@ def mouth_curve(video, cache=True):
                 break
             r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(f, cv2.COLOR_BGR2RGB)),
                                     int(i * 1000 / fps))
-            if r.face_landmarks:
-                p = r.face_landmarks[0]
-                h, w = f.shape[:2]
+            h, w = f.shape[:2]
+            row = []
+            for p in r.face_landmarks or []:
                 d = lambda a, b: math.hypot((p[a].x - p[b].x) * w, (p[a].y - p[b].y) * h)
-                vals.append(d(13, 14) / max(d(78, 308), 1e-6))
-            else:
-                vals.append(float("nan"))
+                row.append((p[1].x, d(13, 14) / max(d(78, 308), 1e-6)))
+            rows.append(row)
+            vals.append(row[0][1] if row else float("nan"))
             i += 1
+    if faces > 1:
+        vals = list(moving_face(rows)[0])
     if cache:
         cf.write_text(json.dumps([None if np.isnan(x) else round(float(x), 5) for x in vals]))
     return np.array(vals, float)
@@ -155,14 +182,14 @@ def level_curve(wav, fps=FPS):
     return r / (np.percentile(r, 98) + 1e-9)
 
 
-def follows(clip, max_lag=1.5):
+def follows(clip, max_lag=1.5, faces=1):
     """Mouth of a take against the take's own sound (level curve at the clip's frame rate), lags +-max_lag s.
     Global z-scores, sums divided by the full length: short overlaps at the edges are not favoured."""
     import cv2
     cap = cv2.VideoCapture(str(clip))
     fps = cap.get(cv2.CAP_PROP_FPS) or FPS
     cap.release()
-    m = mouth_curve(clip)
+    m = mouth_curve(clip, faces=faces)
     face = float(np.mean(~np.isnan(m))) if len(m) else 0.0
     out = dict(clip=str(clip), fps=round(fps, 3), face=round(face, 2))
     if face < 0.5:
@@ -281,16 +308,18 @@ def main():
     ap.add_argument("--to", dest="t1", type=float)
     ap.add_argument("--curve", default="rhubarb", choices=["rhubarb", "level", "mix", "both"])
     ap.add_argument("--max-lag", type=float, default=1.5, help="follows: lag search in seconds")
+    ap.add_argument("--faces", type=int, default=1, choices=[1, 2],
+                    help="2 = two people in the picture: measure the face whose mouth moves most (curve, follows, score)")
     a = ap.parse_args()
     if a.what == "curve":
         for c in a.clips:
-            v = mouth_curve(c)
+            v = mouth_curve(c, faces=a.faces)
             print(c, f"{len(v)} frames, face {np.mean(~np.isnan(v)):.2f}, range "
                      f"{np.nanpercentile(v, 95) - np.nanpercentile(v, 5):.3f}")
         return
     if a.what == "follows":
         for c in a.clips:
-            print(json.dumps(follows(c, a.max_lag)))
+            print(json.dumps(follows(c, a.max_lag, a.faces)))
         return
     curves = vocal_curves(a.project, a.curve)
     if a.what == "fit":
@@ -306,7 +335,7 @@ def main():
         meta = clips.read_meta(c)
         t0 = a.t0 if a.t0 is not None else meta["song_start"] + meta.get("lead_in", 0)
         t1 = a.t1 if a.t1 is not None else meta["song_start"] + meta["frames"] / meta["fps"]
-        r = lip_score(c, t0, t1, curves, meta)
+        r = lip_score(c, t0, t1, curves, meta, mouth=mouth_curve(c, faces=a.faces) if a.faces > 1 else None)
         s, lag, rl, closed = rating(r, "s2v" if meta.get("kind") == "s2v" else "ltx")
         print(json.dumps(dict(clip=str(c), **r, score=s, use_lag=lag, closed=closed)))
 
