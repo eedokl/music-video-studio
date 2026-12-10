@@ -56,3 +56,6 @@ privacy, AI label, chapters): `references/series-film.md`.
 
 A dialogue film (spoken AI takes, no song timeline): sound without jumps, accents on measured frames, the cut notes
 that come back, prologue / title / card / stinger of an episode: `references/film-sound.md`.
+
+Drawn pieces and a HUD over the takes of a music video (pulse on measured drum hits, frame counting across
+layers, rotated pieces, HUD states that act, the checks before "done"): `references/hud-overlays.md`.

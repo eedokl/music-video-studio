@@ -224,6 +224,29 @@ why = "MAGI-2 takes longer than 30 s fail."
 fix = "At most 30 s per take; continue a take from its own last frame."
 source = "ai-video references/magi2.md"
 
+[[rule]]
+id = "reaction-only-at-the-end"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "present"
+pattern = '\b(finally|at the (very )?end|in the (last|final) (second|seconds|moment)|as the take ends)\b[^.]{0,60}\b(smiles?|smiling|grins?|laughs?|nods?|looks? up|looks? (at|into) the (camera|lens))\b|\b(smiles?|grins?|laughs?|nods?)\b[^.]{0,40}\b(at the (very )?end|in the (last|final) (second|seconds|moment))\b'
+why = "A reaction placed at the end arrives in the last two seconds, next to the frozen end frames: a closing smile began at 12.3 s of a 14.2 s take and was cut away at first (HUD music video, 2026-12-10)."
+fix = "Give the reaction a time ('after about eight seconds she begins to smile and keeps smiling'), or plan the take 2 s longer than its place; sheet the unused rest of the take before the cut is final."
+source = "ai-video references/magi2.md; film-finish references/hud-overlays.md"
+
+[[rule]]
+id = "door-without-hinge-side"
+scope = "prompt"
+kinds = ["video", "image"]
+severity = "info"
+check = "absent"
+when = '\bdoor\b[^.]{0,60}\b(opens?|opening|swings?|is pushed|is pulled|closes|closing)\b|\b(opens?|pushes|pulls|closes)\b[^.]{0,30}\bdoor\b'
+pattern = '\bhinge[sd]?\b|\bhandle\b[^.]{0,40}\b(left|right)\b|\b(left|right)\b[^.]{0,40}\bhandle\b|swings? (inward|outward|in|out|towards|away)'
+why = "A door opened against the hinges and the handle of its start image and had to be retouched frame by frame (HUD music video, 2026-12-10)."
+fix = "Name the hinge side, the handle side and the direction the door swings, in the start image and in the video prompt."
+source = "ai-video references/magi2.md"
+
 # ------------------------------------------------------------------ prompt rules: models and references
 
 [[rule]]

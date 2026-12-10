@@ -99,6 +99,21 @@ Seen on finished MAGI-2 and Seedance takes in the cut, not compared between the 
 The prompt factory checks the first four (`walk-runs-into-its-end`, `new-move-at-the-end`, `angle-change-in-take`,
 `dialogue-in-loud-place`); the cut side is in film-finish `references/film-sound.md`.
 
+## What the cut sends back (HUD music video, 2026-12)
+
+- **A reaction asked for "at the end" comes in the last two seconds**, right before the frozen frames. A
+  smile that closes the film began at 12.3 s of a 14.2 s take and was first cut away. Say when it starts
+  ("after about eight seconds she begins to smile") or plan the take long enough to hold it, and sheet the
+  unused rest of every take before the cut is final.
+- **A door has a hinge side.** A door opened against the hinges and the handle of the start image and had to
+  be retouched frame by frame. Put hinge side, handle side and the direction it swings into the start image
+  and the prompt.
+- **Plan the upscale with the shot.** Takes of hosted models that arrive at 720p are upscaled before the cut,
+  as a step of the shot plan; a cut that falls back to the small take hides the gap.
+
+The prompt factory checks the first two (`reaction-only-at-the-end`, `door-without-hinge-side`); the cut side is
+in film-finish `references/hud-overlays.md`.
+
 ## Small pieces that worked
 
 - **A spoken line in the game world** ("Where is X?"): first built as a game-style speech bubble (dark translucent
