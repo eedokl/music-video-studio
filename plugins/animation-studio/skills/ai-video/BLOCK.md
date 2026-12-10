@@ -133,3 +133,5 @@ Models, timings and the comparison of lip-sync models: `references/models.md`. L
 Night-run job format and the selection hand-off: `references/night-run.md`.
 Seedance 2.5 on Higgsfield (hosted, paid per second; ask the user before every job): the CLI, what it costs, the lip-sync limits, the audio check, prompts: `references/seedance.md`. The cut for such takes: film-finish `take_cut.py`.
 MAGI-2 on Higgsfield (silent and sung takes, two worlds in one film, placing sung takes, the mouth check): `references/magi2.md`.
+
+Sung takes that must be lip-sync (which hosted model for which shot: Wan 3.0, Happy Wan, Seedance with the black-video trick; feeding the vocal, take lengths, the script prompt, cut lengths, frame rates): `references/sung-takes.md`.

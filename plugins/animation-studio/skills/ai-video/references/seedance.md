@@ -69,6 +69,10 @@ upscaled files (`take_cut.py --picture-root`).
 
 ## Lip sync
 
+Since 2026-12: with the vocal as the sound track of a black video, passed as a video reference, Seedance kept
+our vocal in place. That trick, the script prompt and the choice between Seedance, Wan 3.0 and Happy Wan are in
+`references/sung-takes.md`. What follows describes Seedance with the vocal as a plain audio reference.
+
 Seedance does not play the reference: it **sings it again** into its own sound track, and the mouth follows that
 track. So the take is in time only as far as the new performance is.
 
