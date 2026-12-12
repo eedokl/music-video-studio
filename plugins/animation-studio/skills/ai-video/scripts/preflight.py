@@ -44,6 +44,8 @@ def workflows_for_job(job):
         return ["s2v_light"]
     if k == "humo":
         return [f"humo{a.get('size', '1.7B')}"]
+    if k == "minimax_h3" and a.get("quality"):
+        return ["minimax_h3_2p"]
     if k not in KIND_DEFAULT:
         raise ValueError(f"unknown job kind {k}")
     return [KIND_DEFAULT[k]] if KIND_DEFAULT[k] else []

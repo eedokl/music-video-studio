@@ -21,7 +21,8 @@ jobs.json (written by a user skill, e.g. claudia-music-video jobs.py; paths rela
 Kinds: flux (comfy_image), qwen21 (TEST MODEL Qwen-Image 2.1, research licence: same args as qwen_edit, own phase
 "qwen21", at most 3 refs), qwen_edit (args "face": true = edit only the face of refs[0] and paste it back,
 face_edit.py), depth (estimate_depth, one subprocess for the phase), ltx_lipsync, ltx_moving,
-s2v, infinitetalk, humo, minimax_h3 (local MiniMax H3), ltx25_multishot (LTX-2.5: a cut inside one sung clip,
+s2v, infinitetalk, humo, minimax_h3 (local MiniMax H3; args "quality": "dev" = PRISM build in two passes,
+references/h3-start-image.md), ltx25_multishot (LTX-2.5: a cut inside one sung clip,
 experimental), wan (comfy_video).  An image argument may be {"pick": group, "key": shot, "candidates": [...]}: the chosen file
 from selection.json["manual"][group][key] (hand choice), else selection.json[group][key], else the first existing
 candidate. "{img}" in "out" becomes the chosen image's
@@ -92,6 +93,9 @@ def estimate(job):
     if k == "humo":
         return 130 * a.get("frames", 97) / 25
     if k == "minimax_h3":
+        if a.get("quality"):                             # PRISM build in two passes (minimax.py --quality)
+            import minimax
+            return minimax.estimate(a.get("frames", 124), a["quality"])
         return 42 * a.get("frames", 124) / 24
     if k == "wan":
         return 100 * a.get("seconds", 4)
@@ -338,7 +342,8 @@ class Run:
                              a.get("strength", ltx25.STRENGTH), a.get("neg"), meta, cuts=a.get("cuts", 1))
             elif k == "minimax_h3":
                 import minimax
-                minimax.render(img, wav, a["prompt"], out, a.get("frames", minimax.MIN_FRAMES), a.get("seed", 31), meta=meta)
+                minimax.render(img, wav, a["prompt"], out, a.get("frames", minimax.MIN_FRAMES), a.get("seed", 31), meta=meta,
+                               quality=a.get("quality"), suffix=a.get("suffix"))
             elif k == "s2v":
                 import s2v
                 s2v.render(img, wav, a["prompt"], out, a.get("frames", 61), a.get("steps", 20), a.get("seed", 31),

@@ -43,6 +43,10 @@ not better than FL2VA. Not pursued because of the licence.
 Follow-up 2026-11-29 (`minimax_ref.py`, `h3-ref2va.md`): the reference vocal alone already sets the mouth timing (a
 vocal delayed by 1 s moved the mouth by 1 s); anchoring it too ("audio lock") measured the same. Four copies of the
 figure in four outfits sing in one shot; a silent track keeps the lips closed in b-roll.
+Follow-up 2026-12-12 (`minimax.py --quality dev`, `h3-start-image.md`): the PRISM build also takes a START IMAGE. A
+whole music video (42 takes) was remade from the hosted takes' start images, vocal slices and unchanged prompts at
+1344x768, ~87 s GPU per second; the user found many scenes close to the hosted originals. `--sound` saves the sound
+the model wrote: the given vocal when the clip has room for the line, its own faster singing when it has not.
 
 Lip-sync comparison (r = mouth vs vocals, best lag +-3; A fast syllables / B plosives / C held call):
 LTX-2.3 0.92 / -0.03 / -, S2V - / - / 0.53, InfiniteTalk 0.90 / 0.20 / 0.58, HuMo 17B 0.39 / 0.22 / 0.55,
