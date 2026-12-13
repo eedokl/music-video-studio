@@ -19,7 +19,8 @@ jobs.json (written by a user skill, e.g. claudia-music-video jobs.py; paths rela
                       "prompt": "...", "frames": 97, "seed": 41, "strength": 1.0,
                       "meta": {"song_start": 9.48, "lead_in": 0.25, "shot": "s02"}}}]}
 Kinds: flux (comfy_image), qwen21 (TEST MODEL Qwen-Image 2.1, research licence: same args as qwen_edit, own phase
-"qwen21", at most 3 refs), qwen_edit (args "face": true = edit only the face of refs[0] and paste it back,
+"qwen21", at most 3 refs), flux3 (TEST MODEL FLUX 3 Image Klein, FLUX Kommunity License: args as qwen_edit but
+"refs" may be missing or empty = text only, no "neg", no "face"; own phase "flux3", at most 3 refs), qwen_edit (args "face": true = edit only the face of refs[0] and paste it back,
 face_edit.py), depth (estimate_depth, one subprocess for the phase), ltx_lipsync, ltx_moving,
 s2v, infinitetalk, humo, minimax_h3 (local MiniMax H3; args "quality": "dev" = PRISM build in two passes,
 references/h3-start-image.md), ltx25_multishot (LTX-2.5: a cut inside one sung clip,
@@ -70,13 +71,13 @@ import comfy  # noqa: E402
 import preflight  # noqa: E402
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]       # <plugin>/skills/ai-video/scripts/night_run.py (at run time)
-MODEL = {"flux": "comfy:flux", "qwen_edit": "comfy:qwen_edit", "qwen21": "comfy:qwen21", "depth": "depth:small", "ltx": "comfy:ltx23",
+MODEL = {"flux": "comfy:flux", "qwen_edit": "comfy:qwen_edit", "qwen21": "comfy:qwen21", "flux3": "comfy:flux3", "depth": "depth:small", "ltx": "comfy:ltx23",
          "s2v": "comfy:wan_s2v", "infinitetalk": "comfy:infinitetalk", "humo": "comfy:humo1.7B", "minimax_h3": "comfy:minimax_h3",
          "ltx25": "comfy:ltx25", "wan": "comfy:wan"}
-PHASE_OF = {"flux": "flux", "qwen_edit": "qwen_edit", "qwen21": "qwen21", "depth": "depth", "ltx_lipsync": "ltx", "ltx_moving": "ltx",
+PHASE_OF = {"flux": "flux", "qwen_edit": "qwen_edit", "qwen21": "qwen21", "flux3": "flux3", "depth": "depth", "ltx_lipsync": "ltx", "ltx_moving": "ltx",
             "s2v": "s2v", "infinitetalk": "infinitetalk", "humo": "humo", "minimax_h3": "minimax_h3", "ltx25_multishot": "ltx25",
             "wan": "wan"}
-LOAD = {"flux": 150, "qwen_edit": 540, "qwen21": 120, "depth": 60, "ltx": 420, "s2v": 360, "infinitetalk": 300, "humo": 300, "minimax_h3": 600,
+LOAD = {"flux": 150, "qwen_edit": 540, "qwen21": 120, "flux3": 60, "depth": 60, "ltx": 420, "s2v": 360, "infinitetalk": 300, "humo": 300, "minimax_h3": 600,
         "ltx25": 120, "wan": 600}   # s cold model load (measured)
 
 
@@ -99,6 +100,8 @@ def estimate(job):
         return 42 * a.get("frames", 124) / 24
     if k == "wan":
         return 100 * a.get("seconds", 4)
+    if k == "flux3":
+        return 27 if a.get("refs") else 10
     return {"flux": 9, "qwen_edit": 30, "qwen21": 22, "depth": 2}.get(k, 60)
 
 
@@ -301,6 +304,12 @@ class Run:
             qwen_edit = __import__(k)
             qwen_edit.edit([self.p(r) for r in a["refs"]], a["prompt"], out, a.get("w", 1280), a.get("h", 720),
                            a.get("seed", 1), a.get("neg", qwen_edit.NEG))
+        elif k == "flux3":                     # test model (FLUX Kommunity License); refs optional = text only
+            if a.get("face"):
+                raise ValueError(f"{job['id']}: kind flux3 has no \"face\" mode - use qwen_edit or qwen21")
+            import flux3
+            flux3.edit([self.p(r) for r in a.get("refs") or []], a["prompt"], out, a.get("w", 1280), a.get("h", 720),
+                       a.get("seed", 1), a.get("steps") or flux3.STEPS)
         elif k in ("ltx_lipsync", "ltx_moving", "s2v", "infinitetalk", "humo", "minimax_h3", "ltx25_multishot"):
             au = dict(a["audio"])
             meta = dict(a.get("meta") or {})
