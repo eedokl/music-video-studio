@@ -44,6 +44,25 @@ MOTION = re.compile(
     r"leaves?|exits?|moves? (to|towards|away|through|across)|push-in|pull-back|pulls back|tracks?|dolly|crane|"
     r"orbits?|pans?|tilts?|drifts?|travels?)\b")
 STATIC = re.compile(r"\b(static camera|locked camera|fixed camera|camera does not move|view does not move|tripod)\b")
+# Movements of the whole body or through the room - what the eye reads as "something happens". Looks, glances, a
+# turned head, a nod, a smile and "stands / sits / holds" are NOT in here: three takes built from those stood still
+# (motorcycle scene, 2026-12-13) although each prompt held a movement verb for the old `no_motion` check.
+BIG_MOVE = re.compile(
+    r"\b(walk(s|ing)?|strides?|striding|runs?|running|sprints?|rush(es)?|hurr(y|ies)|jogs?|march(es|ing)?|"
+    r"rides?|riding|drives?|driving|accelerates?|speeds? (up|off|away)|pulls? away|rolls? (forward|away|off)|swerves?|"
+    r"skids?|brakes?|leans? (the|hard|into|forward|back|over|out)|ducks?|dodges?|dives?|jumps?|leaps?|climbs?|vaults?|"
+    r"spins? around|spins?|whirls?|wheels around|turns? around|swings? (around|round|up|onto)|dances?|dancing|"
+    r"throws?|hurls?|tosses|catches|grabs?|snatches|yanks?|drags?|shoves?|pushes|kicks?|slams?|tears?|rips?|"
+    r"drops?|lets? [^.,;]{0,20}fall|falls?|tumbles?|stumbles?|staggers?|collapses?|"
+    r"stands? up|gets? up|sits? down|kneels?|crouch(es)?|mounts?|jumps? on|climbs? on|gets? on|"
+    r"lifts?|hoists?|carries|pours?|hugs?|embraces?|pulls? [^.,;]{0,20}(up|close|along|away)|"
+    r"comes? closer|approach(es|ing)|backs? away|steps? (back|forward|aside|out|in|toward|towards)|"
+    r"enters?|exits?|leaves? the frame|passes? (close|by|the)|overtakes?|revs?|wheel spins)\b", re.I)
+CAMERA_MOVE = re.compile(
+    r"\b(push[- ]in|pull[- ]back|pulls back|dolly|dollies|tracks?|tracking|crane|orbits?|arcs?|circles|pans?|panning|"
+    r"tilts?|whip|handheld|hand-held|steadicam|follows?|rides alongside|travels?|moves? (in|closer|back|along|with)|"
+    r"swings? (in|around|round)|zooms?|rises|sinks|descends)\b", re.I)
+TIMELINE = re.compile(r"\b\d+(\.\d+)?\s*(-|–|to)\s*\d+(\.\d+)?\s*s\b|\b\d+(\.\d+)?\s*s:")
 WIDE = re.compile(r"\b(wide|full[- ]body|full shot|long shot|total|establishing|from the knees)\b")
 GENERATED_DIRS = re.compile(r"(^|[\\/])(ai|takes|_in|out|start|starts|bilder|stills|broll|lipsync|h3|ltx|renders?)[\\/]",
                             re.I)
@@ -161,6 +180,54 @@ def no_motion(j, p, shot):
     text = re.sub(r"\b(natural |small |slight )+(head )?movements?\b[^.,]*", " ", text, flags=re.I)
     if not MOTION.search(text):
         return "no movement verb besides the mouth" + (" and a static camera" if STATIC.search(j["prompt"]) else "")
+
+
+def _direction(prompt):
+    """The picture direction of a prompt: without the sound section and without mouth sentences."""
+    text = re.sub(r"【Audio Policy】.*?(?=【|$)", " ", prompt, flags=re.S)
+    text = re.sub(r"\b(Sound|Audio|SFX)\s*:[^.]*\.", " ", text, flags=re.I)
+    return re.sub(r"\b(lips?|mouth)\b[^.,;]*", " ", text, flags=re.I)      # only the mouth clause, not the sentence
+
+
+def _camera_text(prompt):
+    m = re.search(r"【Camera】(.*?)(?=【|$)", prompt, flags=re.S)
+    return m.group(1) if m else prompt
+
+
+def _big_moves(prompt):
+    text = _direction(prompt)
+    figure = re.sub(r"【Camera】.*?(?=【|$)", " ", text, flags=re.S)       # camera words are counted separately
+    return {m.group(0).lower().split()[0][:5] for m in BIG_MOVE.finditer(figure)}
+
+
+def idle_take(j, p, shot):
+    """A locked camera AND too few whole-body movements: the take will stand still."""
+    sec = j["seconds"] or 0
+    if sec < p.get("min_seconds", 4.0) or not STATIC.search(j["prompt"]):
+        return None
+    need = max(2, round(sec / p.get("seconds_per_move", 2.5)))
+    big = _big_moves(j["prompt"])
+    if len(big) < need:
+        return (f"locked camera and {len(big)} whole-body movement(s) in {sec:.0f} s (need {need}): "
+                + (", ".join(sorted(big)) or "none"))
+
+
+def motion_budget(j, p, shot):
+    """Enough to look at: whole-body movements per second, a camera move or a travelling figure, a timed chain."""
+    sec = j["seconds"] or 0
+    if sec < p.get("min_seconds", 4.0):
+        return None
+    big = _big_moves(j["prompt"])
+    need = max(2, round(sec / p.get("seconds_per_move", 2.5)))
+    cam = _camera_text(_direction(j["prompt"]))
+    miss = []
+    if len(big) < need:
+        miss.append(f"{len(big)} whole-body movement(s) in {sec:.0f} s (need {need})")
+    if not CAMERA_MOVE.search(cam) and not STATIC.search(j["prompt"]):
+        miss.append("no camera direction at all")
+    if sec >= p.get("timeline_from", 5.0) and not TIMELINE.search(j["prompt"]):
+        miss.append("no timed chain of actions ('0-1.5 s: ...')")
+    return "; ".join(miss) or None
 
 
 def short_take(j, p, shot):
@@ -297,7 +364,7 @@ def short_share(items, p):
     return []
 
 
-CHECKS = {f.__name__: f for f in (long_and_matches, no_motion, short_take, long_take, refs_count, generated_refs,
+CHECKS = {f.__name__: f for f in (long_and_matches, no_motion, idle_take, motion_budget, short_take, long_take, refs_count, generated_refs,
                                   bad_refs, shot_action, shot_hands, shot_wide_ltx, shot_matches, framing_run,
                                   framing_share, static_share, repeated_action, short_share)}
 

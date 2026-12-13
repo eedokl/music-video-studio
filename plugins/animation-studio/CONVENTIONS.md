@@ -104,7 +104,10 @@ film with 6-9 s shots and written-out action, and every face had drifted from a 
    `h3-ref2va.md`) and the user's best comparable project. Bring that standard into the plan; do not invent one.
 2. **Shot plan in the project folder:** engine, shot lengths, staging/action per shot, the reference of every
    figure. References are always the ORIGINALS (character library), never only a generated still (ai-video BLOCK.md).
-3. **One pilot per kind of shot**, shown to the user (strip or clip) before the batch. If the user is away, at least
+3. **One pilot per kind of shot**, shown to the user (strip or clip) before the batch. This holds for a small
+   ad-hoc scene of five takes too: lint its prompts (`prompt-factory/scripts/factory.py lint <folder>`) and measure
+   the pilot's movement (`ai-video/scripts/take_motion.py`) before the other takes run - five takes were once sent off
+   after a pilot that had only been checked for its spoken line, and three came back as stills. If the user is away, at least
    compare it with the reference project yourself and say so in the report.
 4. **Batch through a watchdog:**
    - one item per process

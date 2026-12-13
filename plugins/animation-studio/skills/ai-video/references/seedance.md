@@ -216,8 +216,9 @@ letters or logos anywhere; paper and screens stay blank."
 - **Words of the lyric get acted out.** A line with "grinst" gave an unnatural grin: write "never smiles".
 - **Mouths move in pauses.** Write "lips pressed together in the pause"; for other people in the picture "the
   dancers keep their mouths closed", "only she sings".
-- **Lock the camera** ("locked camera on a tripod") when a prop must stay in place: with a walking camera a pile of
-  paper travelled along.
+- **Lock the camera** ("locked camera on a tripod") ONLY when a prop must stay in place (with a walking camera a
+  pile of paper travelled along) or the shot is meant to be calm. As a default it makes the film stand still - see
+  "Movement" below.
 - **A new angle needs its own start image.** A reference image without a start image copies the framing of the
   reference, and cuts between such takes are jump cuts. A face-only reference loses wardrobe and microphone: the
   reference is a full picture of the character in the look of the film.
@@ -230,6 +231,40 @@ letters or logos anywhere; paper and screens stay blank."
 - Start images (GPT Image 2.6): the first reference is a correct full still of the character; sides are given both
   ways ("on her right cheek, which is the LEFT side of the picture"). A second character needs both reference
   photos and the full face text, or he drifts. Stills from another image model do not match the look: do not mix.
+
+## Movement
+
+Seedance moves exactly as much as the prompt asks for. A scene of five takes (motorcycle rescue, 2026-12-13) came
+back with three stills: each of the three prompts said "locked camera on a tripod" and held only looks, a turned
+head, one step. The user: "far too little movement". The same three start images with rewritten prompts moved.
+
+| take | first prompt | motion | rewritten prompt | motion |
+|---|---|---|---|---|
+| man with shopping bags | stands, stares back, one step; tripod | 0.9 | spins around, bags tear, runs at the camera, arm up; handheld camera tracks backward in front of him | 7.7 |
+| woman on the motorcycle speaks a line | holds her hand out, speaks; tripod | 0.2 | blips the throttle, glance over the shoulder, wheel spins; fast push-in to her face, whip to the side | 7.8 |
+| two people riding | "rides, looks ahead"; camera rides alongside | 5.2 (only the lamps streak) | leans into a curve, accelerates, ducks; camera swings from the front to the side | 10.7 |
+
+(motion = mean grey difference per frame at 160x88, `take_motion.py`; the claudia.gallery films read 15-20, a film of
+tripod takes 1.6.)
+
+- **A timed chain, not a state.** "0-1 s: ... 1-2.5 s: ... 2.5-4 s: ..." with one whole-body movement in every
+  step: run, spin around, lean, tear, drop, duck, accelerate. Looks, a turned head, a nod and a smile are not
+  movement. About one whole-body movement per 2.5 s.
+- **The camera gets its own timed move**: "fast dolly push-in from the medium shot to her face during the first
+  three seconds", "handheld, tracks backward in front of the running man", "swings in an arc from the side to the
+  front". A camera that "rides alongside" a figure that only sits gives a still with a moving background - the
+  number looks fine (5.2) and the picture is dead, so look at the strip too.
+- **The start image decides half of it.** A start image of a posed, settled figure (seated, hand out, standing with
+  bags) wants to stay posed. Where the shot is action, make the start image a moment IN the movement (mid-stride,
+  leaning, hair flying), not the moment before or after.
+- **Motion that Seedance plays slowly gets sped up in the cut** (a motorcycle arriving out of the haze looked like
+  slow motion; 1.6x was right). Never the other way round.
+- **The spoken or sung line survives movement**: the take with the push-in and the glance over the shoulder spoke
+  its line as written. For long sung lines the rules of "Lip sync" still decide how much the head may travel.
+- **Check before the take and after it:** `prompt-factory/scripts/factory.py lint` (rules
+  `locked-camera-idle-figure` = stop, `motion-budget` = warn) on the prompts, then `take_motion.py` on the pilot take. A
+  take that reads STILL is not shown to the user as a result; rewrite the prompt first. A shot that is meant to stand
+  still gets `"calm": true` in the plan - a decision, not a default.
 
 ## When the CLI stalls
 

@@ -186,6 +186,34 @@ fix = "Write one chain of actions with an end ('walks to the counter, sets the m
 source = "CONVENTIONS 'Before a long run'; ai-video ltx-vs-h3.md; memory vor-dem-batch-methode-pilot"
 
 [[rule]]
+id = "locked-camera-idle-figure"
+scope = "prompt"
+kinds = ["video"]
+severity = "stop"
+unless_key = "calm"                       # a shot that is meant to stand still: "calm": true in the shot plan
+unless_project = { motion = "calm" }      # the user chose a calm film
+check = "custom"
+fn = "idle_take"
+params = { min_seconds = 4.0, seconds_per_move = 2.5 }
+why = "Motorcycle scene (2026-12-13): three of five Seedance takes said 'locked camera on a tripod' and held only looks, a turned head and one step - measured motion 0.2-0.9, the user: 'far too little movement'. The old check let two of them pass because one movement verb was enough. The same lesson had been written down before (Funkloch against the claudia.gallery films: the tripod rule made the pictures static, motion 1.6 against 15-20) and was not enforced."
+fix = "One whole-body movement about every 2.5 s, written as a timed chain ('0-1 s: ... 1-2.5 s: ...'), AND a camera that moves with a time ('fast push-in during the first three seconds', 'handheld, tracks backward in front of him'). Lock the camera only when a prop must stay in place or the user asked for a calm shot (then \"calm\": true)."
+source = "scenes/terminator_nacht PROMPTS_V2.md; memory claudia-gallery-methode; ai-video seedance.md 'Movement'"
+
+[[rule]]
+id = "motion-budget"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+unless_key = "calm"
+unless_project = { motion = "calm" }
+check = "custom"
+fn = "motion_budget"
+params = { min_seconds = 4.0, seconds_per_move = 2.5, timeline_from = 5.0 }
+why = "A take needs enough to look at: with the rewritten prompts (timed chain, whole-body movements, moving camera) the same three start images gave motion 7.7-10.7 instead of 0.2-0.9 (2026-12-13). 'Rides', 'stands', 'looks' with a camera that only rides along gave a still with streaking lamps."
+fix = "Count the whole-body movements (run, spin around, lean into the curve, tear, drop, duck, accelerate): at least one per 2.5 s. Give the camera its own timed move. Write the chain with take seconds. After the pilot measure it: ai-video take_motion.py."
+source = "scenes/terminator_nacht; ai-video seedance.md 'Movement'"
+
+[[rule]]
 id = "take-too-short"
 scope = "prompt"
 kinds = ["video"]
