@@ -279,6 +279,8 @@ tripod takes 1.6.)
 ## The sound of the takes
 
 Each take has its own sound track: the voice sung again plus the noises of the action (paper, steps, a phone).
+`seedance.py` also saves it as `<take>_d<n>_model.flac` next to the take and next to the delivered copy - the
+same name the local H3 engines use, so a later step finds the model's sound without opening the mp4.
 Splitting the voice off leaves a usable effects track, but Seedance invents a beat in some takes, which lands in
 it. So never mix a whole track: let only chosen windows through, high-passed, and start them quiet (the first
 levels were about 12 dB too loud). Slowed pieces stay silent - a stretched noise sounds wrong. film-finish

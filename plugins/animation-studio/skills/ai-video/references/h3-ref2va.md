@@ -70,6 +70,11 @@ What the profiles need on the machine (preflight.py names what is missing; the p
   proof that the lock is worth it for the picture. Its real use: the sound H3 writes into the clip is the given vocal.
 - Loudness correlation stays low (0.2-0.45) although the timing follows: H3 plays its own mouth shapes on the right
   syllables. Judge by eye on a face strip, as always.
+- **The model's own sound is kept.** `minimax_ref.py` decodes the audio half of the sampled latent into
+  `<out>_model.flac` for every take (as `minimax.py` does, `h3-start-image.md`; switch off with `--no-sound`) and,
+  with a vocal, writes `sound_match` into the take's json. Measured on one spoken 5.2 s take in mode `ref`
+  (dev profile): r 0.63 at lag 0, 0.81 at -30 ms - the given line spoken again, less exact than the start-image
+  engine with its audio anchor (0.99 on one take). The mp4 itself stays without a sound track.
 - The vocal slice may be shorter than the clip; the mouth closes after the line.
 
 ## Prompt

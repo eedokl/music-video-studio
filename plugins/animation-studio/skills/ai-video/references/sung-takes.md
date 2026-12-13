@@ -127,6 +127,9 @@ the first pilot (r 0.76 at 0.04 s), with a walking singer and a moving camera.
   does not help.
 - 720p and 480p takes are upscaled locally with FlashVSR+ to 2048x1152 before the cut (about 30 s of work per
   second of take; the user found the hosted upscale poor on faces). The result can be two or three frames short.
+  The plugin's own upscalers (`upscale.py`, `seedvr.py`) write a picture-only file and keep the take's model sound
+  next to it as `<name>_model.flac` (`media.keep_model_sound`); FlashVSR+ is outside the plugin - keep the small
+  take for its sound.
   Make the upscale a step of the shot plan: a cut that falls back to the small take hides the gap
   (film-finish `references/hud-overlays.md`).
 
