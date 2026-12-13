@@ -208,6 +208,9 @@ A job can end with `status: "nsfw"` and nothing else: Higgsfield gives no reason
 
 ## Prompts
 
+Free scenes and multi-shot prompts without singing (template, reference tags, audio notation): the
+prompt-factory block's `references/seedance-prompting.md`. This section is for sung takes and wins over it.
+
 Shape that worked: who is in `@Image1` and that they sing `@Audio1`, with the lyric quoted; framing and camera; the
 character description again in full (wardrobe, microphone, hair); then the beats with take seconds
 ("1.3 s: "bin" - she walks towards the lens"); then who does not sing; then "One continuous take, no cuts. No text,

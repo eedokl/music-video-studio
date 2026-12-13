@@ -59,6 +59,10 @@ LTX and Qwen prompts stay with claudia-music-video (`jobs.py`); the factory chec
 0.5 s before + 1.2 s after the cut (`"lead_in"` per shot). Characters come from claudia-music-video
 (`project.json "characters"`, the character library, built-in Claudia); `"copies"` = several copies of one figure.
 
+Prompts by hand - a free Seedance scene, a multi-shot sequence without singing, an ad-hoc prompt with
+references (STAGE/SHOT template, reference tags, `() <> {} []` audio notation, checklist):
+`references/seedance-prompting.md`. For sung takes in a film the `seedance` dialect above wins.
+
 ## Libraries
 
 Like the character library: a folder per item, found through the project key or the machine config
