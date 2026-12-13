@@ -119,8 +119,11 @@ edit are drawn behind whatever is near in the take. That needs masks: `<gpu_pyth
 
 - `--kind depth` (default; Depth Anything V2 Small): a whole film in about a minute on the GPU, soft edges - right
   for dust, haze, glow. Furniture in front counts as near too.
-- `--kind matte --takes t1` (an ONNX matting model, config `matte_model`; CPU, about 8 s per frame): clean edges for
-  the single shot where notes fly behind a person.
+- `--kind matte --takes t1`: clean edges for the single shot where notes fly behind a person. BiRefNet-v2 in ComfyUI
+  (0.48+, a model in `models/background_removal`, config `matte_comfy_model`; about 1 s per frame on the GPU) when
+  ComfyUI offers it, else an ONNX matting model on the CPU (config `matte_model`, 8-16 s per frame);
+  `--matte-engine comfy|onnx` forces one. On a dance take BiRefNet-v2 left out a lamp the hand touched and kept a
+  motion-blurred shoe, both of which BRIA RMBG got wrong.
 - Without masks dust is left out and "behind" overlays lie in front (`check` says so). Dust over a face was the
   first thing the user asked to remove.
 
