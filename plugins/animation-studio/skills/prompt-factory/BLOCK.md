@@ -40,7 +40,7 @@ uv run bestof.py harvest <proj> [--all --by standard]         # hand picks of a 
    numbers where they exist). Write down only what disagrees.
 4. **No finding: go on to the pilots without asking.** Findings: show the sheet + the findings to the user and fix
    them first. The storyboard is not shown when it is clean.
-5. One pilot take per line of `pilots` - measure it with ai-video `take_motion.py` (a take that reads STILL goes back to
+5. One pilot take per line of `pilots` - measure it with ai-video `take_motion.py` and `take_check.py` (a take that reads STILL goes back to
    the prompt, not to the user) and compare it with the user's reference film (e.g. "Too Much to Carry");
    then the batch through the watchdog. Hosted engines (Seedance, MAGI) cost credits: name the price and ask first.
 6. After the film: `bestof.py add` for the shots the user liked (with the reason in their words).
