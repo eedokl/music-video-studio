@@ -41,7 +41,8 @@ none of them.
   sing        only this many seconds of the vocal, then silence up to the take length (a pause stays a pause)
 The piece of the vocal starts "pre" seconds before "from" and is always exactly as long as the take (whole seconds,
 4 at least): a shorter piece is stretched over the take. With "sheet" the words it runs on into are named in the
-prompt. Results: seedance/takes/<take>_d<n>.mp4, the record seedance/log.json, upscaled files under up/.
+prompt. Results: seedance/takes/<take>_d<n>.mp4 (with the model's sound, also saved as <take>_d<n>_model.flac),
+the record seedance/log.json, upscaled files under up/.
 Machine: config key `higgsfield` (the CLI; the real binary next to the npm shim is used).
 """
 import argparse
@@ -153,6 +154,18 @@ def ffmpeg(*args):
 
 
 # ------------------------------------------------------------------ one take -> the job
+def model_sound(mp4):
+    """The sound the model delivered inside the take, also as <take>_model.flac (as minimax.py / minimax_ref.py do).
+    -> the flac, or None when the file has no sound track. Never fails a paid take."""
+    flac = Path(mp4).with_name(Path(mp4).stem + "_model.flac")
+    r = subprocess.run([config.need("ffmpeg"), "-v", "error", "-y", "-i", str(mp4), "-vn", "-c:a", "flac", str(flac)],
+                       capture_output=True)
+    if r.returncode or not flac.exists() or flac.stat().st_size < 1000:
+        flac.unlink(missing_ok=True)
+        return None
+    return flac
+
+
 def build(w, tid, write=True):
     """(CLI options of the job, facts for the record). Writes the prompt file, the piece of the vocal and - for a
     continuation take - the start frame. Costs nothing."""
@@ -243,7 +256,8 @@ def deliver(w, tid, n, info, src, text, job):
     out = w.dir / folder / f"{s['shot']}_{tag}_d{n}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(Path(src).read_bytes())
-    meta = {"kind": "seedance", "fps": 24, "delay_frames": 0, "song_start": info["slice_from"],
+    flac = model_sound(out)
+    meta = {"kind": "seedance", "fps": 24, **({"model_sound": flac.name} if flac else {}), "delay_frames": 0, "song_start": info["slice_from"],
             "lead_in": round(s["from"] - info["slice_from"], 3), "shot": s["shot"], "image": info["image"],
             "prompt": text, "job_id": job}
     out.with_suffix(".json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -315,6 +329,9 @@ def cmd_make(a):
         f = w.sd / "takes" / f"{a.take}_d{n}.mp4"
         urllib.request.urlretrieve(url, f)
         entry["file"] = w.rel(f)
+        flac = model_sound(f)
+        if flac:
+            entry["model_sound"] = w.rel(flac)
         d = deliver(w, a.take, n, info, f, text, job)
         if d:
             entry["delivered"] = d

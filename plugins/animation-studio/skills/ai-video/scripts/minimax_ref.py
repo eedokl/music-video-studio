@@ -32,6 +32,10 @@ weights (role h3_latent_upscaler, folder latent_upscale_models) and the small lo
 assets/comfy_nodes/h3_latent_upscale_own.py copied into ComfyUI's custom_nodes folder (restart ComfyUI once).
 preflight.py reports what is missing.
 
+Every take also saves the sound the model wrote (<out>_model.flac - what its mouths follow) and, with a vocal, how
+far that is the given vocal (out.json "sound_match", as in minimax.py: envelope r ~0.9 = spoke/sang the given vocal,
+~0.2 = on its own). --no-sound leaves both out.
+
 Usage:
   uv run minimax_ref.py prompt.txt -o clip.mp4 --ref look1.png --ref look2.png [--audio vocals.wav]
          [--quality dev|prod|prod-h|prem] [--audio-mode ref|lock|silence] [--frames 124] [--seed 31]
@@ -71,7 +75,7 @@ def align(frames):
     return n
 
 
-def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None):
+def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None, sound=False):
     """refs / wav = names in ComfyUI's input folder (comfy.upload). mode / quality: see the module text.
     With a quality profile w, h and steps are taken from the profile."""
     q = None
@@ -116,7 +120,7 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
         cond = ["21", 0]
     wf["30"] = {"class_type": "BasicGuider", "inputs": {"model": ["1", 0], "conditioning": cond}}
     if not q:
-        return wf
+        return _sound(wf, "34", prefix) if sound else wf
     if q["beta57"]:                                   # beta schedule with alpha 0.5 / beta 0.7, a stock node
         wf["32"] = {"class_type": "BetaSamplingScheduler", "inputs": {"model": ["1", 0], "steps": steps,
                                                                       "alpha": 0.5, "beta": 0.7}}
@@ -138,6 +142,14 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
     wf["56"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["55", 0], "guider": ["53", 0],
                 "sampler": ["31", 0], "sigmas": ["54", 0], "latent_image": ["52", 0]}}
     wf["40"]["inputs"]["samples"] = ["56", 0]
+    return _sound(wf, "56", prefix) if sound else wf
+
+
+def _sound(wf, last, prefix):
+    """Also decode the audio half of the sampled latent: the sound the model wrote (node 72), as in minimax.py."""
+    wf["70"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": [last, 0]}}
+    wf["71"] = {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["70", 1], "vae": ["5", 0]}}
+    wf["72"] = {"class_type": "SaveAudio", "inputs": {"audio": ["71", 0], "filename_prefix": prefix}}
     return wf
 
 
@@ -155,8 +167,10 @@ def silence(path, seconds):
 
 
 def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31, w=W, h=H, steps=20, meta=None,
-           quality=None):
-    """Reference pictures (+ vocals) -> out.mp4 (24 fps, no sound) + out.json."""
+           quality=None, sound=True):
+    """Reference pictures (+ vocals) -> out.mp4 (24 fps, no sound) + out.json.
+    sound (default): also write the model's own sound as <out stem>_model.flac and, with a vocal, measure it against
+    the vocal (out.json "sound_match", minimax.sound_match)."""
     import comfy
     mode = mode or ("ref" if audio else "silence")
     if mode != "silence" and not audio:
@@ -171,7 +185,7 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     t0 = time.time()
     names = [comfy.upload(r, f"h3ref_{tag}_{i}{Path(r).suffix}") for i, r in enumerate(refs)]
     wf = workflow(names, comfy.upload(wav, f"h3ref_{tag}{wav.suffix}"), prompt, frames, seed,
-                  f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode, quality)
+                  f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode, quality, sound)
     hist = comfy.run(wf, timeout=6 * 3600)
     fdir = out.with_suffix("")
     n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
@@ -180,6 +194,19 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     m = dict(kind="minimax_h3_ref2va", fps=FPS, frames=n, seed=seed, steps=steps, audio_mode=mode, quality=quality,
              size=list(QUALITY[quality]["final"]) if quality else [w, h],
              refs=[str(r) for r in refs], prompt=prompt, delay_frames=0, seconds=round(time.time() - t0, 1))
+    if sound:
+        items = comfy.outputs(hist, "72", kind="audio")
+        if items:
+            flac = comfy.fetch(items[0], out.with_name(out.stem + "_model.flac"))
+            m["model_sound"] = flac.name
+            if mode != "silence":
+                import minimax
+                m["sound_match"] = sm = minimax.sound_match(flac, wav)
+                if sm["sung"] and sm["r"] < 0.5:
+                    print(f"WARNING {out.name}: the model's sound does not match the given vocal (envelope r "
+                          f"{sm['r']}) - it spoke on its own; lips will not fit", flush=True)
+        else:
+            print(f"NOTE {out.name}: ComfyUI returned no model sound", flush=True)
     m.update(meta or {})
     clips.write_meta(out, **m)
     return out
@@ -195,6 +222,8 @@ def main():
     ap.add_argument("--quality", choices=sorted(QUALITY), help="two-pass profile (PRISM build + latent upscaler)")
     ap.add_argument("--frames", type=int, default=MIN_FRAMES)
     ap.add_argument("--seed", type=int, default=31)
+    ap.add_argument("--no-sound", dest="sound", action="store_false",
+                    help="do not save the model's own sound (<out>_model.flac) and its match with the vocal")
     ap.add_argument("--steps", type=int, default=20)
     ap.add_argument("--width", type=int, default=W)
     ap.add_argument("--height", type=int, default=H)
@@ -206,7 +235,7 @@ def main():
     mode = a.audio_mode or ("ref" if a.audio else "silence")
     if a.dry_run:
         wf = workflow([Path(r).name for r in a.ref], Path(a.audio).name if a.audio else "silence.wav", prompt,
-                      a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality)
+                      a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality, a.sound)
         size = QUALITY[a.quality]["final"] if a.quality else (a.width, a.height)
         print(json.dumps({"frames": align(a.frames), "seconds": round(align(a.frames) / FPS, 2), "audio_mode": mode,
                           "quality": a.quality, "size": f"{size[0]}x{size[1]}",
@@ -214,7 +243,7 @@ def main():
                           "estimate_s": estimate(a.frames, a.steps, a.quality)}, indent=1))
         return
     print("->", render(a.ref, prompt, a.out, a.audio, mode, a.frames, a.seed, a.width, a.height, a.steps,
-                       meta={"song_start": a.song_start}, quality=a.quality))
+                       meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound))
 
 
 if __name__ == "__main__":

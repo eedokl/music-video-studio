@@ -102,8 +102,9 @@ def upscale_image(src, dst, factor=4, model="photo"):
 
 
 def upscale_video(src, dst, width=1280, height=720, model="photo", fps=None):
-    """Video -> frames -> network x4 (folder at once) -> resized to width x height -> H.264 (sound dropped)."""
-    from media import ffmpeg
+    """Video -> frames -> network x4 (folder at once) -> resized to width x height -> H.264 (no sound track; the model's
+    sound of the take is kept next to it as <dst stem>_model.flac, media.keep_model_sound)."""
+    from media import ffmpeg, keep_model_sound
     tmp = Path(tempfile.mkdtemp(prefix="upscale_v_"))
     try:
         (tmp / "in").mkdir()
@@ -116,6 +117,7 @@ def upscale_video(src, dst, width=1280, height=720, model="photo", fps=None):
         subprocess.run([ffmpeg(), "-y", "-v", "error", "-framerate", str(rate), "-i", str(frames / "f%05d.png"), "-vf", vf,
                         "-c:v", "libx264", "-crf", "15", "-pix_fmt", "yuv420p", str(dst)], check=True)
         _copy_meta(src, dst, width, height)
+        keep_model_sound(src, dst)
         return Path(dst), ("realesrgan" if net else "lanczos")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

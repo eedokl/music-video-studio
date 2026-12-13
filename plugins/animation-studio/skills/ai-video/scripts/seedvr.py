@@ -20,7 +20,8 @@ none; the whole clip in one piece, no --chunk needed (--chunk = SeedVR2TemporalC
 - Against the hosted Higgsfield upscale: far more drawing in hair, fabric, metal and backgrounds - and a harder, older
   skin. It turned soft freckles into many dark dots and gave a clean-shaven man stubble. Good for wide shots and
   shots without a near face; show the user a face before a whole film is upscaled with it.
-- The sound is not carried over: the cut takes it from the original take. Frame count and fps stay (checked here).
+- The sound is not carried into the file: the cut takes it from the original take. The model's own sound is kept
+  next to the result as <name>_model.flac. Frame count and fps stay (checked here).
 Takes the shared GPU lock ("seedvr2_3b"); the files it puts into ComfyUI's input/output are removed again.
 """
 import argparse
@@ -99,6 +100,7 @@ def upscale(src, dst, mult=2.0, color="lab", chunk=False, seed=1, timeout=3 * 36
             raise SystemExit("seedvr.py: ComfyUI returned no video for " + src.name)
         dst.parent.mkdir(parents=True, exist_ok=True)
         comfy.fetch(item, dst)
+        media.keep_model_sound(src, dst)                 # the model's sound of the take, as <dst stem>_model.flac
         took = time.time() - t0
     finally:
         comfy.clean_produced()

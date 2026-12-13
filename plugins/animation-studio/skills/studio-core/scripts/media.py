@@ -45,6 +45,32 @@ def has_audio(path):
     return "Audio:" in r
 
 
+def keep_model_sound(src, dst):
+    """A step that writes a picture-only copy of a take (upscalers) keeps the sound the model wrote next to the copy:
+    <dst stem>_model.flac, taken from <src stem>_model.flac or from the sound track inside src.
+    -> the flac, or None when the take has no model sound. Never raises."""
+    import shutil
+    from pathlib import Path
+    src, dst = Path(src), Path(dst)
+    out = dst.with_name(dst.stem + "_model.flac")
+    have = src.with_name(src.stem + "_model.flac")
+    try:
+        if have.exists():
+            if have.resolve() != out.resolve():
+                shutil.copyfile(have, out)
+            return out
+        if not has_audio(src):
+            return None
+        r = subprocess.run([ffmpeg(), "-v", "error", "-y", "-i", str(src), "-vn", "-c:a", "flac", str(out)],
+                           capture_output=True)
+        if r.returncode or not out.exists() or out.stat().st_size < 1000:
+            out.unlink(missing_ok=True)
+            return None
+        return out
+    except OSError:
+        return None
+
+
 def voice_activity(path, fps=FPS, sr=16000):
     """Per frame: is a voice audible on this vocal track? (level above a threshold relative to the loud part)"""
     import numpy as np
