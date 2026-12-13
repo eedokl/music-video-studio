@@ -6,6 +6,7 @@
 | lettering in the image | Qwen-Image 2512 fp8 | ~3x FLUX | correct text; reloads ~28 GB per image on machines with 16 GB RAM |
 | character start image | Qwen-Image-Edit 2511 fp8 Lightning (4 steps) | ~20-30 s, load ~9 min cold | two refs (face + identity close-up) hold the canon best; one ref + short identity for wide shots |
 | character start image / picture edit, **test only** | Qwen-Image 2.1 int8 + Turbo LoRA, 8 steps (`qwen21.py`) | ~15-25 s, load ~2 min | Qwen Research License: research and evaluation only. Comparison below |
+| still / character start image, **test only** | FLUX 3 Image Klein distilled int8, 16 steps (`flux3.py`) | ~10 s text only, ~27 s with references, load included | FLUX Kommunity License (non-commercial; pictures commercially under USD 5M revenue), gated download. First comparison below |
 | a song from lyrics (German, English, mixed) | MiniMax Music 3 fp16 (`music3.py`) | ~2.4 x the song length warm (3-min song: 7-8 min), load ~1 min | 14.3 GB of files; caption format and findings: `music3.md`; MiniMax-Music3 Community License |
 | sung shot (default) | LTX-2.3 22B distilled fp8, ia2v, one stage 1280x704 | ~150 s per 97 frames warm, load ~7 min | sharpest; mouth a bit tame; fast syllables good (r 0.92 in a test), plosives weak |
 | held note / climax | Wan2.2-S2V 14B fp8, 20 steps, 832x480 @16 fps | ~11-18 min per 4 s | most expressive mouth; drifts to profile and misses words on runs > 4 s |
@@ -69,6 +70,16 @@ character description in the prompt (without it the bob became long hair), 2.1 t
 and gave the same picture with or without it. 2511 adding a headset put a table microphone into the picture as well
 in several edits.
 
+FLUX 3 Image Klein distilled against Qwen-Image 2.1 Turbo (four picture pairs, same prompts and seeds, 2026-12-13 -
+a first look, not a measurement): Klein is brighter, more saturated and paints more of the set (a cafe with guests and
+light where 2.1 left a dark empty room); the face of a sheet character was held by eye in a film still and in a 2D
+cartoon (not measured with `face_id.py`). Slips: a raven got hand-like claws on its wings, "laughs" came out as a
+smile, a three-quarter view came out frontal, a photo portrait overdoes wrinkles and skin texture (as FLUX.1 schnell
+does), a full shot stayed a medium close-up (2.1 did the same), and a painted alley got invented lettering on a wall. Not tested: two or three people, edits of a
+finished picture, lettering, back views, more than two references, the undistilled base model (50 steps, cfg 3.5), the
+NVFP4 files and BFL's prompt upsampler (Qwen3.5 9B). In the prompt the references are `<ref_image_0>`, `<ref_image_1>`;
+`flux3.py` writes them for "image 1", "image 2".
+
 Tried and not taken up - Krea 2 Turbo with the community identity/edit LoRAs (`conradlocke/krea2-identity-edit` V2,
 node pack `comfyui-krea2edit`; 247 of the 872 pictures, ~40 s each): the most photographic look and one woman alone
 recognised in 44 of 45, back view and over-the-shoulder followed. But two people fail (man + woman recognised in 1 of
@@ -76,7 +87,7 @@ recognised in 44 of 45, back view and over-the-shoulder followed. But two people
 references at most (no third person), and the LoRAs are free for non-commercial use only. No script in the plugin.
 
 Licences: Qwen-Image 2.1 (model, Turbo LoRA, Comfy-Org files): Qwen Research License - research and evaluation only,
-commercial use needs a licence from Qwen; do not use it for a film that is published or sold. LTX-2 Community License (free under USD 10M revenue, AI content must be labelled); Wan, Qwen-Image 2512 and
+commercial use needs a licence from Qwen; do not use it for a film that is published or sold. FLUX 3 Image Klein: FLUX Kommunity License v1.0 - non-commercial use, plus commercial use of the pictures for users under USD 5M revenue (model card; the licence text was not read in full - read it before a film is published or sold); its text encoder Qwen3-VL 4B is Apache-2.0. LTX-2 Community License (free under USD 10M revenue, AI content must be labelled); Wan, Qwen-Image 2512 and
 Qwen-Image-Edit 2511, FLUX schnell, Depth Anything Small: Apache-2.0.
 
 Exact file names, models/ folders and node classes of every workflow: `assets/models.json` (machine override: config
