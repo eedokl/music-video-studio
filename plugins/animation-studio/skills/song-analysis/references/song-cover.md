@@ -21,8 +21,9 @@ Learned on one song (4:29, English → German, 59 lines, 70 BPM), about 35 takes
 - **The original as a file from the user** (never rip a reference's sound track) and its lyrics, line by line.
 - **A melody score of the original.** Used here: SheetSage2 (`m-a-p/SheetSage2`, melody-only ABC with section labels;
   about 30 s per song on the GPU). Licence CC BY-NC 4.0 – non-commercial; it is not part of this plugin.
-- **A song model that sings lyrics on a given score.** Used here: YuE2 in ComfyUI (core nodes `YuE2GenerateABC`,
-  `YuE2GenerateMusic`), mode "melody" = score + lyrics + style line. About 3 minutes per take of a 4:30 song.
+- **A song model that sings lyrics on a given score.** Used here: YuE2 in ComfyUI, run by `ai-video/yue2.py` of this
+  plugin: `--abc score.abc --mode melody --cfg 1.4 --temperature 0.8` + lyrics + style line (`ai-video/references/yue2.md`).
+  About 3 minutes per take of a 4:30 song.
   MiniMax Music 3 (`ai-video/music3.py`) takes no score and cannot do this.
 - Each take analysed like any song: `new_project.py` + `analyze.py --only 1,2,3` with the translated lyrics, the
   original once the same way. Then `cover_score.py <original> <take> ...`.

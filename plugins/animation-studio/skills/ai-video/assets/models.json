@@ -58,7 +58,9 @@
   "minimax_h3_audio_vae": {"file": "minimax_h3_audio_vae_fp32.safetensors", "folder": "vae", "loaders": ["VAELoader.vae_name"], "what": "MiniMax H3 audio VAE"},
   "music3_dit": {"file": "minimax_music3_dit_fp16.safetensors", "folder": "diffusion_models", "loaders": ["UNETLoader.unet_name"], "what": "MiniMax Music 3 diffusion model fp16 (MiniMax-Music3 Community License: published songs marked as machine-generated)"},
   "music3_te": {"file": "minimax_music3_text_encoder_pruned_int8_convrot.safetensors", "folder": "text_encoders", "loaders": ["CLIPLoader.clip_name"], "what": "MiniMax Music 3 language model (writes the song tokens)"},
-  "music3_vae": {"file": "minimax_music3_dav.safetensors", "folder": "vae", "loaders": ["VAELoader.vae_name"], "what": "MiniMax Music 3 audio VAE"}
+  "music3_vae": {"file": "minimax_music3_dav.safetensors", "folder": "vae", "loaders": ["VAELoader.vae_name"], "what": "MiniMax Music 3 audio VAE"},
+  "yue2": {"file": "yue2_3b_bf16.safetensors", "folder": "checkpoints", "loaders": ["CheckpointLoaderSimple.ckpt_name"], "what": "YuE2 3B bf16, language model + diffusion model + audio VAE in one checkpoint (weights CC BY-NC 4.0 + individual-creator permission; companies need a commercial licence)"},
+  "yue2_int8": {"file": "yue2_3b_int8_convrot.safetensors", "folder": "checkpoints", "loaders": ["CheckpointLoaderSimple.ckpt_name"], "what": "YuE2 3B int8, the small file of ComfyUI's template (yue2.py --model int8)"}
  },
  "workflows": {
   "flux": {"used_by": "comfy_image.py --model flux (default); night_run kind flux", "nodes": ["CLIPTextEncode", "CheckpointLoaderSimple", "EmptySD3LatentImage", "KSampler", "SaveImage", "VAEDecode"], "files": ["flux_schnell"], "values": {"KSampler.sampler_name": "euler", "KSampler.scheduler": "simple"}},
@@ -86,7 +88,9 @@
   "minimax_h3_2p": {"used_by": "minimax.py --quality dev|prod|prod-h|prem (start image + vocal anchor on the PRISM build, two passes; needs assets/comfy_nodes/h3_latent_upscale_own.py in ComfyUI custom_nodes)", "nodes": ["BasicGuider", "BasicScheduler", "BetaSamplingScheduler", "CLIPLoader", "H3LatentUpscaleOwn", "KSamplerSelect", "LTXVSeparateAVLatent", "LoadAudio", "LoadImage", "MiniMaxH3AddGuide", "MiniMaxH3ImageToVideo", "RandomNoise", "SamplerCustomAdvanced", "SaveAudio", "SaveImage", "UNETLoader", "VAEDecode", "VAEDecodeAudio", "VAELoader"], "files": ["minimax_h3_prism", "h3_latent_upscaler", "minimax_h3_te", "minimax_h3_video_vae", "minimax_h3_audio_vae"], "values": {"CLIPLoader.device": "default", "CLIPLoader.type": "minimax", "KSamplerSelect.sampler_name": "euler", "UNETLoader.weight_dtype": "default"}},
   "minimax_h3_ref_2p": {"used_by": "minimax_ref.py --quality dev|prod|prod-h|prem (two passes; needs assets/comfy_nodes/h3_latent_upscale_own.py in ComfyUI custom_nodes)", "nodes": ["BasicGuider", "BasicScheduler", "BetaSamplingScheduler", "CLIPLoader", "H3LatentUpscaleOwn", "KSamplerSelect", "LoadAudio", "LoadImage", "MiniMaxH3AddGuide", "MiniMaxH3ReferenceToVideo", "RandomNoise", "SamplerCustomAdvanced", "SaveImage", "UNETLoader", "VAEDecode", "VAELoader"], "files": ["minimax_h3_prism", "h3_latent_upscaler", "minimax_h3_te", "minimax_h3_video_vae", "minimax_h3_audio_vae"], "values": {"CLIPLoader.device": "default", "CLIPLoader.type": "minimax", "KSamplerSelect.sampler_name": "euler", "UNETLoader.weight_dtype": "default"}},
   "seedvr2": {"used_by": "seedvr.py (local video upscale; --chunk adds the temporal chunk nodes)", "nodes": ["CreateVideo", "GetVideoComponents", "KSampler", "LoadVideo", "ResizeImageMaskNode", "SaveVideo", "SeedVR2Conditioning", "SeedVR2PostProcessing", "SeedVR2Preprocess", "SeedVR2TemporalChunk", "SeedVR2TemporalMerge", "UNETLoader", "VAEDecodeTiled", "VAEEncodeTiled", "VAELoader"], "files": ["seedvr2_3b", "seedvr2_vae"], "values": {"KSampler.sampler_name": "euler", "KSampler.scheduler": "simple", "UNETLoader.weight_dtype": "default"}},
-  "music3": {"used_by": "music3.py (a whole song from caption + lyrics)", "nodes": ["CLIPLoader", "ConditioningZeroOut", "EmptyMiniMaxMusic3LatentAudio", "KSampler", "MiniMaxMusic3TextEncode", "SaveAudioAdvanced", "UNETLoader", "VAEDecodeAudioTiled", "VAELoader"], "files": ["music3_dit", "music3_te", "music3_vae"], "values": {"CLIPLoader.device": "default", "CLIPLoader.type": "minimax", "KSampler.sampler_name": "euler", "KSampler.scheduler": "simple", "UNETLoader.weight_dtype": "default"}}
+  "music3": {"used_by": "music3.py (a whole song from caption + lyrics)", "nodes": ["CLIPLoader", "ConditioningZeroOut", "EmptyMiniMaxMusic3LatentAudio", "KSampler", "MiniMaxMusic3TextEncode", "SaveAudioAdvanced", "UNETLoader", "VAEDecodeAudioTiled", "VAELoader"], "files": ["music3_dit", "music3_te", "music3_vae"], "values": {"CLIPLoader.device": "default", "CLIPLoader.type": "minimax", "KSampler.sampler_name": "euler", "KSampler.scheduler": "simple", "UNETLoader.weight_dtype": "default"}},
+  "yue2": {"used_by": "yue2.py (a song or an instrumental on a score: plan + sing)", "nodes": ["CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyYuE2LatentAudio", "KSampler", "PreviewAny", "SaveAudioAdvanced", "VAEDecodeAudio", "YuE2GenerateABC", "YuE2GenerateMusic"], "files": ["yue2"], "values": {"KSampler.sampler_name": "dpm_2", "KSampler.scheduler": "sgm_uniform"}},
+  "yue2_int8": {"used_by": "yue2.py --model int8", "nodes": ["CheckpointLoaderSimple", "ConditioningZeroOut", "EmptyYuE2LatentAudio", "KSampler", "PreviewAny", "SaveAudioAdvanced", "VAEDecodeAudio", "YuE2GenerateABC", "YuE2GenerateMusic"], "files": ["yue2_int8"], "values": {"KSampler.sampler_name": "dpm_2", "KSampler.scheduler": "sgm_uniform"}}
  },
  "nodes": {
   "AudioEncoderEncode": "comfy_extras.nodes_audio_encoder",
@@ -106,6 +110,7 @@
   "EmptyLatentImage": "nodes",
   "EmptyMiniMaxMusic3LatentAudio": "comfy_extras.nodes_minimax_music",
   "EmptySD3LatentImage": "comfy_extras.nodes_sd3",
+  "EmptyYuE2LatentAudio": "comfy_extras.nodes_yue2",
   "FluxKontextMultiReferenceLatentMethod": "comfy_extras.nodes_flux",
   "GetICLoRAParameters": "comfy_extras.nodes_lt",
   "GetVideoComponents": "comfy_extras.nodes_video",
@@ -146,6 +151,7 @@
   "ModelPatchLoader": "comfy_extras.nodes_model_patch",
   "ModelSamplingAuraFlow": "comfy_extras.nodes_model_advanced",
   "ModelSamplingSD3": "comfy_extras.nodes_model_advanced",
+  "PreviewAny": "comfy_extras.nodes_preview_any",
   "QwenImage21Cache": "comfy_extras.nodes_qwen",
   "RandomNoise": "comfy_extras.nodes_custom_sampler",
   "ReferenceMultiLatent": "comfy_extras.nodes_edit_model",
@@ -177,6 +183,8 @@
   "Wan22ImageToVideoLatent": "comfy_extras.nodes_wan",
   "WanHuMoImageToVideo": "comfy_extras.nodes_wan",
   "WanInfiniteTalkToVideo": "comfy_extras.nodes_wan",
-  "WanSoundImageToVideo": "comfy_extras.nodes_wan"
+  "WanSoundImageToVideo": "comfy_extras.nodes_wan",
+  "YuE2GenerateABC": "comfy_extras.nodes_yue2",
+  "YuE2GenerateMusic": "comfy_extras.nodes_yue2"
  }
 }

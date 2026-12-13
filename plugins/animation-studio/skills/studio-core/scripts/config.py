@@ -22,7 +22,7 @@ Settings (not programs):
   comfy_dir*  ComfyUI folder (optional: ai-video night_run.py --clean-comfy and the free-space check)
   animation_studio_root  the plugin folder (env ANIMATION_STUDIO_ROOT) - read by toon-2d scene shims; written by
               check_tools.py --setup and toon-2d new_scene.py
-  sfx_cache, comfy_start, comfy_models, font, rife_model, minimax_api_base, claudia_refs, character_library, set_library, look_library, bestof_library, actors3d, awake: see SETTINGS below.
+  sfx_cache, comfy_start, comfy_models, font, rife_model, minimax_api_base, claudia_refs, character_library, set_library, look_library, bestof_library, actors3d, yue2_tools, awake: see SETTINGS below.
 """
 import json
 import os
@@ -59,6 +59,7 @@ SETTINGS = {
     "hf_home": "Hugging Face model cache",
     "face_id_model": "ArcFace-type ONNX face recognition model for ai-video face_id.py: is a start image the character? (optional)",
     "matte_model": "ONNX matting model for ai-video near_masks.py --kind matte (optional)",
+    "yue2_tools": "folder with instrumentalize.py of the YuE2 repository (skills/yue2-music/instrumental/scripts) for ai-video yue2.py --instrumental (optional)",
     "torch_home": "torch model cache",
     "comfy_url": "ComfyUI server URL (default http://127.0.0.1:8188)",
     "comfy_dir": "ComfyUI folder (input/output folders of the workflows)",

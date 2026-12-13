@@ -118,7 +118,7 @@ from pathlib import Path
 scripts, out = sys.argv[1], sys.argv[2]
 sys.path.insert(0, scripts)
 import numpy as np
-import comfy, comfy_image, comfy_video, ltx, ltx25, s2v, infinitetalk, humo, minimax, minimax_ref, qwen_edit, qwen21, flux3, mic_repair, face_pass, music3, seedvr
+import comfy, comfy_image, comfy_video, ltx, ltx25, s2v, infinitetalk, humo, minimax, minimax_ref, qwen_edit, qwen21, flux3, mic_repair, face_pass, music3, seedvr, yue2
 R = {
  "face_pass": [face_pass.workflow("c.mp4", "i.png", "a.wav", 169, "p", "n", 7, "x")],
  "flux": [comfy_image.workflow("p", 1280, 720, 5)],
@@ -147,6 +147,9 @@ R = {
  "minimax_h3_ref_2p": [minimax_ref.workflow(["a.png", "b.png"], "a.wav", "p", 124, 31, "x", mode="lock", quality="prod"),
                        minimax_ref.workflow(["a.png"], "a.wav", "p", 124, 31, "x", mode="silence", quality="dev")],
  "music3": [music3.workflow("caption", "[Verse] la", 1)],
+ "yue2": [yue2.plan_workflow("style", "[Verse] la", 1), yue2.workflow("style", "[Verse] la", "X:1", 1, cfg=1.4)],
+ "yue2_int8": [yue2.plan_workflow("style", "[Verse] la", 1, mode="melody", model="int8"),
+               yue2.workflow("style", "", "", 1, mode="off", model="int8")],
  "seedvr2": [seedvr.workflow("c.mp4"), seedvr.workflow("c.mp4", chunk=True)],
 }
 posted = []                                   # mic_repair builds its graph inside _refine: capture what it would POST

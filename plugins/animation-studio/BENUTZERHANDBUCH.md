@@ -156,6 +156,13 @@ Die vollständige Liste mit Versionen steht in `TOOLS.md`. Kurzfassung:
   die ersten Abschnitte zur Probe und dann das ganze Lied. Der Text wird vollständig gesungen, einzelne Wörter
   können verrutschen. Es singt immer **eine** Stimme: kein Duett, keine zweite Sprecherstimme. Der Stil folgt der
   Beschreibung, nicht einem Vorbild-Song. Braucht 14 GB Modelldateien in ComfyUI.
+- **Ein Lied auf einer vorgegebenen Melodie, oder Musik ganz ohne Gesang (optional).** Dafür nimmt Claude das
+  Modell YuE2. Es schreibt zuerst eine Partitur und singt sie dann. Deshalb kann es einen neuen Text auf die
+  Melodie eines vorhandenen Liedes singen (dasselbe Lied in einer anderen Sprache oder in einem anderen Stil)
+  und reine Instrumentalmusik liefern, zum Beispiel für eine Verfolgungsjagd. Sagen Sie zum Beispiel: „Sing
+  diesen Song auf Deutsch, auf derselben Melodie“ oder „Mach mir 40 Sekunden Big-Band-Musik ohne Gesang.“
+  Einzelne Wörter verrutschen häufiger als bei MiniMax Music 3, und nur ein Teil der Aufnahmen hält die Melodie
+  über ein ganzes Lied – Claude erzeugt mehrere und misst sie aus. Braucht 8 GB Modelldatei in ComfyUI.
 - **Modelle sind groß** (5–25 GB je Modell) und nicht im Plugin enthalten. Claude kann den Modell-Cache auf ein
   Laufwerk mit genug Platz legen (Schlüssel `hf_home` / `torch_home`). Heruntergeladen wird nur mit Ihrer
   Zustimmung.
@@ -1168,6 +1175,9 @@ Installation (ca. 40 MB) erfolgt nur nach Ihrer Zustimmung.
   KI-Hinweis und „Claudia by anabology“, wenn sie vorkommt.
 - **Ein mit MiniMax Music 3 erzeugtes Lied** muss bei Veröffentlichung als maschinell erzeugt gekennzeichnet werden;
   ein kommerzielles Produkt nennt den Namen „MiniMax-Music3“ (Lizenz des Modells).
+- **Ein mit YuE2 erzeugtes Lied** dürfen Sie als Einzelperson veröffentlichen und verkaufen; ein Unternehmen
+  braucht dafür eine kommerzielle Lizenz der Modell-Autoren. Kennzeichnen Sie auch dieses Lied als maschinell
+  erzeugt.
 - **Firmennamen nur als neutrale Schrift**, nie Logos; keine echten Politiker.
 - Brickfilme heißen nie „LEGO“-Film.
 
@@ -1221,6 +1231,7 @@ Sagen Sie einfach: „Mach weiter, wo der Render abgebrochen ist.“
 | Gesangstrennung eines 4-Minuten-Songs (Demucs) | ca. 27 s auf der GPU, ca. 2 min auf der CPU |
 | FLUX-Bild | ca. 7 s pro Bild nach dem Laden |
 | Lied erzeugen (MiniMax Music 3) | ca. 2,4-mal die Liedlänge: 3-Minuten-Song 7–8 min; Probe von 1 min ca. 2,5 min |
+| Lied auf vorgegebener Melodie oder Instrumental (YuE2) | schneller als die Liedlänge: 4,5-Minuten-Song ca. 2,5–3 min; 45 s Musik ca. 45 s |
 | Claudia-Nachtlauf für einen 3-Minuten-Song | ca. 4–7 Stunden |
 | Lyric-Video Endrender (3–4 min Song) | ca. 6–10 min |
 | Brickfilm mit EEVEE | ca. 0,4–0,6 s pro Bild |
