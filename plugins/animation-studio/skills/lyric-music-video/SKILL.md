@@ -126,6 +126,11 @@ Read `references/scene-catalog.md` (all past scenes, techniques, identities, lik
    earlier scenes, anything that looks copied. Timing-critical moments: `render.py PROJECT clip --from 88 --to 98`
    (10 fps); with `--sheet` every frame of the clip lands on contact sheets - the only way to judge entrances,
    on-beat events and scrolling (a 1-fps preview cannot show motion).
+   **Judge motion at 30 fps** (`--fps 30`): at 10-20 fps things near the camera seem to jump although only
+   in-between frames are missing. **Collisions of timed extras** (a stamp, a fly-by, a pop-up against a window or
+   a figure) do not show on a sheet every 3-6 s: grab one frame at each event time from a clip and look at those -
+   and do not withdraw a suspected overlap because it is not on the coarse sheet. Do not edit sources while a
+   render runs (it loads the page per frame); wait or the film mixes two states.
    A second cut of the same song (other scenes, same timing): `--variant NAME` (engine.md "Variants").
 7. **Render**: `render.py PROJECT final --title "Song Title"` -> `out/<title>.mp4` (CRF 20, 1080p30, ~6-10 min for
    3-4 min of song on a GPU - run in the background), then `_compressed` (CRF 28), `_small` (< 30 MB, 720p two-pass)

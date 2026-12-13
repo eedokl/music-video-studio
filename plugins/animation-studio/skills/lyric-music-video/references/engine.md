@@ -176,6 +176,23 @@ HTML. What worked (a wire-frame factory, 4:33):
   band offsets from `hash(floor(t * 15))` so every render is the same.
 - A piece that travels with the camera (a counter on the horizon) will stand in front of whatever comes next on
   the road: keep it to one side or hide it while a gate or a title is in the picture.
+- **A figure that comes close to the camera** (a mascot flying up to us, pausing, flying off): once the camera
+  sways or rolls, a position in world coordinates slides out of the frame at close range. Give the close part of
+  the path in the camera's own frame (`v.set(x, y, -z).applyQuaternion(camera.quaternion).add(camera.position)`)
+  and blend from the world path into it and back over about a second. Check left and right edge in a rendered
+  clip - the live pane's framing is not reliable for positions.
+- **Heading from the velocity breaks in a pause**: where the figure hangs still the velocity is almost zero and
+  the figure flips over. Set the heading by hand there (straight at the camera) and blend it in and out; give a
+  turn after the pause a second or more and a wide curve - half a second reads as hectic.
+- **Lettering that flies BEHIND the windows** needs a layer of its own below the layers of the planes and of the
+  3D canvas (`z-index: 0`, its own `perspective`); re-ordering a single element inside a higher layer does not
+  help, and one step too high puts it over the 3D figure.
+- **An AI dance take on the beat**: find the pose holds on a strip of the take (frame numbers), anchor each hold
+  to a beat (`[beats after the start, frame]`), play piecewise-linear between the anchors. Only ever speed the
+  take up (6-15 % passed unnoticed), never slow it down; a ping-pong path over the take makes it loop.
+- **Extras with clocks of their own collide**: stamps that rush past the camera and windows with a picture in
+  them were placed by two independent lists and met by chance. Place one list with the other in view (a comment
+  at the list says so) and check a frame AT every event time (see SKILL.md, Preview).
 
 ## Effect levels - stages of the build as a page parameter
 `export const FX = Number(new URLSearchParams(location.search).get('fx') ?? 4)` and `if (FX >= 3) ...` around each

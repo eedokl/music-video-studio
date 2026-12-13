@@ -45,6 +45,18 @@ A translated or re-recorded song has other line times, gaps and tempo. Map scene
 that lived in a pause the new song does not have (a quote between chorus and verse) moves to where there is room (a
 long outro) - say so in the report. Use the new song's own beat grid.
 
+### Re-staging one moment (a flight, a gesture, a camera move)
+
+Before building, settle two things - skipping them cost six rounds on a 6-second flight:
+- **What is taken over.** Ask or state it: only the movement and its timing, or also props and look (a planet
+  below, a cape)? "As much recognition value as possible" meant movement and timing; the props were built and
+  thrown away.
+- **The phases in seconds.** Write the reference moment down as a small table (crosses small top left 2 s, curve,
+  frontal approach 4 s, pause with the smile, leaves past the camera) and build to these numbers from the first
+  version. A pause of 0.8 s where the reference holds for longer is noticed at once.
+Then say what the song forces to differ (words already at that time, the figure must stay in the picture) and where
+the moment sits instead. Stills of the reference show positions and timing, not the feel of the motion - say so.
+
 ## 5. What you may take
 
 Scene ideas, structure, timing principles and the general look: rebuild everything in code. Do not take frames,
