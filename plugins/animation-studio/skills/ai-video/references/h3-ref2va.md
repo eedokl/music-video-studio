@@ -67,6 +67,10 @@ built in but not measured yet - compare the first take against a dense one (`--n
 `--spark PCT` sets the density; `--no-spark` or config `h3_spark` = `off` renders dense; a ComfyUI older than
 0.48.2 renders dense by itself.
 
+**Latent upscaler and VAE (since 0.69.0):** as in `minimax.py` - ComfyUI's own latent-upscaler nodes when the server
+has them, else the plugin's node (`--upscaler auto|native|own`); the Sol-H3 video VAE for the final decode when its
+file is there, else the standard VAE (`--vae auto|sol|std`). Details in `h3-start-image.md`.
+
 ## Audio: reference or lock
 
 - `ref`: the vocal is `<Audio 1>`. The model "reuses" it and the mouth follows its timing: with one second of

@@ -23,7 +23,14 @@
          needs ComfyUI >= 0.48.2, an older server renders dense and says so). Measured 2026-12-14 on dev: 124
          frames 213 s instead of 361 s, 362 frames 568 s instead of 2007 s, sound match unchanged (r 0.98); a short
          take stays the dense picture (36 dB), a 15 s take plays like another seed (27 dB). --spark PCT sets the
-         density, --no-spark (or config h3_spark = off) renders dense. Found 2026-12-11 on a whole film (42 takes): PRISM obeys the
+         density, --no-spark (or config h3_spark = off) renders dense. Between the two passes the latent is
+         enlarged by ComfyUI's own nodes (LatentUpscaleModelLoader + MiniMaxH3LatentUpscaleWithModel, 3D model,
+         ComfyUI >= 0.48.2) when the server has them and the model file; else by the plugin's node
+         H3LatentUpscaleOwn as before (--upscaler auto|native|own, config h3_upscaler; measured equal).
+         Every local take is decoded with the Sol-H3 video VAE when ComfyUI has the file (role minimax_h3_sol_vae:
+         124 frames at 1344x768 in ~19 s instead of ~31 s, 39.8 dB against the standard VAE, mouths alike in
+         crops), else with the standard VAE as before (--vae auto|sol|std, config h3_vae). The start image is
+         always encoded with the standard VAE. Found 2026-12-11 on a whole film (42 takes): PRISM obeys the
          start image and plays a timed action prompt written for a hosted model nearly as that model did. With a
          profile the prompt is sent as written plus " The scene opens exactly on image 1." only - who sings and how
          the camera moves stand in the prompt. How to prompt, inputs, findings: references/h3-start-image.md.
@@ -44,6 +51,8 @@ Usage:
   uv run minimax.py start.png vocals.wav "prompt" -o clip.mp4 [--seed 31] [--song-start 12.3]
          [--frames 124] [--width 1024 --height 576] [--dry-run]                       # local H3
          [--spark 20 | --no-spark]                              # Spark Attention: default 20 with --quality, else off
+         [--upscaler auto|native|own]                           # latent upscaler between the two passes (default auto)
+         [--vae auto|sol|std]                                   # VAE that decodes the take (default auto)
   uv run minimax.py start.png vocals.wav prompt.txt -o clip.mp4 --quality dev [--frames 192] [--seed 31]   # PRISM, 2 passes
   uv run minimax.py start.png - "prompt" -o broll.mp4 --backend cloud [--duration 6]
          [--resolution 768P] [--cloud-model MiniMax-Hailuo-02] [--send]                 # cloud (dry run without --send)
@@ -77,6 +86,9 @@ H3_SUFFIX = (" The scene opens exactly on image 1. She sings along to the given 
 OPENS = " The scene opens exactly on image 1."      # suffix with a quality profile: the prompt itself says the rest
 SPARK = 20.0                                        # Spark Attention: per cent of the attention blocks kept
 SPARK_NODE = "BlockSparseAttention"
+UPSCALERS = ("auto", "native", "own")               # latent upscaler of the two-pass profiles
+VAES = ("auto", "sol", "std")                       # video VAE that decodes the take
+UP_NATIVE = ("LatentUpscaleModelLoader", "MiniMaxH3LatentUpscaleWithModel")     # ComfyUI >= 0.48.2
 
 
 # ------------------------------------------------------------------ local H3 (ComfyUI)
@@ -118,11 +130,86 @@ def _spark(wf, model, keep):
     return wf
 
 
+def _upscale(wf, w, h, native=None):
+    """Node 52: the video latent of the first pass (node 34) enlarged to w x h. native = model file name for
+    ComfyUI's own nodes (loader = node 57); None = the plugin's node H3LatentUpscaleOwn."""
+    if native:
+        wf["57"] = {"class_type": UP_NATIVE[0], "inputs": {"model_name": native}}
+        wf["52"] = {"class_type": UP_NATIVE[1], "inputs": {"model": ["57", 0], "samples": ["34", 1],
+                                                           "width": w, "height": h}}
+    else:
+        wf["52"] = {"class_type": "H3LatentUpscaleOwn", "inputs": {
+            "latent": ["34", 1], "width": w, "height": h, "model_name": comfy_models.file("h3_latent_upscaler")}}
+    return wf
+
+
+def _decode_with(wf, vae_name):
+    """The final decode (node 40) through its own VAE loader (node 6); encoding stays on the standard VAE (node 4)."""
+    if vae_name:
+        wf["6"] = {"class_type": "VAELoader", "inputs": {"vae_name": vae_name}}
+        wf["40"]["inputs"]["vae"] = ["6", 0]
+    return wf
+
+
+def decode_vae(choice=None):
+    """File name of the Sol-H3 video VAE for the final decode, or None = the standard VAE.
+    choice: auto (default; config h3_vae) = Sol if the running ComfyUI offers the file (role minimax_h3_sol_vae),
+    else standard; sol = must be there; std = standard."""
+    choice = (choice or config.get("h3_vae") or "auto").strip().lower()
+    if choice not in VAES:
+        raise SystemExit(f"vae {choice!r}: one of {VAES}")
+    if choice == "std":
+        return None
+    import comfy
+    name = comfy_models.file("minimax_h3_sol_vae")
+    try:
+        spec = json.loads(comfy.call("/object_info/VAELoader"))["VAELoader"]["input"]["required"]["vae_name"]
+        offered = spec[1]["options"] if spec[0] == "COMBO" else spec[0]
+    except (Exception, SystemExit):
+        offered = []
+    if name in offered:
+        return name
+    if choice == "sol":
+        raise SystemExit(f"--vae sol: ComfyUI's models/vae has no {name}")
+    print(f"NOTE: no {name} in ComfyUI's models/vae - decoding with the standard H3 video VAE", flush=True)
+    return None
+
+
+def upscaler(choice=None):
+    """Model file name for ComfyUI's own latent-upscaler nodes, or None = use the plugin's node.
+    choice: auto (default; config h3_upscaler) = the native nodes if the running ComfyUI has both and offers the
+    model file (role h3_latent_upscaler_native), else the plugin's node; native = must be there; own = plugin's."""
+    choice = (choice or config.get("h3_upscaler") or "auto").strip().lower()
+    if choice not in UPSCALERS:
+        raise SystemExit(f"upscaler {choice!r}: one of {UPSCALERS}")
+    if choice == "own":
+        return None
+    import comfy
+    name, why = comfy_models.file("h3_latent_upscaler_native"), None
+    try:
+        info = json.loads(comfy.call(f"/object_info/{UP_NATIVE[0]}"))
+        offered = info[UP_NATIVE[0]]["input"]["required"]["model_name"][1]["options"]
+        if name not in offered:
+            why = f"models/latent_upscale_models has no {name}"
+        elif UP_NATIVE[1] not in json.loads(comfy.call(f"/object_info/{UP_NATIVE[1]}")):
+            why = f"no {UP_NATIVE[1]} node"
+    except (Exception, SystemExit):
+        why = f"no {UP_NATIVE[0]} node (needs ComfyUI >= 0.48.2)"
+    if not why:
+        return name
+    if choice == "native":
+        raise SystemExit(f"--upscaler native: this ComfyUI cannot do it - {why}")
+    print(f"NOTE: latent upscaler: {why} - using the plugin's node H3LatentUpscaleOwn", flush=True)
+    return None
+
+
 def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=None, suffix=None, sound=False,
-             spark=None):
+             spark=None, native_upscaler=None, sol_vae=None):
     """quality: a two-pass profile of minimax_ref.QUALITY on the PRISM build (w, h, steps from the profile).
     sound: add the nodes that save the model's own sound (node 72).
-    spark: per cent of the attention blocks Spark Attention keeps (20 = the measured setting); None / 0 = dense."""
+    spark: per cent of the attention blocks Spark Attention keeps (20 = the measured setting); None / 0 = dense.
+    native_upscaler: model file name for ComfyUI's own latent-upscaler nodes (upscaler()); None = the plugin's node.
+    sol_vae: file name of the Sol-H3 video VAE for the final decode (decode_vae()); None = the standard VAE."""
     if spark and not 1 <= spark <= 100:
         raise ValueError(f"spark {spark!r}: per cent of the attention blocks kept, 1..100 (None or 0 = dense)")
     q = None
@@ -158,6 +245,7 @@ def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=
         "40": {"class_type": "VAEDecode", "inputs": {"samples": ["34", 0], "vae": ["4", 0]}},
         "60": {"class_type": "SaveImage", "inputs": {"images": ["40", 0], "filename_prefix": prefix}},
     }
+    _decode_with(wf, sol_vae)
     if not q:
         if spark:
             _spark(wf, ["2", 0], spark)
@@ -176,8 +264,7 @@ def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=
     wf["50"]["inputs"].update(width=fw, height=fh)
     wf["51"] = json.loads(json.dumps(wf["21"]))
     wf["51"]["inputs"].update(positive=["50", 0], latent=["50", 1])
-    wf["52"] = {"class_type": "H3LatentUpscaleOwn", "inputs": {
-        "latent": ["34", 1], "width": fw, "height": fh, "model_name": comfy_models.file("h3_latent_upscaler")}}
+    _upscale(wf, fw, fh, native_upscaler)
     wf["53"] = {"class_type": "BasicGuider", "inputs": {"model": m, "conditioning": ["51", 0]}}
     wf["54"] = {"class_type": "BasicScheduler", "inputs": {"model": m, "steps": q["steps2"],
                 "scheduler": "beta" if q["beta57"] else "simple", "denoise": q["denoise2"]}}
@@ -245,19 +332,23 @@ def spark_usable(spark):
 
 
 def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta=None, quality=None, suffix=None,
-           sound=True, spark="default"):
+           sound=True, spark="default", upscaler_choice=None, vae=None):
     """Local H3: start image + vocals (>= frames/24 s) -> out.mp4 (24 fps, no sound) + out.json.
     quality: PRISM build in two passes (dev 1344x768, prod 1920x1088, prem 2048x1152).
     sound (default): also write the model's own sound as <out stem>_model.flac - what its mouths follow - and
     measure it against the given vocal (out.json "sound_match", sound_match() above); a low value is printed as
     a warning: the model sang something of its own and the take will not be lip-synced to the song.
     spark: Spark Attention, per cent of the attention blocks kept. "default" = spark_default() (config h3_spark,
-    else 20 with a quality profile); None / 0 = dense. Used only if the running ComfyUI has the node."""
+    else 20 with a quality profile); None / 0 = dense. Used only if the running ComfyUI has the node.
+    upscaler_choice: auto | native | own (upscaler() above; None = config h3_upscaler, else auto).
+    vae: auto | sol | std for the final decode (decode_vae() above; None = config h3_vae, else auto)."""
     import comfy
     if frames < MIN_FRAMES:
         raise SystemExit(f"MiniMax H3 needs >= {MIN_FRAMES} frames (shortest trained length)")
     comfy.ensure()
     spark = spark_usable(spark_default(quality) if spark == "default" else spark)
+    native = upscaler(upscaler_choice) if quality else None
+    sol = decode_vae(vae)
     comfy.lock("minimax_h3", "comfy:minimax_h3_prism" if quality else "comfy:minimax_h3")
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -265,7 +356,7 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
     t0 = time.time()
     wf = workflow(comfy.upload(image, f"h3_{tag}{Path(image).suffix}"), comfy.upload(audio, f"h3_{tag}{Path(audio).suffix}"),
                   prompt, frames, seed, f"animation-studio/minimax_h3/{tag}", w, h, quality=quality, suffix=suffix,
-                  sound=sound, spark=spark)
+                  sound=sound, spark=spark, native_upscaler=native, sol_vae=sol)
     hist = comfy.run(wf, timeout=4 * 3600)
     fdir = out.with_suffix("")
     n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
@@ -273,6 +364,9 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
     shutil.rmtree(fdir, ignore_errors=True)
     m = dict(kind="minimax_h3_prism" if quality else "minimax_h3", fps=FPS, frames=n, seed=seed, image=str(image),
              prompt=prompt, delay_frames=0, quality=quality, spark=spark, seconds=round(time.time() - t0, 1))
+    m["vae"] = "sol" if sol else "std"
+    if quality:
+        m["upscaler"] = "native" if native else "own"
     if sound:
         flac = comfy.fetch(comfy.outputs(hist, "72", kind="audio")[0], out.with_name(out.stem + "_model.flac"))
         m["sound_match"] = sm = sound_match(flac, audio)
@@ -373,6 +467,12 @@ def main():
                     help="local: Spark Attention, per cent of the attention blocks kept (default: config h3_spark, "
                          "else 20 with --quality and dense without; lower = faster, further from the dense take)")
     ap.add_argument("--no-spark", action="store_true", help="local: dense attention (the build before Spark)")
+    ap.add_argument("--vae", choices=VAES,
+                    help="local: VAE that decodes the take - auto (default; config h3_vae) = Sol-H3 if ComfyUI has "
+                         "the file (faster decode), else the standard one")
+    ap.add_argument("--upscaler", choices=UPSCALERS,
+                    help="local, with --quality: latent upscaler between the passes - auto (default; config "
+                         "h3_upscaler) = ComfyUI's own nodes if the server has them, else the plugin's node")
     ap.add_argument("--dry-run", action="store_true", help="local: print the workflow summary only")
     ap.add_argument("--cloud-model", default="MiniMax-Hailuo-02")
     ap.add_argument("--duration", type=int, default=6)
@@ -403,7 +503,8 @@ def main():
                           "estimate_s": estimate(a.frames, a.quality, spark)}, indent=1))
         return
     print("->", render(a.image, a.audio, a.prompt, a.out, a.frames, a.seed, a.width, a.height,
-                       meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark))
+                       meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark,
+                       upscaler_choice=a.upscaler, vae=a.vae))
 
 
 if __name__ == "__main__":

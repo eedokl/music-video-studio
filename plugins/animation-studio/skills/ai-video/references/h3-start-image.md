@@ -68,15 +68,28 @@ With `--quality` the takes are sampled with Spark Attention (ComfyUI node `Block
   no take with reference pictures has been measured with Spark yet. The one-pass builds are dense unless `--spark`
   is given (not measured here; the Spark paper reports about 2x with the 8-step LoRA).
 
+### Native latent upscaler and Sol-H3 VAE (since 0.69.0, both with a fallback)
+
+- **Latent upscaler:** between the two passes the latent is enlarged by ComfyUI's own nodes
+  (`LatentUpscaleModelLoader` + `MiniMaxH3LatentUpscaleWithModel`, 3D model, role `h3_latent_upscaler_native`) when
+  the running server has both nodes and the model file; otherwise by the plugin's node `H3LatentUpscaleOwn` as
+  before, with a line that says why. Measured equal (39.3 dB, 353 s against 361 s) - the gain is one custom node
+  less to keep alive, not speed or quality. `--upscaler auto|native|own`, config `h3_upscaler`, night_run
+  `"upscaler"`.
+- **Sol-H3 video VAE** (role `minimax_h3_sol_vae`): decodes the finished take when ComfyUI has the file - 124
+  frames at 1344x768 in about 19 s instead of 31 s, 39.8 dB against the standard VAE, mouths and teeth alike in
+  crops (stills only). The start image / reference pictures are still encoded with the standard VAE; only the last
+  decode changes. Without the file the standard VAE decodes as before. `--vae auto|sol|std`, config `h3_vae`,
+  night_run `"vae"`.
+- The take's json records `upscaler` and `vae`. Both hold for `minimax_ref.py` too.
+
 ### Tried and not taken (2026-12-14, ComfyUI 0.48.2, `dev`, 124 frames)
 
 - **TriPRISM-TurboFusion** (another few-step build, with `MiniMaxH3SigmaShift` 12 / 3): works - sound match r 0.99,
   mouth curve r 0.98 against PRISM, face and start image hold - but no gain: 369 s against 361 s, skin softer and
   freckles paler. PRISM stays.
-- **Native latent upscaler** (`LatentUpscaleModelLoader` + `MiniMaxH3LatentUpscaleWithModel`, 3D model): the same
-  result as `H3LatentUpscaleOwn` (39.3 dB, 353 s) - no reason to switch. The 2D model fails in the loader of 0.48.2.
-- **Sol-H3 video VAE**: decodes 124 frames in about 19 s instead of 31 s, 39.8 dB against the standard VAE, mouths
-  alike in crops. Not built in; seen in stills only.
+- **2D latent upscaler model**: fails in the loader of ComfyUI 0.48.2 - not testable.
+- **Context windows** (`MiniMaxH3ContextWindows`) for long lines: see above - not needed, and worse.
 
 ## How to prompt
 
