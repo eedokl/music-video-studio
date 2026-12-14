@@ -43,6 +43,40 @@ uv run minimax.py start.png vocal_slice.wav prompt.txt -o take.mp4 --quality dev
 ```
 night_run.py: kind `minimax_h3` with `"quality": "dev"` in the job's args.
 
+### Spark Attention: the default with a profile (since 0.68.0)
+
+With `--quality` the takes are sampled with Spark Attention (ComfyUI node `BlockSparseAttention`, method `spark-attn`,
+20 % of the attention blocks kept, both passes, no dense warm-up). It needs ComfyUI 0.48.2 or newer; on an older server
+`minimax.py` says so and renders dense. Measured 2026-12-14 on `dev`, same seed, same prompt, 16 GB card:
+
+| take | dense | Spark 20 % | picture against dense | sound match |
+|---|---|---|---|---|
+| 124 frames (5.2 s) | 361 s | 213 s | 36.2 dB - the same take | r 0.98 / 0.98 |
+| 362 frames (15.1 s), one piece | 2007 s | 568 s | 27.4 dB - same action, gestures and timing differ | r 0.98 / 0.98 |
+
+- The gain grows with the length, and so does the distance from the dense take: a long Spark take is its own take,
+  as if from another seed. The user saw both pairs side by side in motion and accepted Spark as the default
+  (2026-12-14). To rebuild one particular dense take exactly, render dense.
+- A 15 s sung line fits a 16 GB card in one piece (RAM peak about 36 GB) and stays silent where the vocal pauses.
+  The context windows of ComfyUI (`MiniMaxH3ContextWindows`) are not needed for it and were worse: the model wrote
+  its own sound into the pauses (sound match r 0.41 / 0.58).
+- 10 % instead of 20 %: 204 s instead of 213 s at 124 frames, 34.5 dB - not worth it. Densities above 20 % and a
+  dense warm-up are not measured (`start_percent` 0.25 gave the bit-identical take at 124 frames).
+- Density: `--spark PCT`, in a night_run job `"spark": 30`, for the machine config key `h3_spark`. Dense as before:
+  `--no-spark`, `"spark": 0`, or `h3_spark` = `off`. The take's json records `spark`.
+- Not covered: `minimax_ref.py` (reference pictures) still samples dense; the one-pass Turbo build is dense unless
+  `--spark` is given (not measured here; the Spark paper reports about 2x with the 8-step LoRA).
+
+### Tried and not taken (2026-12-14, ComfyUI 0.48.2, `dev`, 124 frames)
+
+- **TriPRISM-TurboFusion** (another few-step build, with `MiniMaxH3SigmaShift` 12 / 3): works - sound match r 0.99,
+  mouth curve r 0.98 against PRISM, face and start image hold - but no gain: 369 s against 361 s, skin softer and
+  freckles paler. PRISM stays.
+- **Native latent upscaler** (`LatentUpscaleModelLoader` + `MiniMaxH3LatentUpscaleWithModel`, 3D model): the same
+  result as `H3LatentUpscaleOwn` (39.3 dB, 353 s) - no reason to switch. The 2D model fails in the loader of 0.48.2.
+- **Sol-H3 video VAE**: decodes 124 frames in about 19 s instead of 31 s, 39.8 dB against the standard VAE, mouths
+  alike in crops. Not built in; seen in stills only.
+
 ## How to prompt
 
 Write the take as for a hosted lip-sync model (`sung-takes.md`, prompt-factory): the prompts were not rewritten

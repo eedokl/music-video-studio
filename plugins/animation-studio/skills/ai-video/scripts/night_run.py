@@ -352,7 +352,7 @@ class Run:
             elif k == "minimax_h3":
                 import minimax
                 minimax.render(img, wav, a["prompt"], out, a.get("frames", minimax.MIN_FRAMES), a.get("seed", 31), meta=meta,
-                               quality=a.get("quality"), suffix=a.get("suffix"))
+                               quality=a.get("quality"), suffix=a.get("suffix"), spark=a.get("spark", "default"))
             elif k == "s2v":
                 import s2v
                 s2v.render(img, wav, a["prompt"], out, a.get("frames", 61), a.get("steps", 20), a.get("seed", 31),

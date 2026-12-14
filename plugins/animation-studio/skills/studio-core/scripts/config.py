@@ -60,6 +60,7 @@ SETTINGS = {
     "face_id_model": "ArcFace-type ONNX face recognition model for ai-video face_id.py: is a start image the character? (optional)",
     "matte_model": "ONNX matting model for ai-video near_masks.py --kind matte, used when ComfyUI has no BiRefNet-v2 (optional)",
     "matte_comfy_model": "BiRefNet-v2 file in ComfyUI models/background_removal for near_masks.py --kind matte (default birefnet_v2_dis5k_bf16.safetensors)",
+    "h3_spark": "ai-video minimax.py: Spark Attention, per cent of the attention blocks kept (default 20 with --quality); off = dense attention as before",
     "yue2_tools": "folder with instrumentalize.py of the YuE2 repository (skills/yue2-music/instrumental/scripts) for ai-video yue2.py --instrumental (optional)",
     "torch_home": "torch model cache",
     "comfy_url": "ComfyUI server URL (default http://127.0.0.1:8188)",
