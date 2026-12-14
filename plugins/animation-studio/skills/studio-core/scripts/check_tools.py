@@ -82,6 +82,9 @@ TOOLS = {
     "tts_python": (False, "Qwen3-TTS voices (python.exe of a venv with qwen-tts + CUDA torch)",
                    "ask first: uv venv; uv pip install qwen-tts torch --index-url https://download.pytorch.org/whl/cu128 "
                    "(models ~4 GB each go to hf_home); without it: Piper or the Windows voices", []),
+    "fish_python": (False, "fish-speech S2-Pro voices with stage tags (python.exe of the fish-speech venv; optional)",
+                    "ask first: git clone https://github.com/fishaudio/fish-speech; uv sync --python 3.12 --extra cu128; "
+                    "hf download fishaudio/s2-pro --local-dir checkpoints/s2-pro (11 GB; weights non-commercial only)", []),
     "piper": (False, "Piper TTS (fast CPU voices, fallback)", "pip install piper-tts (ask first)", []),
     "piper_voices": (False, "folder with Piper <model>.onnx + .onnx.json voices", "e.g. de_DE-thorsten-high", []),
 }

@@ -15,6 +15,7 @@ Scripts: `<plugin>/skills/voice/scripts/` – run with
 | `voice.py` | API + CLI: `speak()` (item key `"direction"` = a directed line), `cast()`, `design()`, `hear()`, `spoken()`, `dialogue()`; `say`, `design`, `pick`, `list`, `tempo`, `dialogue` |
 | `tempo.py` | pitch-neutral tempo change of a spoken line to fit a slot: pauses > 0.40 s → 0.30 s (only when it must get shorter), ffmpeg atempo with a factor clamped to 0.80–1.35 (`fits: false` when the clamp hit), optional tail silence and words-per-minute cap, Whisper word times re-mapped. CLI `voice.py tempo line.wav -o fit.wav --slot 2.4` (or `--factor 1.08`), `voice.py say ... --slot 2.4`; API: item keys `"slot"` / `"tempo"` / `"tail"` in `speak()` → result gets `"tempo": {factor, before, after, fits}` |
 | `tts_worker.py` | runs inside the Qwen3-TTS venv (`tts_python`), started by voice.py; takes the GPU lock |
+| `fish_worker.py` | runs inside the fish-speech venv (`fish_python`), started by voice.py for the engine `fish`; takes the GPU lock |
 | `hear.py` | Whisper check + word times (GPU python or uv/CPU); Whisper takes the GPU lock itself |
 | `take_speech.py measure\|fit` | sound follows picture: lays a clean spoken line where a video take speaks it (a model like Seedance speaks the audio reference again with its own pauses). `fit plan.json`: per shot the take, its window, the line and its text with "|" between the pieces -> one wav per shot, every piece at the take's start, tempo within 0.9-1.15 (CLIPPED is reported); `"at"` / `"cuts"` set a piece by hand |
 | `assets/cast.json` | the cast: engine, English voice description, sample sentence, reference, fallbacks, fx presets |
@@ -25,6 +26,7 @@ Scripts: `<plugin>/skills/voice/scripts/` – run with
 | engine | quality | needs (config keys, `check_tools.py --set key=value`) |
 |---|---|---|
 | `qwen` – Qwen3-TTS 1.7B (VoiceDesign + Base) | natural, expressive; the final choice for character voices | `tts_python` = python.exe of a venv with `qwen-tts` and CUDA torch (`uv venv; uv pip install qwen-tts torch --index-url https://download.pytorch.org/whl/cu128`); models download to `hf_home` (~2 x 4 GB) |
+| `fish` – fish-speech S2-Pro (optional, opt-in) | natural; plays stage tags written into the line (`[whisper]`, `[sigh]`, `[laughing]`); slow on 16 GB; weights for non-commercial use only | `fish_python` = python.exe of the fish-speech venv, weights in `<repo>/checkpoints/s2-pro`; `fish_speech` = the repository folder when it is not the venv's parent. Notes: "Stage tags in the line" below |
 | `piper` – Piper ONNX voices (CPU) | clear, a bit flat, deterministic, instant | `piper` = piper executable (`pip install piper-tts`), `piper_voices` = folder with `<model>.onnx` + `.onnx.json` (e.g. de_DE-thorsten-high) |
 | `elevenlabs` – ElevenLabs cloud TTS (optional, opt-in) | very natural, many languages; costs credits; the line text leaves the machine | env `ELEVENLABS_API_KEY` only (never in a file, never printed) + per figure `{"engine": "elevenlabs", "voice_id": "...", "model": "eleven_multilingual_v2"}`. Ask the user before using it; designed/library voices only, never a clone of a real person. Notes: "ElevenLabs in practice" below |
 | `system` – Windows System.Speech (SSML) | robotic, instant, always there on Windows | nothing |
@@ -60,6 +62,38 @@ the reference sample is not used, so the entry needs a `design`.
 - A direction names the attitude and, where needed, the stressed word. "A short firm instruction" came out as an
   announcement; "said to him in passing, a person talking, not an announcement" did not.
 - Between two turns of a dialogue leave ~0.25 s, not the 0.6-0.8 s of read-aloud lines.
+
+## Stage tags in the line (fish-speech S2-Pro, local, opt-in)
+
+Qwen stays the standard for character voices. The engine `fish` is the extra option for the lines that need a sound
+or a manner inside them - a sigh before the sentence, a laugh in the middle - which Qwen has no tag for:
+`voice.py say claudia "[sigh] Na gut. [laughing] Das war deine Idee." -o line.wav --engine fish`, or per character
+`{"engine": "fish", "fallback": [{"engine": "qwen"}]}`. It clones the same reference sample (`voices/<who>.wav` +
+`sample_text`) as Qwen, so one character can speak most lines with Qwen and single lines with fish.
+
+- **Tags** go into the text in square brackets, in English as the model card writes them: `[whisper]`, `[sigh]`,
+  `[laughing]`, `[excited]`, `[angry]`, `[pause]`, also free ones (`[whisper in small voice]`). For this engine the
+  brackets stay in the prompt; the Whisper check compares the words without them. Every other engine drops them.
+- **Measured once (2026-12, nine German lines, two seeds each, a calm dry reference voice):** Whisper heard all 18
+  takes word for word. The tags act: the line with `[sigh]` and `[laughing]` ran 7.9-8.5 s against 5.0 s for the
+  same words from Qwen, the `[whisper]` takes were 2-5 dB quieter at the same length. How strong a tag comes out
+  is for the ear - a clone stays close to the manner of its reference. Make two seeds and let the user listen
+  before a tag is promised.
+- **The clone sat lower than its reference** (150-185 Hz median against 209 Hz; Qwen's clones of the same sample
+  167-245 Hz) and spoke short lines faster (5-6 syllables per second). In a film that mixes both engines for one
+  character, compare such a line with its neighbours by ear.
+- **Install** (ask first, 11 GB): `git clone https://github.com/fishaudio/fish-speech`, in it
+  `uv sync --python 3.12 --extra cu128` and `hf download fishaudio/s2-pro --local-dir checkpoints/s2-pro`, then
+  `check_tools.py --set fish_python=<repo>/.venv/Scripts/python.exe`. The project's documentation names Linux and
+  WSL only; it ran natively on Windows.
+- **Memory and time on a 16 GB card:** 18.4 GB at the peak - on Windows it runs by spilling into main memory, at 4.5
+  to 6 s of computing per second of speech and about 200 s to load. Good for single lines, not for a whole script.
+  The worker loads the model once for all lines of a `speak()` call: pass them together.
+- **Licence:** the S2-Pro weights are under the Fish Audio Research License - no commercial use without a written
+  licence from Fish Audio. Tell the user before such a line goes into a film that is published commercially. The
+  newer Drama 3 (Community License) needs 48 GB of video memory; its int4 build measured 57 GB when served and has
+  no CPU mode - not an option on 16 GB.
+- German is second tier in the model card (first: Japanese, English, Chinese).
 
 ## A whole dialogue as one take (ElevenLabs, cloud, opt-in)
 
@@ -117,9 +151,9 @@ From the sketch "Schalter eins" (2026-11): two library voices for a German dialo
 Each line: `pitch` (factor, tempo kept), `fx` (`screen`, `radio`, `small` or any ffmpeg filter), silence trimmed,
 level normalised (-20 dBFS RMS, peak -1 dB), 44.1 kHz mono. Then Whisper (large-v3 on the GPU, small on the CPU)
 transcribes it: `score` = text similarity, `words` = the script words with times (also for misheard words).
-Qwen and ElevenLabs lines under 0.8 are taken again (up to 2 retakes, best take wins); piper/system lines are only flagged.
+Qwen, fish and ElevenLabs lines under 0.8 are taken again (up to 2 retakes, best take wins); piper/system lines are only flagged.
 Numbers are compared without their spelling (Whisper writes "neunzig Prozent" as "90 %").
-Stage directions in brackets are removed before speaking; `project.json "pronounce": {"Tokanami": "Tokka-nahmi"}`
+Stage directions in brackets are removed before speaking (the engine `fish` keeps the square ones as tags); `project.json "pronounce": {"Tokanami": "Tokka-nahmi"}`
 fixes pronunciations without changing the subtitles.
 
 ## Project overrides

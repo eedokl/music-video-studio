@@ -894,7 +894,10 @@ die die Bedeutung tragen.
 und der Computer haben mitgelieferte Referenzstimmen, neue Figuren bekommen beim ersten Mal eine Stimme nach einer
 Beschreibung entworfen (Alter, Klangfarbe, Temperament). Ausweichstimmen: Piper (CPU) und die Windows-Sprachausgabe.
 ElevenLabs (Cloud) ist optional und nur nach Rückfrage: Der Zeilentext verlässt dann den Rechner und es kostet
-Guthaben. **Echte Personen werden nie geklont.**
+Guthaben. Ebenfalls optional ist fish-speech S2-Pro (lokal): Es spricht mit derselben Referenzstimme und spielt
+Regie-Tags, die in eckigen Klammern in der Zeile stehen („[sigh] Na gut.“, „[whisper] …“). Auf einer 16-GB-Karte ist es
+langsam (etwa 5 s Rechenzeit je Sekunde Ton), also etwas für einzelne Zeilen; die Modellgewichte sind nur für
+nicht-kommerzielle Nutzung frei. **Echte Personen werden nie geklont.**
 
 **Ablauf aus Ihrer Sicht:**
 

@@ -19,6 +19,10 @@ Engines (first available one of a cast entry and its "fallback" list wins):
           "style": 0.0}. The API key is read ONLY from the environment variable ELEVENLABS_API_KEY (never stored in a
           file, never printed). The line text is sent to ElevenLabs - only use it when the user chose it for a figure.
           Use designed or library voices, never a clone of a real person.
+  fish    fish-speech S2-Pro (optional, opt-in per character or with --engine fish): clones the same reference sample
+          as qwen and plays stage tags written into the line in square brackets ("[whisper] ...", "[sigh] ...",
+          "[laughing] ..."). Needs config `fish_python` = python of the fish-speech venv (weights in
+          <repo>/checkpoints/s2-pro). Slow on 16 GB and its weights are for non-commercial use only - see BLOCK.md.
 Voices are described by their character only - never clone a real voice actor.
 
 Cast: assets/cast.json (tim, lia, computer, narrator) + project.json "voices" (overrides / new characters, same keys):
@@ -97,6 +101,9 @@ def available(engine):
     if engine == "qwen":
         p = config.get("tts_python")
         return bool(p and Path(p).exists())
+    if engine == "fish":
+        p = config.get("fish_python")
+        return bool(p and Path(p).exists())
     if engine == "piper":
         p, d = config.get("piper"), config.get("piper_voices")
         return bool(p and (Path(p).exists() or shutil.which(p)) and d and Path(d).is_dir())
@@ -159,6 +166,40 @@ def qwen_lines(jobs, project_dir, language):
                       "ref_audio": str(ref), "ref_text": e["sample_text"]})
     if items:
         run_worker("clone", items)
+
+
+def fish_repo():
+    """The fish-speech folder: config `fish_speech`, else the folder that holds the venv of `fish_python`."""
+    d = config.get("fish_speech")
+    if d:
+        return Path(d)
+    py = Path(config.need("fish_python")).resolve()
+    for up in py.parents:
+        if (up / "fish_speech").is_dir():
+            return up
+    raise SystemExit("fish: cannot find the fish-speech folder from `fish_python` - set `fish_speech` "
+                     "(studio-core check_tools.py --set fish_speech=<folder>)")
+
+
+def fish_lines(jobs, project_dir, language):
+    """jobs: [(item, entry, raw_path, seed)] -> raw files (fish-speech S2-Pro, cloned from the character's reference;
+    the stage tags of the line stay in the text). A missing reference is designed with Qwen as for the qwen engine."""
+    items = []
+    for it, e, raw, seed in jobs:
+        ref = reference_path(it["who"], e, project_dir)
+        if ref is None:
+            ref = design(it["who"], e, project_dir, n=2, language=language)
+        items.append({"text": it["speak"], "out": str(raw), "seed": seed, "ref_audio": str(ref),
+                      "ref_text": e["sample_text"]})
+    if not items:
+        return
+    py = config.need("fish_python")
+    with tempfile.TemporaryDirectory() as d:
+        job = Path(d) / "job.json"
+        job.write_text(json.dumps({"repo": str(fish_repo()), "items": items}, ensure_ascii=False), encoding="utf-8")
+        r = subprocess.run([py, str(HERE / "fish_worker.py"), str(job)], env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        if r.returncode != 0 or not job.with_suffix(".out.json").exists():
+            raise SystemExit(f"fish-speech worker failed (exit {r.returncode})")
 
 
 def piper_line(text, e, raw):
@@ -296,9 +337,10 @@ def hear(paths_texts, language):
         return json.loads(job.with_suffix(".out.json").read_text(encoding="utf-8"))
 
 
-def spoken(text, pronounce=None):
-    """Text the engine reads: stage directions removed, pronunciation fixes applied (subtitles keep the original)."""
-    t = re.sub(r"\([^)]*\)|\[[^\]]*\]|\*[^*]*\*", " ", text)
+def spoken(text, pronounce=None, tags=False):
+    """Text the engine reads: stage directions removed, pronunciation fixes applied (subtitles keep the original).
+    tags=True keeps the square brackets: the fish engine plays them as stage tags."""
+    t = re.sub(r"\([^)]*\)|\*[^*]*\*" if tags else r"\([^)]*\)|\[[^\]]*\]|\*[^*]*\*", " ", text)
     for a, b in (pronounce or {}).items():
         t = re.sub(rf"\b{re.escape(a)}\b", b, t)
     return " ".join(t.replace("...", ",").replace("…", ",").split())
@@ -348,12 +390,14 @@ def speak(items, project_dir=None, seed=0, check=True, retakes=2, language="de",
         if it["who"] not in voices:
             raise SystemExit(f"no voice for '{it['who']}' - add it to project.json \"voices\" (see voice skill)")
         e = choose(voices[it["who"]], engine)
-        res.append({**it, "speak": spoken(it["text"], pronounce), "entry": e, "engine": e.get("engine", "qwen"),
+        eng = e.get("engine", "qwen")
+        res.append({**it, "speak": spoken(it["text"], pronounce, tags=eng == "fish"), "entry": e, "engine": eng,
+                    "said": spoken(it["text"], pronounce),          # the words alone: what Whisper should hear
                     "seed": seed * 1000 + i, "score": None, "take": 0})
     todo = list(range(len(res)))
     best = {}
     for take in range(retakes + 1):
-        q, qd = [], []
+        q, qd, qf = [], [], []
         for i in todo:
             r = res[i]
             raw = work / f"raw_{i:03d}_{take}.wav"
@@ -362,6 +406,8 @@ def speak(items, project_dir=None, seed=0, check=True, retakes=2, language="de",
                 qd.append((r, r["entry"], raw, seed * 1000 + zlib.crc32(r["who"].encode()) % 997 + 7919 * take))
             elif r["engine"] == "qwen":
                 q.append((r, r["entry"], raw, r["seed"] + 7919 * take))
+            elif r["engine"] == "fish":
+                qf.append((r, r["entry"], raw, r["seed"] + 7919 * take))
             elif r["engine"] == "piper":
                 piper_line(r["speak"], r["entry"], raw)
             elif r["engine"] == "elevenlabs":
@@ -370,18 +416,19 @@ def speak(items, project_dir=None, seed=0, check=True, retakes=2, language="de",
                 system_line(r["speak"], r["entry"], raw, language)
         qwen_lines(q, project_dir, language)
         directed_lines(qd, language)
+        fish_lines(qf, project_dir, language)
         for i in todo:
             r = res[i]
             cand = work / f"take_{i:03d}_{take}.wav"
             r["duration"] = round(post(r["raw"], cand, r["entry"]), 3)
             r["cand"] = cand
-        heard = hear([(res[i]["cand"], res[i]["speak"]) for i in todo], language) if check else {}
+        heard = hear([(res[i]["cand"], res[i]["said"]) for i in todo], language) if check else {}
         for i in todo:
             r = res[i]
             h = heard.get(str(r["cand"]), {"heard": "", "score": None, "words": []})
             if i not in best or (h["score"] or 0) > (best[i]["score"] or 0):
                 best[i] = {"cand": r["cand"], "duration": r["duration"], "take": take, **h}
-        todo = [i for i in todo if check and res[i]["engine"] in ("qwen", "elevenlabs") and (best[i]["score"] or 0) < GOOD]
+        todo = [i for i in todo if check and res[i]["engine"] in ("qwen", "elevenlabs", "fish") and (best[i]["score"] or 0) < GOOD]
         if not todo:
             break
         print(f"  Whisper: {len(todo)} line(s) under {GOOD} - new take", flush=True)
@@ -545,7 +592,7 @@ def main():
     s.add_argument("text")
     s.add_argument("-o", "--out", required=True)
     s.add_argument("--project")
-    s.add_argument("--engine", choices=["qwen", "piper", "system", "elevenlabs"])
+    s.add_argument("--engine", choices=["qwen", "piper", "system", "elevenlabs", "fish"])
     s.add_argument("--language", default="de")
     s.add_argument("--seed", type=int, default=0)
     s.add_argument("--no-check", action="store_true")

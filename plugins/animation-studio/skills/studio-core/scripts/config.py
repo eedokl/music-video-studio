@@ -64,6 +64,7 @@ SETTINGS = {
     "h3_upscaler": "ai-video minimax.py / minimax_ref.py: latent upscaler of the two-pass profiles - auto (default: ComfyUI's own nodes if present, else the plugin's node), native or own",
     "h3_vae": "ai-video minimax.py / minimax_ref.py: VAE that decodes the take - auto (default: Sol-H3 if ComfyUI has the file, else standard), sol or std",
     "yue2_tools": "folder with instrumentalize.py of the YuE2 repository (skills/yue2-music/instrumental/scripts) for ai-video yue2.py --instrumental (optional)",
+    "fish_speech": "fish-speech repository folder for the voice engine fish (default: the folder that holds the venv of fish_python)",
     "torch_home": "torch model cache",
     "comfy_url": "ComfyUI server URL (default http://127.0.0.1:8188)",
     "comfy_dir": "ComfyUI folder (input/output folders of the workflows)",
