@@ -64,8 +64,9 @@ With `--quality` the takes are sampled with Spark Attention (ComfyUI node `Block
   dense warm-up are not measured (`start_percent` 0.25 gave the bit-identical take at 124 frames).
 - Density: `--spark PCT`, in a night_run job `"spark": 30`, for the machine config key `h3_spark`. Dense as before:
   `--no-spark`, `"spark": 0`, or `h3_spark` = `off`. The take's json records `spark`.
-- Not covered: `minimax_ref.py` (reference pictures) still samples dense; the one-pass Turbo build is dense unless
-  `--spark` is given (not measured here; the Spark paper reports about 2x with the 8-step LoRA).
+- `minimax_ref.py` (reference pictures) has the same default and the same switches since 0.68.1 - built in, but
+  no take with reference pictures has been measured with Spark yet. The one-pass builds are dense unless `--spark`
+  is given (not measured here; the Spark paper reports about 2x with the 8-step LoRA).
 
 ### Tried and not taken (2026-12-14, ComfyUI 0.48.2, `dev`, 124 frames)
 

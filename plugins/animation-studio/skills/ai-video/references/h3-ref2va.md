@@ -60,6 +60,13 @@ What the profiles need on the machine (preflight.py names what is missing; the p
   ComfyUI once. It is our own re-write of the upscaler's 3D network (the weights load with strict=True); the
   upscaler's own node pack is not needed. Newer ComfyUI versions may bring a built-in node for this file (unverified).
 
+**Spark Attention (since 0.68.1):** with a profile the takes are sampled with Spark Attention at 20 %, as in
+`minimax.py` (`h3-start-image.md` has the measurements: with a start image 0.6 of the dense time at 5 s, 0.28 at
+15 s, the long take like another seed). The times in the table above are dense ones. With reference pictures it is
+built in but not measured yet - compare the first take against a dense one (`--no-spark`) before a batch.
+`--spark PCT` sets the density; `--no-spark` or config `h3_spark` = `off` renders dense; a ComfyUI older than
+0.48.2 renders dense by itself.
+
 ## Audio: reference or lock
 
 - `ref`: the vocal is `<Audio 1>`. The model "reuses" it and the mouth follows its timing: with one second of

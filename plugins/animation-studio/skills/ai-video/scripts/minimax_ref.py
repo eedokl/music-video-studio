@@ -31,6 +31,11 @@ The profiles need three things the plugin does not ship: the PRISM model file (r
 weights (role h3_latent_upscaler, folder latent_upscale_models) and the small loader node
 assets/comfy_nodes/h3_latent_upscale_own.py copied into ComfyUI's custom_nodes folder (restart ComfyUI once).
 preflight.py reports what is missing.
+With a profile the takes are sampled with Spark Attention by default, as in minimax.py (ComfyUI node
+BlockSparseAttention, 20 % of the attention blocks kept, needs ComfyUI >= 0.48.2; an older server renders dense and
+says so). The times above are dense ones; with a start image Spark took 0.6 of the dense time at 124 frames and 0.28
+at 362 (2026-12-14) - with reference pictures it is built in but not yet measured. --spark PCT sets the density,
+--no-spark (or config h3_spark = off) renders dense as before.
 
 Every take also saves the sound the model wrote (<out>_model.flac - what its mouths follow) and, with a vocal, how
 far that is the given vocal (out.json "sound_match", as in minimax.py: envelope r ~0.9 = spoke/sang the given vocal,
@@ -40,6 +45,7 @@ Usage:
   uv run minimax_ref.py prompt.txt -o clip.mp4 --ref look1.png --ref look2.png [--audio vocals.wav]
          [--quality dev|prod|prod-h|prem] [--audio-mode ref|lock|silence] [--frames 124] [--seed 31]
          [--steps 20] [--width 1024 --height 576] [--song-start 12.3] [--dry-run]
+         [--spark 20 | --no-spark]                              # Spark Attention: default 20 with --quality, else off
 From Python: minimax_ref.render(refs, prompt, out, audio=None, mode=None, quality="dev", ...)
 """
 import argparse
@@ -75,9 +81,13 @@ def align(frames):
     return n
 
 
-def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None, sound=False):
+def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None, sound=False,
+             spark=None):
     """refs / wav = names in ComfyUI's input folder (comfy.upload). mode / quality: see the module text.
-    With a quality profile w, h and steps are taken from the profile."""
+    With a quality profile w, h and steps are taken from the profile.
+    spark: per cent of the attention blocks Spark Attention keeps (as in minimax.py); None / 0 = dense."""
+    if spark and not 1 <= spark <= 100:
+        raise ValueError(f"spark {spark!r}: per cent of the attention blocks kept, 1..100 (None or 0 = dense)")
     q = None
     if quality:
         if quality not in QUALITY:
@@ -120,7 +130,7 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
         cond = ["21", 0]
     wf["30"] = {"class_type": "BasicGuider", "inputs": {"model": ["1", 0], "conditioning": cond}}
     if not q:
-        return _sound(wf, "34", prefix) if sound else wf
+        return _sound(_spark(wf, spark), "34", prefix) if sound else _spark(wf, spark)
     if q["beta57"]:                                   # beta schedule with alpha 0.5 / beta 0.7, a stock node
         wf["32"] = {"class_type": "BetaSamplingScheduler", "inputs": {"model": ["1", 0], "steps": steps,
                                                                       "alpha": 0.5, "beta": 0.7}}
@@ -142,7 +152,16 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
     wf["56"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["55", 0], "guider": ["53", 0],
                 "sampler": ["31", 0], "sigmas": ["54", 0], "latent_image": ["52", 0]}}
     wf["40"]["inputs"]["samples"] = ["56", 0]
+    _spark(wf, spark)
     return _sound(wf, "56", prefix) if sound else wf
+
+
+def _spark(wf, spark):
+    """Spark Attention on the model of both passes (node 80, built by minimax.py); nothing without spark."""
+    if spark:
+        import minimax
+        minimax._spark(wf, ["1", 0], spark)
+    return wf
 
 
 def _sound(wf, last, prefix):
@@ -153,10 +172,12 @@ def _sound(wf, last, prefix):
     return wf
 
 
-def estimate(frames, steps=20, quality=None):
-    """Rough GPU seconds for a take on a 16 GB card."""
+def estimate(frames, steps=20, quality=None, spark=None):
+    """Rough GPU seconds for a take on a 16 GB card. spark: 0.6 of the dense time, the factor measured with a
+    start image at 124 frames (minimax.estimate) - not measured with reference pictures."""
     n = align(frames)
-    return round(QUALITY[quality]["est"] * n / 124) if quality else round(120 * n / FPS * steps / 20)
+    dense = QUALITY[quality]["est"] * n / 124 if quality else 120 * n / FPS * steps / 20
+    return round(dense * (0.6 if spark else 1))
 
 
 def silence(path, seconds):
@@ -167,11 +188,14 @@ def silence(path, seconds):
 
 
 def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31, w=W, h=H, steps=20, meta=None,
-           quality=None, sound=True):
+           quality=None, sound=True, spark="default"):
     """Reference pictures (+ vocals) -> out.mp4 (24 fps, no sound) + out.json.
     sound (default): also write the model's own sound as <out stem>_model.flac and, with a vocal, measure it against
-    the vocal (out.json "sound_match", minimax.sound_match)."""
+    the vocal (out.json "sound_match", minimax.sound_match).
+    spark: Spark Attention, per cent of the attention blocks kept. "default" = minimax.spark_default() (config
+    h3_spark, else 20 with a quality profile); None / 0 = dense. Used only if the running ComfyUI has the node."""
     import comfy
+    import minimax
     mode = mode or ("ref" if audio else "silence")
     if mode != "silence" and not audio:
         raise SystemExit(f"audio mode {mode} needs --audio")
@@ -181,17 +205,19 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     tag = f"{out.parent.name}_{out.stem}"
     wav = Path(audio) if mode != "silence" else silence(out.with_name(out.stem + "_silence.wav"), frames / FPS)
     comfy.ensure()
+    spark = minimax.spark_usable(minimax.spark_default(quality) if spark == "default" else spark)
     comfy.lock("minimax_h3_ref", "comfy:minimax_h3_prism" if quality else "comfy:minimax_h3_ref2va")
     t0 = time.time()
     names = [comfy.upload(r, f"h3ref_{tag}_{i}{Path(r).suffix}") for i, r in enumerate(refs)]
     wf = workflow(names, comfy.upload(wav, f"h3ref_{tag}{wav.suffix}"), prompt, frames, seed,
-                  f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode, quality, sound)
+                  f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode, quality, sound, spark)
     hist = comfy.run(wf, timeout=6 * 3600)
     fdir = out.with_suffix("")
     n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
     comfy.frames_to_mp4(fdir, out, FPS)
     shutil.rmtree(fdir, ignore_errors=True)
     m = dict(kind="minimax_h3_ref2va", fps=FPS, frames=n, seed=seed, steps=steps, audio_mode=mode, quality=quality,
+             spark=spark,
              size=list(QUALITY[quality]["final"]) if quality else [w, h],
              refs=[str(r) for r in refs], prompt=prompt, delay_frames=0, seconds=round(time.time() - t0, 1))
     if sound:
@@ -200,7 +226,6 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
             flac = comfy.fetch(items[0], out.with_name(out.stem + "_model.flac"))
             m["model_sound"] = flac.name
             if mode != "silence":
-                import minimax
                 m["sound_match"] = sm = minimax.sound_match(flac, wav)
                 if sm["sung"] and sm["r"] < 0.5:
                     print(f"WARNING {out.name}: the model's sound does not match the given vocal (envelope r "
@@ -228,22 +253,30 @@ def main():
     ap.add_argument("--width", type=int, default=W)
     ap.add_argument("--height", type=int, default=H)
     ap.add_argument("--song-start", type=float, default=0.0)
+    ap.add_argument("--spark", type=float, metavar="PCT",
+                    help="Spark Attention, per cent of the attention blocks kept (default: config h3_spark, else 20 "
+                         "with --quality and dense without; lower = faster, further from the dense take)")
+    ap.add_argument("--no-spark", action="store_true", help="dense attention (the build before Spark)")
     ap.add_argument("--dry-run", action="store_true", help="print the workflow summary only")
     a = ap.parse_args()
     p = Path(a.prompt)
     prompt = p.read_text(encoding="utf-8") if len(a.prompt) < 260 and p.is_file() else a.prompt
     mode = a.audio_mode or ("ref" if a.audio else "silence")
+    if a.no_spark and a.spark:
+        raise SystemExit("--spark and --no-spark exclude each other")
+    import minimax
+    spark = None if a.no_spark else a.spark if a.spark is not None else minimax.spark_default(a.quality)
     if a.dry_run:
         wf = workflow([Path(r).name for r in a.ref], Path(a.audio).name if a.audio else "silence.wav", prompt,
-                      a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality, a.sound)
+                      a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality, a.sound, spark)
         size = QUALITY[a.quality]["final"] if a.quality else (a.width, a.height)
         print(json.dumps({"frames": align(a.frames), "seconds": round(align(a.frames) / FPS, 2), "audio_mode": mode,
-                          "quality": a.quality, "size": f"{size[0]}x{size[1]}",
+                          "quality": a.quality, "spark": spark, "size": f"{size[0]}x{size[1]}",
                           "nodes": {k: v["class_type"] for k, v in wf.items()},
-                          "estimate_s": estimate(a.frames, a.steps, a.quality)}, indent=1))
+                          "estimate_s": estimate(a.frames, a.steps, a.quality, spark)}, indent=1))
         return
     print("->", render(a.ref, prompt, a.out, a.audio, mode, a.frames, a.seed, a.width, a.height, a.steps,
-                       meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound))
+                       meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark))
 
 
 if __name__ == "__main__":
