@@ -63,6 +63,7 @@ SETTINGS = {
     "h3_spark": "ai-video minimax.py: Spark Attention, per cent of the attention blocks kept (default 20 with --quality); off = dense attention as before",
     "h3_upscaler": "ai-video minimax.py / minimax_ref.py: latent upscaler of the two-pass profiles - auto (default: ComfyUI's own nodes if present, else the plugin's node), native or own",
     "h3_vae": "ai-video minimax.py / minimax_ref.py: VAE that decodes the take - auto (default: Sol-H3 if ComfyUI has the file, else standard), sol or std",
+    "h3_lock": "ai-video minimax.py: vocal lock - auto (default with --quality: render unlocked, lock only a take whose sound leaves the vocal), on or off",
     "yue2_tools": "folder with instrumentalize.py of the YuE2 repository (skills/yue2-music/instrumental/scripts) for ai-video yue2.py --instrumental (optional)",
     "fish_speech": "fish-speech repository folder for the voice engine fish (default: the folder that holds the venv of fish_python)",
     "torch_home": "torch model cache",

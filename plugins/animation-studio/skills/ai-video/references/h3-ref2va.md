@@ -18,8 +18,8 @@ South Korea, outputs included (`models.md`). Use it to learn and compare; LTX st
 
 | shot | references | audio mode | measured here (124 frames, 1024x576, 20 steps) |
 |---|---|---|---|
-| solo close-up, frontal, static camera | face picture + streak close-up | `ref` or `lock` | 580-620 s; figure, clip, one headset on the correct cheek hold |
-| row of four copies in four outfits, hips up | four look pictures, `<Subject 1..4>` | `ref` or `lock` | 735 s; all four mouths move together on the vocal, outfits exact; small canon details slip (see below) |
+| solo close-up, frontal, static camera | face picture + streak close-up | `ref` or `guide` | 580-620 s; figure, clip, one headset on the correct cheek hold |
+| row of four copies in four outfits, hips up | four look pictures, `<Subject 1..4>` | `ref` or `guide` | 735 s; all four mouths move together on the vocal, outfits exact; small canon details slip (see below) |
 | silent b-roll (walks, handles a prop) | one look picture + close-up | `silence` | 590 s; lips stay closed, the described action is played in order |
 
 A wall of sixteen is four four-figure shots as a 2x2 split in the edit, not one generation.
@@ -71,14 +71,27 @@ built in but not measured yet - compare the first take against a dense one (`--n
 has them, else the plugin's node (`--upscaler auto|native|own`); the Sol-H3 video VAE for the final decode when its
 file is there, else the standard VAE (`--vae auto|sol|std`). Details in `h3-start-image.md`.
 
-## Audio: reference or lock
+## Audio: reference or guide
 
 - `ref`: the vocal is `<Audio 1>`. The model "reuses" it and the mouth follows its timing: with one second of
   silence put before the vocal, the whole mouth curve moved about one second later.
-- `lock`: the same vocal is also anchored at frame 0 with `MiniMaxH3AddGuide` (the audio half of the joint latent is
-  given and never denoised - what community workflows call an audio lock). On the same line and seed the mouth curve
-  was nearly the same as with `ref` (r mouth/loudness 0.29 locked, 0.32 reference only). One line, one seed: no
-  proof that the lock is worth it for the picture. Its real use: the sound H3 writes into the clip is the given vocal.
+- `guide` (called `lock` until 0.72; the old name is still accepted): the same vocal is also laid into the
+  conditioning from frame 0 with `MiniMaxH3AddGuide`. This is a SOFT guide, not a lock: the audio half of the joint
+  latent is still sampled from noise, and the model can leave the vocal - measured later on the start-image engine,
+  where takes with a long silence sang on their own (`h3-start-image.md`, "The model sings in the silence"). On
+  the same line and seed the mouth curve was nearly the same as with `ref` (r mouth/loudness 0.29 guided, 0.32
+  reference only). One line, one seed: no proof that the guide is worth it for the picture. Its use: the sound H3
+  writes into the clip is usually the given vocal - check `sound_match`.
+- The real lock is `--lock on|auto|off` (the vocal written into the audio latent with noise mask 0, node
+  `H3AudioLockOwn`, the same as `minimax.py --lock`; measured in `h3-start-image.md`). Here the default is **off**:
+  a film made with this engine, one line per shot and 0.5 s of lead-in, did not need it. Use `--lock on` for a shot
+  with a long silence before or after its line; `--lock auto` (render unlocked, lock only when the sound leaves the
+  vocal) fits mode `guide` - in mode `ref` the sound match is lower by nature and auto would lock takes that are
+  fine. Silent b-roll is never locked.
+  Measured 2026-12-15 on one sung 8 s shot (dev, mode `guide`, same seed with and without): the lock ran in both
+  passes and cost no time (253 s each); the picture stayed nearly the same; the unlocked take already had a sound
+  match of 1.0, so `auto` would not have locked it. Mouth against the vocal r 0.34 locked / 0.22 unlocked, and the
+  unlocked mouth was open in the last 0.7 s after the line, the locked one shut. One shot: an indication, no proof.
 - Loudness correlation stays low (0.2-0.45) although the timing follows: H3 plays its own mouth shapes on the right
   syllables. Judge by eye on a face strip, as always.
 - **The model's own sound is kept.** `minimax_ref.py` decodes the audio half of the sampled latent into
@@ -198,6 +211,7 @@ The plan script of that film, as a worked example: `scenes/too_much_video/pipeli
   hair streak; whole-body action written as timed beats (walk towards the camera, hold a card to a reader, leave
   through a door one after another) was played as written at the first try in five of five pilot shots.
 - "Native Audio Lock" in community workflows is a custom node that patches the model to denoise video only; here
-  the stock `MiniMaxH3AddGuide` audio anchor is used. No lip-sync measurement exists for either.
+  the stock `MiniMaxH3AddGuide` audio guide is used, which does not lock. The plugin's own lock (`--lock`, both
+  engines, measured in `h3-start-image.md`) works through the latent's noise mask instead.
 - Look pictures from Qwen-Image-Edit drew a second headset boom until the prompt said which cheek carries the one
   boom AND that the other cheek is bare; make three variants per look and pick by eye.

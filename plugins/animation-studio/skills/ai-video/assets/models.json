@@ -145,6 +145,7 @@
   "LoraLoader": "nodes",
   "LoraLoaderModelOnly": "nodes",
   "ManualSigmas": "comfy_extras.nodes_custom_sampler",
+  "H3AudioLockOwn": "custom_nodes.h3_audio_lock_own",
   "H3LatentUpscaleOwn": "custom_nodes.h3_latent_upscale_own",
   "MiniMaxH3AddGuide": "comfy_extras.nodes_minimax_h3",
   "MiniMaxH3ImageToVideo": "comfy_extras.nodes_minimax_h3",

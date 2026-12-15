@@ -16,7 +16,7 @@ page, a start image.
 | input | what it is | notes |
 |---|---|---|
 | start image | the start picture the hosted take was made from; if the take does not open on it, the take's own first frame | compare a 64x36 grey copy of the picture with the take's first frame (correlation >= 0.9 = same picture); 15 of 42 takes needed their own first frame |
-| vocal | the slice of the isolated vocal that the hosted model got, from the take's first frame on, padded with silence to the clip length | anchored at frame 0 with `MiniMaxH3AddGuide` and never denoised, in both passes |
+| vocal | the slice of the isolated vocal that the hosted model got, from the take's first frame on, padded with silence to the clip length | laid into the conditioning from frame 0 with `MiniMaxH3AddGuide` in both passes - a soft guide, the sound is still sampled; `--lock` (below) fixes it in the audio latent when a take leaves the vocal |
 | silent take | faint pink noise (amplitude 0.0005) instead of a vocal | never digital zero (`spoken-dialogue.md`); lips stayed closed |
 | prompt | the hosted model's prompt, word for word, plus " The scene opens exactly on image 1." | only the handles are renamed, see below |
 
@@ -278,7 +278,7 @@ Followed up 2026-12-14 (ComfyUI 0.48.2) on the twelve weak takes:
   good second part worse (0.92 -> 0.57). Measure the full take again before it replaces an old one.
 - The same seed gives the same picture only within one ComfyUI version.
 
-## The model sings in the silence - lock the vocal (trial 2026-12-15, not in the plugin yet)
+## The model sings in the silence - the vocal lock (`--lock auto|on|off`)
 
 The audio keyframe guide (`MiniMaxH3AddGuide`) is a soft guide: the model still writes the whole sound and may leave
 the vocal. It does so where the clip is silent for long - before a late entry, after a short line: the mouth opens
@@ -287,9 +287,26 @@ other seeds and a pink-noise floor under the vocal did not cure it (7 takes of o
 
 What cured it: write the given vocal into the audio half of the AV latent and give that half a noise mask of 0, so
 the sampler only makes the picture. The H3 latent is a `NestedTensor((video, audio))` and `comfy/samplers.py` takes
-a nested `noise_mask`; a small custom node does it (trial: `H3AudioLockOwn` - encode the audio with the H3 audio
-VAE, `noise_mask = NestedTensor((ones, 1 - strength))`). It goes in front of BOTH samplers (first pass and the pass
-after the latent upscale); the guide may stay.
+a nested `noise_mask`; the plugin's node `H3AudioLockOwn` does it (`assets/comfy_nodes/h3_audio_lock_own.py` - copy
+it into ComfyUI's `custom_nodes/` and restart once). It sits in front of BOTH samplers; the guide stays.
+
+**The default is NOT to lock.** Two whole films kept the vocal without it when every take was rendered for its
+place with its own prompt (sound match 0.89-1.0 on all 26 measured takes of one of them), a locked take cannot be
+judged by its sound any more, and one locked take was worse than its unlocked one. So `minimax.py --quality ...`
+runs `--lock auto` (config `h3_lock`, night_run arg `"lock"`):
+
+1. the take is rendered without the lock;
+2. if its sound leaves the vocal - `sound_match` r < 0.7, or 0.3 s and more of sound where the vocal is silent
+   (`sound_extra` in the json) - it is kept as `<out>_unlocked.mp4/.json/_model.flac` and rendered again locked
+   as `<out>.mp4` (json: `audio_lock`, `lock_reason`, `unlocked`). Such a take costs twice the time, the others
+   nothing;
+3. you compare the two by the mouth (`mouth.py curve` against the vocal, and the strip) and keep the better.
+
+`--lock on` locks at once (a take you already know: a long silence before or after its line), `--lock off` never
+locks. Without `--quality` the default is off (the lock was only measured on the two-pass PRISM build). A server
+without the node renders unlocked and says so; `--lock on` stops there. `minimax_ref.py` has the same
+lock as `--lock on|auto|off`, off by default (`h3-ref2va.md`); its `--audio-mode guide`, called `lock` until 0.72, is
+the soft guide.
 
 - One take, same seed and prompt, entry at 2.9 s: without the lock the mouth opens at 2.0 s, with it the mouth is
   shut until the entry. Mouth openness against the vocal's loudness (mouth.py `mouth_curve`), 14 parts of 13 takes
@@ -298,7 +315,9 @@ after the latent upscale); the guide may stay.
   version. Mean mouth openness in the silences fell to 0.00-0.08 in ten of eleven takes with a silence.
 - With the lock the saved model sound IS the given vocal: `sound_match` reads 0.96-1.0 for every take and says
   nothing any more. Judge such takes by the mouth (`mouth_curve` against the vocal, and the strip).
-- The lock costs no time (124 frames with Spark: 228 s).
+- The lock itself costs no time (124 frames with Spark: 228 s).
+- Measuring the mouth fails where the faces are small (wide shot: a face found in 16-42 % of the frames), and with
+  two faces `mouth_curve(faces=2)` may follow the one that does not sing - crop to the singer first.
 
 Two rules that came out of the same film:
 

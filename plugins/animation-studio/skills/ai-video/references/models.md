@@ -43,7 +43,7 @@ seed 31, one seed only, judged from 16-frame strips):
 Reading: the robotic body was partly a Turbo/FL2VA effect, reference sheets work without a start image, lip sync is
 not better than FL2VA. Not pursued because of the licence.
 Follow-up 2026-11-29 (`minimax_ref.py`, `h3-ref2va.md`): the reference vocal alone already sets the mouth timing (a
-vocal delayed by 1 s moved the mouth by 1 s); anchoring it too ("audio lock") measured the same. Four copies of the
+vocal delayed by 1 s moved the mouth by 1 s); guiding it too (`--audio-mode guide`, a soft audio guide - not a lock) measured the same. Four copies of the
 figure in four outfits sing in one shot; a silent track keeps the lips closed in b-roll.
 Follow-up 2026-12-12 (`minimax.py --quality dev`, `h3-start-image.md`): the PRISM build also takes a START IMAGE. A
 whole music video (42 takes) was remade from the hosted takes' start images, vocal slices and unchanged prompts at

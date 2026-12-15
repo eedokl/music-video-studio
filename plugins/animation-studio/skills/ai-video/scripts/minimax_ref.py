@@ -12,8 +12,16 @@ references/h3-ref2va.md. **Test engine**: the H3 licence excludes the EU, UK, US
 
 Audio modes (--audio-mode):
   ref      (default with a vocal) the vocal is <Audio 1> reference. Measured: the mouth already follows its timing.
-  lock     the vocal is also anchored at frame 0 (MiniMaxH3AddGuide, never denoised) - the "audio lock". Measured
-           equal to `ref` on one line; kept because the model's own sound then IS the given vocal.
+  guide    the vocal is also laid into the conditioning as an audio guide from frame 0 (MiniMaxH3AddGuide), as
+           minimax.py does. A SOFT guide: the model still writes the whole sound and can leave the vocal in a
+           long silence (h3-start-image.md, "The model sings in the silence"). Measured equal to `ref` on one
+           line. Until 0.72 this mode was called `lock` (still accepted); the real lock is --lock (below).
+  The real lock is --lock on|auto|off (default off here): the vocal is written into the audio half of the latent
+  with noise mask 0 in both passes (node H3AudioLockOwn, assets/comfy_nodes/h3_audio_lock_own.py, as minimax.py
+  --lock) and only the picture is sampled. Works with `ref` and `guide`. auto = render unlocked and, if the
+  model's sound leaves the vocal (minimax.LOCK_R / LOCK_EXTRA), keep that take as <out>_unlocked.* and render
+  again locked. Off by default: in mode `ref` the sound match is lower by nature (0.63 on one spoken take), so
+  auto would lock takes that are fine - use `guide` with auto, or lock on for a take with a long silence.
   silence  a silent track is anchored: b-roll in which nobody mouths anything (default without a vocal).
 Lengths are 17k+5 frames at 24 fps (124 = 5.2 s is the shortest trained one, 362 the longest); the node rounds up.
 20 steps, no Turbo LoRA (the 4-step LoRA posterises). ~120 s GPU per second of video at 1024x576 on 16 GB.
@@ -47,7 +55,7 @@ far that is the given vocal (out.json "sound_match", as in minimax.py: envelope 
 
 Usage:
   uv run minimax_ref.py prompt.txt -o clip.mp4 --ref look1.png --ref look2.png [--audio vocals.wav]
-         [--quality dev|prod|prod-h|prem] [--audio-mode ref|lock|silence] [--frames 124] [--seed 31]
+         [--quality dev|prod|prod-h|prem] [--audio-mode ref|guide|silence] [--lock on|auto|off] [--frames 124] [--seed 31]
          [--steps 20] [--width 1024 --height 576] [--song-start 12.3] [--dry-run]
          [--spark 20 | --no-spark]                              # Spark Attention: default 20 with --quality, else off
          [--upscaler auto|native|own]                           # latent upscaler between the two passes (default auto)
@@ -56,6 +64,7 @@ From Python: minimax_ref.render(refs, prompt, out, audio=None, mode=None, qualit
 """
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -70,7 +79,8 @@ from media import ffmpeg  # noqa: E402
 FPS = 24
 W, H = 1024, 576
 MIN_FRAMES = 124
-MODES = ("ref", "lock", "silence")
+MODES = ("ref", "guide", "silence")
+OLD_MODES = {"lock": "guide"}                       # name until 0.72: it never locked, it guides
 QUALITY = {   # first size, final size, steps pass 1 / pass 2, scheduler beta57, denoise of pass 2, seconds per 124 frames
     "dev": dict(first=(672, 384), final=(1344, 768), steps=8, steps2=4, beta57=False, denoise2=0.5, est=443),
     "prod": dict(first=(960, 544), final=(1920, 1088), steps=8, steps2=4, beta57=True, denoise2=0.4, est=1260),
@@ -87,8 +97,16 @@ def align(frames):
     return n
 
 
+def _lock(wf, lock, mode):
+    """The given vocal locked into the audio latent in front of every sampler (minimax._lock); never for b-roll."""
+    if lock and mode != "silence":
+        import minimax
+        minimax._lock(wf)
+    return wf
+
+
 def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None, sound=False,
-             spark=None, native_upscaler=None, sol_vae=None):
+             spark=None, native_upscaler=None, sol_vae=None, lock=False):
     """refs / wav = names in ComfyUI's input folder (comfy.upload). mode / quality: see the module text.
     With a quality profile w, h and steps are taken from the profile.
     spark: per cent of the attention blocks Spark Attention keeps (as in minimax.py); None / 0 = dense.
@@ -102,6 +120,7 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
             raise ValueError(f"quality {quality!r}: one of {sorted(QUALITY)}")
         q = QUALITY[quality]
         (w, h), steps = q["first"], q["steps"]
+    mode = OLD_MODES.get(mode, mode)
     if mode not in MODES:
         raise ValueError(f"mode {mode!r}: one of {MODES}")
     if not 0 < len(refs) <= 9:
@@ -141,6 +160,7 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
         import minimax
         minimax._decode_with(wf, sol_vae)
     if not q:
+        _lock(wf, lock, mode)
         return _sound(_spark(wf, spark), "34", prefix) if sound else _spark(wf, spark)
     if q["beta57"]:                                   # beta schedule with alpha 0.5 / beta 0.7, a stock node
         wf["32"] = {"class_type": "BetaSamplingScheduler", "inputs": {"model": ["1", 0], "steps": steps,
@@ -164,6 +184,7 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
                 "sampler": ["31", 0], "sigmas": ["54", 0], "latent_image": ["52", 0]}}
     wf["40"]["inputs"]["samples"] = ["56", 0]
     _spark(wf, spark)
+    _lock(wf, lock, mode)
     return _sound(wf, "56", prefix) if sound else wf
 
 
@@ -199,19 +220,24 @@ def silence(path, seconds):
 
 
 def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31, w=W, h=H, steps=20, meta=None,
-           quality=None, sound=True, spark="default", upscaler_choice=None, vae=None):
+           quality=None, sound=True, spark="default", upscaler_choice=None, vae=None, lock="off"):
     """Reference pictures (+ vocals) -> out.mp4 (24 fps, no sound) + out.json.
     sound (default): also write the model's own sound as <out stem>_model.flac and, with a vocal, measure it against
-    the vocal (out.json "sound_match", minimax.sound_match).
+    the vocal (out.json "sound_match", minimax.sound_match; "sound_extra" = its sound in the vocal's silences).
     spark: Spark Attention, per cent of the attention blocks kept. "default" = minimax.spark_default() (config
     h3_spark, else 20 with a quality profile); None / 0 = dense. Used only if the running ComfyUI has the node.
     upscaler_choice: auto | native | own (minimax.upscaler(); None = config h3_upscaler, else auto).
-    vae: auto | sol | std for the final decode (minimax.decode_vae(); None = config h3_vae, else auto)."""
+    vae: auto | sol | std for the final decode (minimax.decode_vae(); None = config h3_vae, else auto).
+    lock: off (default) | on | auto - the vocal lock of minimax.py (module text); auto keeps the unlocked take as
+    <out stem>_unlocked.* when it renders the locked one. out.json: "audio_lock", "lock_mode", "lock_reason"."""
     import comfy
     import minimax
-    mode = mode or ("ref" if audio else "silence")
+    mode = OLD_MODES.get(mode, mode) or ("ref" if audio else "silence")
     if mode != "silence" and not audio:
         raise SystemExit(f"audio mode {mode} needs --audio")
+    lmode = "on" if lock is True else "off" if lock in (False, None) else lock
+    if lmode not in minimax.LOCKS:
+        raise ValueError(f"lock {lock!r}: one of {', '.join(minimax.LOCKS)}")
     frames = align(frames)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -221,33 +247,71 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     spark = minimax.spark_usable(minimax.spark_default(quality) if spark == "default" else spark)
     native = minimax.upscaler(upscaler_choice) if quality else None
     sol = minimax.decode_vae(vae)
+    lmode = "off" if mode == "silence" else minimax.lock_usable(lmode)
+    if lmode == "auto" and not sound:
+        print("NOTE: --lock auto judges the take by the model's sound - without it the take stays unlocked", flush=True)
+        lmode = "off"
     comfy.lock("minimax_h3_ref", "comfy:minimax_h3_prism" if quality else "comfy:minimax_h3_ref2va")
-    t0 = time.time()
     names = [comfy.upload(r, f"h3ref_{tag}_{i}{Path(r).suffix}") for i, r in enumerate(refs)]
-    wf = workflow(names, comfy.upload(wav, f"h3ref_{tag}{wav.suffix}"), prompt, frames, seed,
-                  f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode, quality, sound, spark, native, sol)
-    hist = comfy.run(wf, timeout=6 * 3600)
-    fdir = out.with_suffix("")
-    n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
-    comfy.frames_to_mp4(fdir, out, FPS)
-    shutil.rmtree(fdir, ignore_errors=True)
-    m = dict(kind="minimax_h3_ref2va", fps=FPS, frames=n, seed=seed, steps=steps, audio_mode=mode, quality=quality,
-             spark=spark, upscaler=("native" if native else "own") if quality else None,
-             vae="sol" if sol else "std",
-             size=list(QUALITY[quality]["final"]) if quality else [w, h],
-             refs=[str(r) for r in refs], prompt=prompt, delay_frames=0, seconds=round(time.time() - t0, 1))
-    if sound:
-        items = comfy.outputs(hist, "72", kind="audio")
-        if items:
-            flac = comfy.fetch(items[0], out.with_name(out.stem + "_model.flac"))
-            m["model_sound"] = flac.name
-            if mode != "silence":
-                m["sound_match"] = sm = minimax.sound_match(flac, wav)
-                if sm["sung"] and sm["r"] < 0.5:
-                    print(f"WARNING {out.name}: the model's sound does not match the given vocal (envelope r "
-                          f"{sm['r']}) - it spoke on its own; lips will not fit", flush=True)
-        else:
-            print(f"NOTE {out.name}: ComfyUI returned no model sound", flush=True)
+    up = comfy.upload(wav, f"h3ref_{tag}{wav.suffix}")
+
+    def take(locked):
+        t0 = time.time()
+        wf = workflow(names, up, prompt, frames, seed, f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode,
+                      quality, sound, spark, native, sol, lock=locked)
+        hist = comfy.run(wf, timeout=6 * 3600)
+        fdir = out.with_suffix("")
+        n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
+        comfy.frames_to_mp4(fdir, out, FPS)
+        shutil.rmtree(fdir, ignore_errors=True)
+        m = dict(kind="minimax_h3_ref2va", fps=FPS, frames=n, seed=seed, steps=steps, audio_mode=mode, quality=quality,
+                 spark=spark, upscaler=("native" if native else "own") if quality else None,
+                 vae="sol" if sol else "std", audio_lock=locked, lock_mode=lmode,
+                 size=list(QUALITY[quality]["final"]) if quality else [w, h],
+                 refs=[str(r) for r in refs], prompt=prompt, delay_frames=0, seconds=round(time.time() - t0, 1))
+        if sound:
+            items = comfy.outputs(hist, "72", kind="audio")
+            if items:
+                flac = comfy.fetch(items[0], out.with_name(out.stem + "_model.flac"))
+                m["model_sound"] = flac.name
+                if mode != "silence":
+                    m["sound_match"] = minimax.sound_match(flac, wav)
+                    m["sound_extra"] = minimax.sound_extra(flac, wav)
+            else:
+                print(f"NOTE {out.name}: ComfyUI returned no model sound", flush=True)
+        return m
+
+    def left(m):
+        sm = m.get("sound_match")
+        if not sm or not sm["sung"]:
+            return None
+        ex = round(sum(b - a for a, b in m["sound_extra"]), 2)
+        if sm["r"] < minimax.LOCK_R:
+            return f"sound match r {sm['r']} < {minimax.LOCK_R}"
+        return f"{ex} s of sound where the vocal is silent" if ex >= minimax.LOCK_EXTRA else None
+
+    m = take(lmode == "on")
+    why = left(m) if lmode == "auto" else None
+    if why:
+        print(f"LOCK {out.name}: {why} - the unlocked take is kept as {out.stem}_unlocked.mp4, rendering it again "
+              "with the vocal locked", flush=True)
+        m.update(meta or {})
+        clips.write_meta(out, **m)
+        for suf in (".mp4", ".json", "_model.flac"):
+            src = out.with_name(out.stem + suf)
+            if src.exists():
+                os.replace(src, out.with_name(out.stem + "_unlocked" + suf))
+        m = take(True)
+        m.update(lock_reason=why, unlocked=out.stem + "_unlocked.mp4")
+    sm = m.get("sound_match")
+    if m["audio_lock"]:
+        if sm and sm["sung"] and sm["r"] < 0.9:
+            print(f"WARNING {out.name}: the vocal lock did not hold (envelope r {sm['r']})", flush=True)
+        print(f"NOTE {out.name}: vocal locked - its sound is the given vocal, so sound_match says nothing about the "
+              "lips; check the mouth (mouth.py curve)", flush=True)
+    elif sm and sm["sung"] and sm["r"] < 0.5:
+        print(f"WARNING {out.name}: the model's sound does not match the given vocal (envelope r "
+              f"{sm['r']}) - it spoke on its own; lips will not fit", flush=True)
     m.update(meta or {})
     clips.write_meta(out, **m)
     return out
@@ -259,7 +323,7 @@ def main():
     ap.add_argument("-o", "--out", required=True)
     ap.add_argument("--ref", action="append", required=True, help="reference picture, <Picture N> in this order (1-9)")
     ap.add_argument("--audio", help="vocal slice of the shot (wav); none = silent b-roll")
-    ap.add_argument("--audio-mode", choices=MODES)
+    ap.add_argument("--audio-mode", choices=MODES + tuple(OLD_MODES))
     ap.add_argument("--quality", choices=sorted(QUALITY), help="two-pass profile (PRISM build + latent upscaler)")
     ap.add_argument("--frames", type=int, default=MIN_FRAMES)
     ap.add_argument("--seed", type=int, default=31)
@@ -279,27 +343,31 @@ def main():
     ap.add_argument("--upscaler", choices=("auto", "native", "own"),
                     help="with --quality: latent upscaler between the passes - auto (default; config h3_upscaler) "
                          "= ComfyUI's own nodes if the server has them, else the plugin's node")
+    ap.add_argument("--lock", choices=("auto", "on", "off"), default="off",
+                    help="vocal lock (default off): on = the vocal is written into the audio latent and only the "
+                         "picture is sampled; auto = render unlocked and lock only a take whose sound leaves the vocal")
     ap.add_argument("--dry-run", action="store_true", help="print the workflow summary only")
     a = ap.parse_args()
     p = Path(a.prompt)
     prompt = p.read_text(encoding="utf-8") if len(a.prompt) < 260 and p.is_file() else a.prompt
-    mode = a.audio_mode or ("ref" if a.audio else "silence")
+    mode = OLD_MODES.get(a.audio_mode, a.audio_mode) or ("ref" if a.audio else "silence")
     if a.no_spark and a.spark:
         raise SystemExit("--spark and --no-spark exclude each other")
     import minimax
     spark = None if a.no_spark else a.spark if a.spark is not None else minimax.spark_default(a.quality)
     if a.dry_run:
         wf = workflow([Path(r).name for r in a.ref], Path(a.audio).name if a.audio else "silence.wav", prompt,
-                      a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality, a.sound, spark)
+                      a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality, a.sound, spark,
+                      lock=a.lock == "on")
         size = QUALITY[a.quality]["final"] if a.quality else (a.width, a.height)
         print(json.dumps({"frames": align(a.frames), "seconds": round(align(a.frames) / FPS, 2), "audio_mode": mode,
-                          "quality": a.quality, "spark": spark, "size": f"{size[0]}x{size[1]}",
+                          "quality": a.quality, "spark": spark, "lock": a.lock, "size": f"{size[0]}x{size[1]}",
                           "nodes": {k: v["class_type"] for k, v in wf.items()},
                           "estimate_s": estimate(a.frames, a.steps, a.quality, spark)}, indent=1))
         return
     print("->", render(a.ref, prompt, a.out, a.audio, mode, a.frames, a.seed, a.width, a.height, a.steps,
                        meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark,
-                       upscaler_choice=a.upscaler, vae=a.vae))
+                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock))
 
 
 if __name__ == "__main__":

@@ -353,7 +353,7 @@ class Run:
                 import minimax
                 minimax.render(img, wav, a["prompt"], out, a.get("frames", minimax.MIN_FRAMES), a.get("seed", 31), meta=meta,
                                quality=a.get("quality"), suffix=a.get("suffix"), spark=a.get("spark", "default"),
-                               upscaler_choice=a.get("upscaler"), vae=a.get("vae"))
+                               upscaler_choice=a.get("upscaler"), vae=a.get("vae"), lock=a.get("lock", "default"))
             elif k == "s2v":
                 import s2v
                 s2v.render(img, wav, a["prompt"], out, a.get("frames", 61), a.get("steps", 20), a.get("seed", 31),
