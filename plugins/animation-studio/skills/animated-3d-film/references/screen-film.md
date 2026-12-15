@@ -35,7 +35,10 @@ screen's entry.
 
 ## Typing
 
-`kb = SC.keyboard(S, loc, w=0.30, layout="us" | "de")` is a keyboard with single keys;
+`kb = SC.keyboard(S, loc, w=0.30, layout="us" | "de")` is a keyboard with single keys, built like a laptop
+keyboard: low caps with a gap between them in a dark well, staggered rows, wide tab / shift / enter / space keys and
+a legend on every cap, so it holds a close-up. `SC.keyboard(S, on=laptop)` puts it on a laptop of the props in place
+of the flat key panel, with a trackpad in front.
 `hits = kb.type("Make it a film.", f0, f1)` lets the keys go down in time (capitals hold shift) and returns
 `[(frame, character)]`. Character k of n is typed at `f0 + (k + 0.5) / n * (f1 - f0)` - the starter page uses the
 same rule with seconds, so the letter appears on the screen in the frame its key goes down. Keep the three in
@@ -43,6 +46,11 @@ step by writing the numbers once: the text and its two times as constants in a s
 (`scenes/<set>.py`) and the same values in the page. The frames in `hits` are also where the key sounds go.
 `kb.press("enter", f)` presses one key, `kb.key_pos("enter")` says where it is - for a hand, or a small figure
 that jumps on it.
+
+A small figure on the desk can play on the keys: `tim.hop(f, h=0.45, dur=12, to=(k.x, k.y), to_z=k.z)` with
+`k = kb.key_pos("enter")` lands on the key (press it at the landing frame, `kb.press("enter", f + 12, hold=10)`),
+`tim.yawn(f)`, `tim.lie_down(f)`, `tim.sleep(f0, f1)` and `tim.get_up(f)` play the tired end of a night shift.
+A figure lies down BEHIND where it stood - turn it so that there is room, and keep props out of that place.
 
 Nobody has to be seen typing: keys that sink by themselves read as "the machine is being used" in an insert shot.
 If a figure types, `K.typing_generic(figure, f0, f1)` moves the forearms; put the keyboard where its hands are.

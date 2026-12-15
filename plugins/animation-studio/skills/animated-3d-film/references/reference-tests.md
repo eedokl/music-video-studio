@@ -53,6 +53,12 @@ light arc from golden hour through the night to the morning, a sentence typed on
 | page change | a mark added to the page from page second 27.5 on, `stage_run.py film` | which pictures and frames are made again | 23 of 120 pictures new, `CHANGED c02_night 23 of 120` (frames 98-120), the other clip untouched; a run without a change renders nothing |
 | fingerprint | the same run before the fix of `stage_frames.py` | - | 0 frames re-rendered: only the first material's node tree was in the fingerprint (every material's own tree has the same name). Fixed as version 2; a version-1 `frames.json` is still compared the old way, so earlier frames are kept |
 
-Not covered: the reference's acting (the hop on the enter key, the yawn, sleeping) was not rebuilt with the acting
-API; `sets.light_arc` is only covered by the e2e test `animated-3d-film-screen` (it runs, its look was not judged
+The reference's acting was then rebuilt with new acting calls (`hop(to_z=)`, `yawn`, `lie_down`, `sleep`, `get_up`)
+in a third clip with the same 1 m actor, checked on contact sheets and by measuring the lowest point of the
+figure's meshes per frame: while tipping over and lying it stays within about 1 cm of the desk top (hair strands dip
+1 cm into it). The keyboard was rebuilt after a comparison with the reference (it had looked like a chocolate bar):
+single caps with gaps, wide keys, legends, checked in two close-ups. The e2e test `stage-3d-acting` covers the
+calls on a toy figure; the foot contact of a lying Rigify actor is only covered by this probe.
+
+Not covered: the acting was not watched in motion, only on stills; `sets.light_arc` is only covered by the e2e test `animated-3d-film-screen` (it runs, its look was not judged
 on a full clip); key sounds from the `hits` of `type()` were not mixed through the plugin.

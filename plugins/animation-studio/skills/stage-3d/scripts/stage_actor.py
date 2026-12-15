@@ -86,6 +86,10 @@ class Char:
     mouth_closed = 0.08
     mood_mouth = 1.0        # how much moods open the mouth (tortoise / owl keep it shut)
     speech_gain = 1.3       # mouth opening while speaking (1 = the size of the modelled cavity)
+    back = 0.2              # how far the body reaches behind its feet (root units): what it lies on (lie_down)
+    back_low = 0.25         # the height (standing) of the lowest point of the back that reaches that far
+    back_head = None        # the same for the head, if it reaches further back (a big head, hair): lying, the head
+    head_c = 0.3            # is tipped forward so far that it rests on the ground too (head_c: its centre above the neck)
 
     def __init__(self, S, name, size=1.0):
         self.S, self.name, self.size = S, name, size
@@ -101,6 +105,7 @@ class Char:
         self.eyes, self.brow = [], {}
         self.arm_geo, self._ik, self.hand_ch = {}, {}, {}
         self.rest = {}
+        self.lying = []             # [f0, f1] while the figure lies (lie_down .. get_up): feet are off the floor
         self.build()
         self._arm_bind()
         self._mouth_bind()
@@ -388,8 +393,12 @@ class Char:
         self.sq.scl(f + dur, 1, 1, 1, "spring")
         return self
 
-    def hop(self, f, h=0.18, dur=10, squash=0.16, to=None, spin=0):
-        """anticipate, jump, land with squash. to=(x,y): travel while in the air; spin: degrees of heading turn"""
+    def hop(self, f, h=0.18, dur=10, squash=0.16, to=None, spin=0, to_z=None):
+        """anticipate, jump, land with squash. to=(x,y): travel while in the air; spin: degrees of heading turn;
+        to_z: the height it lands on (a step, a key, a book) - the root goes there while in the air"""
+        if to_z is not None:
+            self.root.loc(f, z=self.root.lch(2).last(f), ease="hold")
+            self.root.loc(f + dur, z=to_z, ease="lin")
         a = 4
         self.sq.scl(f - a, 1, 1, 1)
         self.sq.scl(f, 1 + squash * 0.5, 1 + squash * 0.5, 1 - squash, "out")
@@ -506,6 +515,109 @@ class Char:
     def shake(self, f, n=2, amp=16, per=8):
         self.head.rch(2).add(lambda t: amp * math.sin((t - f) / per * math.tau) * smooth((t - f) / 2) * smooth(
             (f + n * per - t) / 3) if f <= t <= f + n * per else 0.0)
+        return self
+
+    # ---- tired: yawn, lie down, sleep, get up
+    def _lids(self):
+        """[(channel, value when shut)] of the eyelids (toys: the eye height; actors: the lid slider)"""
+        return [(e.sch(2), 0.08) for e in self.eyes]
+
+    def _shut(self, f0, f1, f2=None, f3=None, amount=1.0):
+        """lids close from f0 to f1, stay, and open again from f2 to f3 (f2 None: they stay shut)"""
+        for c, shut in self._lids():
+            v = c.last(f0)
+            c.key(f0, v)
+            c.key(f1, v + (shut - v) * amount, "out")
+            if f2 is not None:
+                c.key(f2, v + (shut - v) * amount, "hold")
+                c.key(f3, v)
+        self.no_blink(f0 - 2, (f3 if f2 is not None else self.S.frames) + 2)
+
+    def yawn(self, f, dur=44, arms=True, amp=1.0):
+        """a big yawn: the mouth opens wide, the eyes close, the head goes back, the arms stretch up; then
+        everything returns to where it was. Returns the end frame."""
+        a, b, e = f + round(dur * 0.3), f + round(dur * 0.68), f + dur
+        m = self.mouth_ch
+        v = m.last(f)
+        m.key(f, v), m.key(a, 1.25 * amp, "out"), m.key(b, 1.25 * amp, "hold"), m.key(e, v)
+        self._shut(f + 2, a, b, e - 2)
+        bell = lambda t: smooth((t - f) / (a - f)) * smooth((e - t) / (e - b)) if f <= t <= e else 0.0   # noqa: E731
+        self.head.rch(0).add(lambda t: -17 * amp * bell(t))
+        self.body.rch(0).add(lambda t: -6 * amp * bell(t))
+        self.sq.sch(2).add(lambda t: 0.05 * amp * bell(t))
+        if arms:
+            for side in self.hand_ch:
+                c = self.hand_ch[side]
+                was = [c[i].last(f) for i in range(6)]
+                up = [*self.hand_target(side, (1.7, 0.25, 1.2)), 1.0, 0.2, 0.6]
+                for i in range(6):
+                    c[i].key(f, was[i]), c[i].key(a + 2, up[i], "out"), c[i].key(b, up[i], "hold"), c[i].key(e, was[i])
+        return e
+
+    def lie_down(self, f, dur=26, lift=None):
+        """lie down on the back: the figure tips back about its feet, so it ends lying BEHIND where it stood
+        (head away from the way it faced) - turn it first so that there is room. lift = how high the root ends
+        above the ground in metres (default: the depth of the figure's back, `self.back`). Returns the end frame."""
+        k = self.back if lift is None else lift / self.size
+        self.sq.rot(f, x=0.0)
+        self.sq.rot(f + dur, x=-90.0, ease="io")
+        if not getattr(self, "_lie_layer", False):               # the root rises just enough to keep the back
+            self._lie_layer, rx = True, self.sq.rch(0)           # on the ground: the feet stay down while tipping
+            self._lie_k = k
+
+            def rise(t):
+                a = math.radians(clamp(-rx.eval(t), 0.0, 90.0))
+                pts = getattr(self, "back_pts", None)             # (y, z) of the back (actors: from the meshes)
+                if pts and self._lie_k == self.back:
+                    return max(0.0, max(y * math.sin(a) - z * math.cos(a) for y, z in pts))
+                return max(0.0, self._lie_k * math.sin(a) - self.back_low * math.cos(a))
+            self.sq.lch(2).add(rise)
+        self._lie_k = k
+        more = max(0.0, (self.back_head or 0.0) - k)             # a head that reaches further back than the body
+        nod = math.degrees(math.asin(min(0.85, more / max(self.head_c, 1e-3))))
+        ll = getattr(self, "leg_len", None)                      # the legs come down from the height of the back
+        leg = math.degrees(math.asin(min(0.8, 0.8 * k / ll))) if ll else 0.0
+        self.pose(f, legL=(0, 0, 0), legR=(0, 0, 0), shinL=(0, 0, 0), shinR=(0, 0, 0))
+        self.pose(f + round(dur * 0.7), legL=(0, 0, 0), legR=(0, 0, 0))
+        self.pose(f + dur + 6, "rest", legL=(leg, -4, 0), legR=(leg, 4, 0), shinL=(0, 0, 0), shinR=(0, 0, 0),
+                  head=(nod, 0, 0))
+        self.sq.scl(f + dur, 1, 1, 1)
+        self.sq.scl(f + dur + 2, 1.03, 0.94, 1.03, "out")                    # the back settles on the ground
+        self.sq.scl(f + dur + 9, 1, 1, 1, "spring")
+        self.lying.append([f + 2, self.S.frames + 1])
+        return f + dur
+
+    def get_up(self, f, dur=22):
+        """back onto the feet after lie_down (the same way round). Returns the end frame."""
+        self.sq.rot(f, x=-90.0, ease="hold")
+        self.sq.rot(f + dur, x=0.0, ease="io")
+        self.head.rot(f, x=self.head.rch(0).last(f), ease="hold")
+        self.head.rot(f + dur, x=0.0)
+        for jn in ("legL", "legR"):
+            if jn in self.J:
+                self.J[jn].rot(f, *[self.J[jn].rch(i).last(f) for i in range(3)], ease="hold")
+                self.J[jn].rot(f + round(dur * 0.4), 0, 0, 0)
+        self.squash(f + dur, 0.08, 8)
+        if self.lying and self.lying[-1][1] > self.S.frames:
+            self.lying[-1][1] = f + dur - 2
+        return f + dur
+
+    def off_floor(self, f):
+        """True while the figure lies: its feet do not stand on the floor (the foot contact of actors reads this)"""
+        return any(a <= f <= b for a, b in self.lying)
+
+    def sleep(self, f0, f1=None, breath=82):
+        """asleep from f0: the eyes close and stay shut, slow deep breaths (one per `breath` frames), no blinking,
+        the head rolls a little to the side. f1: it wakes there - the eyes open, two blinks. Standing, sitting
+        or after lie_down()."""
+        end = self.S.frames + 1 if f1 is None else f1
+        self._shut(f0, f0 + 8, None if f1 is None else f1, None if f1 is None else f1 + 6)
+        env = lambda t: smooth((t - f0) / 12) * smooth((end - t) / 8) if f0 <= t <= end else 0.0      # noqa: E731
+        self.sq.sch(1).add(lambda t: 0.035 * env(t) * math.sin((t - f0) / breath * math.tau))
+        self.sq.sch(2).add(lambda t: -0.012 * env(t) * math.sin((t - f0) / breath * math.tau))
+        self.head.rch(1).add(lambda t: 5.0 * env(t))
+        if f1 is not None:
+            self.blink(f1 + 10), self.blink(f1 + 19)
         return self
 
     def take(self, f, amp=1.0):

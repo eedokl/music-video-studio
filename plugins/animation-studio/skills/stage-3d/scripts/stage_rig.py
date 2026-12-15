@@ -196,6 +196,28 @@ class RigActor(Char):
             sn = self.j("shin" + s, (0, 0, -L(f"thigh_fk.{s}")), up)
             self.j("foot" + s, (0, 0, -L(f"shin_fk.{s}")), sn)
         self.leg_len = L("thigh_fk.L") + L("shin_fk.L")
+        # lying down: how far the body and the head reach behind the feet (a rucksack, hair), from the meshes
+        self._back, self.back_head, self.head_c = 0.0, 0.0, max(0.02, self.head_z - neck.z)
+        for o in self.obs:
+            if o.type != "MESH":
+                continue
+            for v in o.data.vertices:
+                w = o.matrix_world @ v.co
+                if w.z >= neck.z:
+                    self.back_head = max(self.back_head, w.y)
+                else:
+                    self._back = max(self._back, w.y)
+        pts = {}                                             # the outline of the back from the side: per 1 cm of
+        for o in self.obs:                                   # height the point that reaches furthest back
+            if o.type != "MESH":
+                continue
+            for v in o.data.vertices:
+                w = o.matrix_world @ v.co
+                if 0.0 < w.z < neck.z and w.y > 0.0:
+                    k = round(w.z, 2)
+                    pts[k] = max(pts.get(k, 0.0), w.y)
+        self.back_pts = sorted((y, z) for z, y in pts.items())
+        self.back_low = min((z for y, z in self.back_pts if y > 0.85 * self._back), default=0.25)
         # the rig hangs on the squash node (hops, squash and stretch); bones follow helpers on the joints
         rig.parent = self.sq.obj
         rig.matrix_parent_inverse = Matrix.Identity(4)
@@ -300,6 +322,15 @@ class RigActor(Char):
             c = self._face(k)
             if c is not None:
                 c.add(lambda f, k=k: self._mouth(f, k))
+
+    @property
+    def back(self):
+        """how far the figure reaches behind its feet (hair, a rucksack): what it lies on after lie_down()"""
+        return self._back
+
+    def _lids(self):
+        c = self._face("lids")
+        return [] if c is None else [(c, 1.0)]
 
     def _mouth(self, f, k):
         """mouth slider k at frame f: Rhubarb shapes while a line is spoken, else the mouth channel opens the mouth"""
@@ -522,7 +553,8 @@ def _feet(S, acts, plant=True):
         st = a.step
         dur = st["frames"]
         home = [{s: V((r[s][0].x, r[s][0].y, r[s][2] + a.ankle[s])) for s in "LR"} for r in rows[a]]
-        free = [{s: not plant or r[s][0].z - (r[s][2] + a.ankle[s]) > st["up"] * k for s in "LR"} for r in rows[a]]
+        free = [{s: not plant or a.off_floor(i + 1) or r[s][0].z - (r[s][2] + a.ankle[s]) > st["up"] * k for s in "LR"}
+                for i, r in enumerate(rows[a])]
         yaws = [{s: _yaw(r[s][1], a.foot_rest[s]) for s in "LR"} for r in rows[a]]
         F = {s: dict(at=None, yaw=0.0, step=None, blend=0) for s in "LR"}
         mid = [(h["L"] + h["R"]) * 0.5 for h in home]

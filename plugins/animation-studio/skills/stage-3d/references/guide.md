@@ -63,6 +63,9 @@ c.at(f, x, y, heading, ease="hold")    # place / move the root (use ease="hold" 
 c.walk(f0, f1, x, y)                   # walks there with steps and bob (turns to face the way); returns step frames
 c.turn(f, heading, dur=8) ; c.face_to(f, point, dur=8)
 c.hop(f, h=0.18, dur=10, to=(x, y), spin=0)      # anticipation, jump, squash on landing (land = f + dur)
+c.hop(f, h=0.4, to=(x, y), to_z=0.12)            # lands ON something that high (a step, a key: kb.key_pos("enter").z)
+c.yawn(f, dur=44)                                # mouth wide, eyes shut, head back, arms stretch (arms=False: none)
+c.lie_down(f, dur=26) ; c.sleep(f0, f1) ; c.get_up(f, dur=22)   # onto the back / eyes shut, slow breath / up again
 c.squash(f, amt, dur) ; c.stretch(f, amt, dur) ; c.take(f) ; c.bounce(f0, f1, per, h) ; c.tremble(f0, f1)
 c.pose(f, "name", ease, **overrides)   # see POSES; "<name>_m" mirrors a pose to the other hand
 c.hands(f, R=(x, y, z), L=(...), pole=(out, back, up))   # hand targets in body-box units (see Char.hand_target)
@@ -224,7 +227,8 @@ fill, rims, window, lamps, sun beam eased from mood to mood) - a time lapse, a d
 import stage_screen as SC
 scr = SC.screen(S, R["laptop"], "desk", emit=1.0)   # project.json "screens": {"desk": {"page": "screens/desk.html", "size": [1280, 800]}}
 scr.glow(f, 0.6)                                    # brightness over time
-kb = SC.keyboard(S, (x, y, z), w=0.30, layout="us") # single keys; base=False puts the keys on a laptop deck
+kb = SC.keyboard(S, (x, y, z), w=0.30, layout="us") # single keys with gaps, wide keys and legends, in a tray
+kb = SC.keyboard(S, on=R["laptop"], layout="de")    # on a laptop: replaces its flat key panel, adds a trackpad
 hits = kb.type("Make it a film.", f0, f1)           # keys go down in time -> [(frame, character)] (sound, page)
 kb.press("enter", f) ; kb.key_pos("enter")          # one key; its world position
 ```

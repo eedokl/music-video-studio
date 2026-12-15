@@ -60,7 +60,6 @@ LAYOUTS = {
     "us": ["`1234567890-=", "qwertyuiop[]\\", "asdfghjkl;'", "zxcvbnm,./"],
     "de": ["^1234567890ß´", "qwertzuiopü+", "asdfghjklöä#", "yxcvbnm,.-"],
 }
-ROW_SHIFT = (0.0, 1.5, 1.8, 2.3)        # how far each row starts to the right, in key widths
 SHIFTED = {"us": dict(zip('~!@#$%^&*()_+{}|:"<>?', "`1234567890-=[]\\;',./")),
            "de": dict(zip('°!"§$%&/()=?`*\':;_>', "^1234567890ß´+#.,-<"))}
 
@@ -401,35 +400,85 @@ class Keyboard:
         return self.keys[k].obj.matrix_world.translation.copy()
 
 
-def keyboard(S, loc, w=0.30, rot_z=0, parent=None, name="keys", layout="us", body="grey_d", cap="plastic_w",
-             base=True):
-    """A keyboard with single keys that can be pressed: four rows of characters, a space bar, enter, shift, back.
-    w = width in metres (a laptop deck: about 0.86 of the laptop's width; base=False leaves the tray out so the
-    keys sit on the laptop). The rows run along +X, the space bar is on the -Y side (towards the user)."""
+def _rows(layout):
+    """the five rows as [(key name, width in key pitches, legend)]; every row is 15 pitches wide"""
+    ch = LAYOUTS[layout]
+    cap = lambda c: (c, 1.0, c.upper())                                                          # noqa: E731
+    rows = [[cap(c) for c in ch[0]] + [("back", 15.0 - len(ch[0]), "<-")],
+            [("tab", 1.5, "tab")] + [cap(c) for c in ch[1]],
+            [("caps", 1.75, "caps")] + [cap(c) for c in ch[2]],
+            [("shift", 2.25, "shift")] + [cap(c) for c in ch[3]] + [("shift_r", 12.75 - len(ch[3]), "shift")],
+            [("ctrl", 1.25, "ctrl"), ("fn", 1.0, "fn"), ("win", 1.25, ""), ("alt", 1.25, "alt"), ("space", 5.5, ""),
+             ("altgr", 1.25, "alt"), ("ctrl_r", 1.25, "ctrl"), ("left", 0.75, "<"), ("down", 0.75, "v"),
+             ("right", 0.75, ">")]]
+    if len(ch[1]) < 13:                                 # ISO: the enter key takes the end of two rows
+        rows[1].append(("enter", 13.5 - len(ch[1]), "enter"))
+        rows[2].append(("enter_low", 13.25 - len(ch[2]), ""))
+    else:
+        rows[1][-1] = (ch[1][-1], 1.5, ch[1][-1].upper())
+        rows[2].append(("enter", 13.25 - len(ch[2]), "enter"))
+    return rows
+
+
+def keyboard(S, loc=(0, 0, 0), w=0.30, rot_z=0, parent=None, name="keys", layout="us", body=None, cap=None,
+             base=True, legends=True, on=None):
+    """A keyboard with single keys that can be pressed, built like a laptop keyboard: low caps with rounded edges
+    and a clear gap between them in a dark well, staggered rows, wide tab / caps / shift / enter / backspace keys, a
+    bottom row with space bar and arrows, a printed legend on every cap (legends=False leaves them out).
+    w = width in metres (on a laptop deck: about 0.86 of the laptop's width with base=False, which leaves the tray
+    out so the well lies on the deck). The rows run along +X, the space bar is on the -Y side (towards the user).
+    Keys: every character of the layout ("us" / "de"), "space", "enter", "shift", "back", "tab", "caps", "ctrl",
+    "alt", "fn", "left", "down", "right". body / cap: own materials for the tray and the caps.
+    on = a laptop of stage_props: the keyboard takes the place and width of the laptop's flat key panel (which is
+    hidden), sits at its far edge and gets a trackpad in front; loc, w, parent and base are then not needed."""
+    import bpy
     import stage_core as C
     import stage_props as PR
-    rows = LAYOUTS[layout]
-    u = w / 14.6                                    # one key pitch
-    kw, kh, gapz = u * 0.86, u * 0.36, u * 0.12
+    pad = None
+    if on is not None:
+        par = on.obj if hasattr(on, "obj") else on
+        flat = bpy.data.objects.get(par.name + "_keys")
+        if flat is None:
+            raise SystemExit(f"keyboard(on=...): {par.name} has no key panel ({par.name}_keys) - give loc and w instead")
+        flat.hide_render = flat.hide_viewport = True
+        fw, fd, fz = flat.dimensions.x, flat.dimensions.y, flat.location.z - flat.dimensions.z / 2
+        w = min(fw, 3.0 * fd * 0.72)                 # five rows are w / 3 deep; leave room for the trackpad
+        far = flat.location.y + fd / 2
+        loc, parent, base = (flat.location.x, far - w / 6 - w / 90, fz), on, False
+        front = flat.location.y - fd / 2
+        room = (far - w / 3 - w / 45) - front
+        if room > w * 0.06:
+            pad = (w * 0.34, room * 0.82, front + room * 0.5 - loc[1])
+    u = w / 15.0                                    # one key pitch
+    gap, kh = u * 0.17, u * 0.11
+    C.mat("key_cap", "#2A2D32", rough=0.42, coat=0.15)
+    C.mat("key_well", "#101214", rough=0.7)
+    C.mat("key_tray", "#3A3F46", rough=0.5)
+    C.mat("key_legend", "#E9EAE6", rough=0.5, emit=0.25)
     g = PR.grp(S, name, loc, parent, (0, 0, rot_z))
+    z0 = 0.0
     if base:
-        C.box(name + "_tray", (w + u * 0.5, u * 5.7, u * 0.5), (0, 0, u * 0.25), body, g, bevel=u * 0.1)
-    z0 = (u * 0.5 if base else 0.0) + gapz
+        C.box(name + "_tray", (w + u * 0.9, u * 5.9, u * 0.45), (0, 0, u * 0.225), body or "key_tray", g, bevel=u * 0.12)
+        z0 = u * 0.45
+    C.box(name + "_well", (w + gap, u * 5 + gap, u * 0.03), (0, 0, z0 + u * 0.015), "key_well", g, bevel=0)
+    if pad:
+        C.mat("key_pad", "#4A4F57", rough=0.3, coat=0.3)
+        C.box(name + "_pad", (pad[0], pad[1], u * 0.03), (0, pad[2], z0 + u * 0.015), "key_pad", g, bevel=0)
+    z0 += u * 0.03 + kh * 0.75                      # the caps stand a little out of the well
     keys = {}
-
-    def cap_at(key, x, r, width=1.0):
-        o = C.box(f"{name}_k_{len(keys):02d}", (kw + (width - 1) * u, kw, kh), (x, (1.5 - r) * u + u * 0.5, z0 + kh / 2),
-                  cap, g, bevel=u * 0.06)
-        keys[key] = C.Node(S, o)
-
-    for r, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            cap_at(ch, -w / 2 + (ROW_SHIFT[r] + i + 0.5) * u, r)
-    cap_at("back", -w / 2 + (ROW_SHIFT[0] + len(rows[0]) + 0.75) * u, 0, 1.5)
-    cap_at("enter", -w / 2 + (ROW_SHIFT[2] + len(rows[2]) + 0.9) * u, 2, 1.8)
-    cap_at("shift", -w / 2 + 1.1 * u, 3, 2.2)
-    cap_at("space", 0.0, 4, 6.0)
-    return Keyboard(S, g, keys, kh * 0.55, layout)
+    for r, row in enumerate(_rows(layout)):
+        x = -w / 2
+        for key, width, legend in row:
+            o = C.box(f"{name}_k_{len(keys):02d}", (width * u - gap, u - gap, kh), (x + width * u / 2, (2 - r) * u, z0),
+                      cap or "key_cap", g, bevel=u * 0.045, seg=2)
+            keys[key] = C.Node(S, o)
+            if legends and legend:
+                small = len(legend) > 1
+                C.text(f"{name}_t_{len(keys):02d}", legend, u * (0.2 if small else 0.34), "key_legend",
+                       ((-(width * u - gap) / 2 + u * 0.14) if small else 0.0, -u * 0.2 if small else 0.0,
+                        kh / 2 + u * 0.004), o, rot=(0, 0, 0), extrude=0.0, align="LEFT" if small else "CENTER")
+            x += width * u
+    return Keyboard(S, g, keys, kh * 0.6, layout)
 
 
 if __name__ == "__main__":
