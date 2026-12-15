@@ -137,6 +137,70 @@ why = "H3 drew the tripod into a shot through glass."
 fix = "Say 'the view does not move' instead of naming the camera."
 source = "ai-video references/h3-ref2va.md"
 
+# H3 prompt grammar from MiniMax's own guides (VIDEO_PROMPT_WRITING_GUIDE_base_en / _ref_en in MiniMaxAI/MiniMax-H3),
+# as collected in JuneYaooo/rea-video (capabilities/prompting.yaml) and JuneYaooo/capsule-cinema, read 2026-12-13.
+# Severity is "info" where a rule has not been measured on our own takes; h3-not-in-own-format was (h3-start-image.md).
+
+[[rule]]
+id = "h3-line-in-quotes"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "info"
+check = "present"
+pattern = '\b(sings?|says?|speaks?|shouts?|whispers?|calls?)\b[^.<"“]{0,60}["“][^"”<]{3,}["”]'
+why = "In H3's grammar English double quotes mean writing that is visible in the picture; a quoted sung or spoken line can come back as letters in the frame (H3 is reported to draw random big text and cards)."
+fix = "Put the words into a dialogue tag: (S1) <d>[German] the words.</d> - delivery and action outside the tag."
+source = "MiniMax H3 prompt guide via rea-video prompting.yaml minimax-h3 'dialogue'; capsule-cinema dual_role lessons"
+
+[[rule]]
+id = "h3-ellipsis-in-line"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "info"
+check = "present"
+pattern = '<d>[^<]*(\.\.\.|…)[^<]*</d>'
+why = "H3's guide forbids ellipses inside a spoken line (the pause is not played as written)."
+fix = "End the sentence with a period and write the pause as an action outside the tag."
+source = "MiniMax H3 prompt guide via rea-video prompting.yaml minimax-h3 'dialogue'"
+
+[[rule]]
+id = "h3-not-in-own-format"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "warn"
+check = "absent"
+pattern = 'integrated_multimodal_description:[\s\S]*overall_soundscape:[\s\S]*non_diegetic_music:|subject_definitions'
+why = "A sung start-image take written as prose lost the given vocal in nearly half the parts of a film; the same takes in MiniMax's own format kept it (envelope r 0.76 / 0.99 / 0.96 against 0.17 / 0.12 / -0.04, three takes, 2026-12-13)."
+fix = "Write the take in MiniMax's format: alignment sentence, blank line, 'integrated_multimodal_description: [Shot 1] ...', 'overall_soundscape: ...', 'non_diegetic_music: ... or N/A' - and quote only the words the clip holds."
+source = "ai-video references/h3-start-image.md 'How to prompt'; MiniMax H3 prompt guide"
+
+[[rule]]
+id = "h3-cut-as-time-range"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "info"
+check = "present"
+pattern = '\[Shot\s*[2-9]\d*\][^\[]{0,30}\d+(\.\d+)?\s*(-|–|to)\s*\d+(\.\d+)?\s*s\b'
+why = "A cut inside one H3 take is written as one rising time point, not as a range. (Timed beats inside ONE shot, '0-1.5 s: ...', are a different thing and were played as written.)"
+fix = "Write '[Shot 2] At 00:03.500, the camera cuts to: ...'. Cuts land about 0.1 s late and lines up to 2 s late: write the time early and keep the action before it short."
+source = "MiniMax H3 prompt guide via rea-video prompting.yaml minimax-h3 'multi_shot' and 'pitfalls'"
+
+[[rule]]
+id = "h3-move-without-end-framing"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "info"
+check = "present"
+pattern = '\b(dolly|dollies|push(es)?)[- ]in\b(?![^.]{0,120}\b(from|to|until|ends? (on|in|at)|stops? (on|in|at))\b)'
+why = "A bare 'slow dolly-in' moved very little in a third-party H3 test; the move shows when the first and the last framing are named."
+fix = "Name both ends as picture edges: 'pushes in from her whole figure to her face filling the picture'. One main camera move per shot."
+source = "rea-video prompting.yaml minimax-h3 'camera' (third-party guide)"
+
 [[rule]]
 id = "liquid-without-source"
 scope = "prompt"

@@ -219,8 +219,8 @@ def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=
             raise ValueError(f"quality {quality!r}: one of {sorted(minimax_ref.QUALITY)}")
         q = minimax_ref.QUALITY[quality]
         (w, h), steps = q["first"], q["steps"]
-    if suffix is None:
-        suffix = OPENS if q else H3_SUFFIX
+    if suffix is None:                                          # a prompt in MiniMax's own format is sent as written
+        suffix = "" if "integrated_multimodal_description:" in prompt else (OPENS if q else H3_SUFFIX)
     wf = {
         "1": {"class_type": "UNETLoader", "inputs": {"unet_name": comfy_models.file("minimax_h3"),
                                                      "weight_dtype": "default"}},
