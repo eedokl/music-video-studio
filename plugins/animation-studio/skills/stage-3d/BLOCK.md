@@ -9,12 +9,12 @@
 
 A film is a project folder: `project.json` (the clips in order, sizes, palette, look, spoken lines - format in
 `stage_project.py`), `scenes/<clip>.py` (one Python module per clip: `FRAMES`, optional `SEED`, `build(S)`),
-`speech/` (spoken lines), `out/<clip>/…` (renders). The cut with sound and look is `film-finish` `clip_film.py`.
+`speech/` (spoken lines), `screens/` (pages shown on screens), `out/<clip>/…` (renders). The cut with sound and look is `film-finish` `clip_film.py`.
 
 ## Setup (once per machine)
 - Blender 4.2+ (tested 5.2 LTS): config key `blender`. Check: `uv run "<plugin>/skills/stage-3d/scripts/stage_run.py" check`
 - A graphics card is used when Cycles finds one (OptiX, CUDA, HIP, Metal, oneAPI), otherwise the CPU (slow).
-- Lip sync needs `rhubarb`; the cut needs `ffmpeg`.
+- Lip sync needs `rhubarb`; the cut needs `ffmpeg`; screens that show a page need a Chrome / Edge (config key `browser`).
 - Realistic actors (`"figures": "rigify"`): a folder of `<name>/figur.blend` - per project in `actors/`, or for the
   machine config key `actors3d` (`check_tools.py --set actors3d=<folder>`).
 
@@ -26,7 +26,7 @@ A film is a project folder: `project.json` (the clips in order, sizes, palette, 
 | `stage_run.py status <project> [--q film]` | uv | rendered / missing frames per clip, and how long the missing ones take (each `film` run stores the clip's seconds per frame in `out/<clip>/<q>/speed.json`; `film` prints the estimate when it starts) |
 | `stage_speech.py prepare\|show <project>` | uv | Rhubarb mouth cues + word times of project.json `lines` → `speech/lines.json`; `show` prints the word frames |
 | `stage_film.py` | Blender | builds one clip and renders it (started by stage_run.py); writes `out/<clip>/build.json` (cuts, spoken lines with their frames) |
-| `stage_frames.py` | Blender | per-frame fingerprints of a built clip (object matrices + visibility, mesh / curve data, shape key values, modifier + constraint settings, rig poses, lights, cameras, every node value of materials / world, render settings) and the list of changed frames - not the deformed vertices (multi-threaded modifiers change their last bit on every build) |
+| `stage_frames.py` | Blender | per-frame fingerprints of a built clip (object matrices + visibility, mesh / curve data, shape key values, modifier + constraint settings, rig poses, lights, cameras, every node value of every material / the world, render settings) and the list of changed frames - not the deformed vertices (multi-threaded modifiers change their last bit on every build) |
 | `stage_core.py` | Blender | `Stage`, `Node`, channels and easing, primitives, materials, text, cameras, lights, palettes, render settings |
 | `stage_actor.py` | Blender | the rig `Char` + acting API, poses, moods, lip sync, the bundled figure `Toy`, `cast()` |
 | `stage_rig.py` | Blender | realistic actors: Rigify figures (`"figures": "rigify"`, `"actors"`) with the same acting API, Rhubarb face sliders, feet planted on the floor with steps, arms kept out of furniture (`contact()` after the bake), `report()` = `--contact` |
@@ -34,7 +34,8 @@ A film is a project folder: `project.json` (the clips in order, sizes, palette, 
 | `stage_theatre.py` | Blender | theatre machinery: `Change` (set changes in view between "worlds": pieces fly / roll / sink / unroll, light down to a follow spot and up on the new world, stagehands crossing), `set_change` (a whole set dict as a world), `show_stage` (velvet backdrop, bulb arch, lacquer floor with footlights, coloured spots), `Curtain` (open / close), `light_show` (moving heads with beams in haze, on the beat), `follow_spot`, `dim`, `stagehand` |
 | `stage_outtake.py` | Blender | outtakes for the end credits: `take()` (still camera + a clapperboard on a black sleeve that comes up into the lens and claps; title from project.json, scene, take), `clapperboard()`, `crack_up(figure, f0, f1)` (breaks up laughing), `to_camera()`; clips with `"part": "credits"` are rendered with the film but not cut into it (film-finish credits.py shows them) |
 | `stage_looks.py` | Blender | six other makes of the same figures: `ragdoll` (cloth, seams, button eyes), `puppet` (fleece, flap mouth, arm rods), `stopmotion` (gothic armature puppets: clay skin, huge eyes, stripes), `clay` (plasticine), `paper` (papercraft), `marionette` (wooden string puppets) |
-| `stage_props.py` / `stage_sets.py` / `stage_shots.py` | Blender | props; the office set with light moods; `closeup`, `medium`, `two_shot`, `ots` |
+| `stage_screen.py new\|capture\|show <project> ...` | uv / Blender | **screens that show a real page**: project.json `"screens"` names a page of the project that draws itself from `?t=<film second>`; it is photographed once per frame with a headless browser (config key `browser`; `stage_run.py` does it before Blender starts) and `SC.screen(S, laptop, "desk")` lays the pictures on a screen as a self-lit sequence (`.glow(f, v)`). `SC.keyboard()` = a keyboard with single keys, `.type(text, f0, f1)` presses them in time and returns the key frames. A changed page re-renders only the frames whose picture changed. How to make such a film: animated-3d-film `references/screen-film.md` |
+| `stage_props.py` / `stage_sets.py` / `stage_shots.py` | Blender | props; the office set with light moods, `sets.light_arc(S, R, [(frame, mood), ...])` = the light changes inside a clip (a time lapse into the night); `closeup`, `medium`, `two_shot`, `ots` |
 | `stage_project.py` | any | `Film`: project.json, clips, frame paths, missing frames |
 
 Qualities: **draft** (half size, 24 samples, ~0.7 s/frame on an RTX 5060 Ti - contact sheets and the whole-film

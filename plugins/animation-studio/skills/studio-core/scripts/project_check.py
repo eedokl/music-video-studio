@@ -192,6 +192,11 @@ FILM3D = {                                            # animated-3d-film project
                "doc": '{"mo": "tim"} - which realistic actor (<actors>/<name>/figur.blend) plays which part '
                       '("figures": "rigify")'},
     "cast": {"type": (DICT,), "doc": '{"mo": "bear", "kit": {"look": "cat", "glasses": true}} - the bundled toy figures'},
+    "screens": {"type": (DICT,), "each": {"type": (DICT,), "need": ("page",),
+                                          "fields": {"page": {"type": (STR,)}, "size": {"type": (LIST,)},
+                                                     "t0": {"type": (NUM,)}, "at": {"type": (DICT,)}}},
+                "doc": '{"desk": {"page": "screens/desk.html", "size": [1280, 800]}} - screens that show a page of '
+                       'the project, drawn from the film time (stage-3d stage_screen.py)'},
     "final": {"type": (STR,)},
 }
 SCHEMAS = {"song": SONG, "talk": TALK, "short": SHORT, "deck": DECK, "film3d": FILM3D}

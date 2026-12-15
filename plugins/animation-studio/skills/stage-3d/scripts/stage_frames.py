@@ -13,6 +13,12 @@ and once for the clip (`static`): the render settings, image files (path + time)
 The fingerprints go to out/<clip>/<q>/frames.json. `changed(old, new, blur)` lists the frames whose hash differs
 (+ the neighbours when motion blur is on: a blurred frame sees half a frame to each side); a different `static`
 means every frame.
+
+Version 2 (the file says which): the node trees of materials are told apart by the material they belong to. In
+version 1 every material's own tree had the same name ("Shader Nodetree"), so only the first material's node values
+were in the fingerprint - a keyed glow or a changed roughness on any other material went unseen. A frames.json of
+version 1 is still compared the old way (`frames_v1` / `static_v1` are computed too), so frames rendered before
+are not thrown away; the file written after that check is version 2.
 """
 import hashlib
 import json
@@ -23,7 +29,8 @@ import bpy
 import numpy as np
 
 DIGITS = 4                           # 0.1 mm / 1e-4 - float noise between two builds must not count as a change
-VERSION = 1
+VERSION = 2
+LEGACY = [False]                     # while True the hashes are made the version-1 way (see the docstring)
 
 
 def _h():
@@ -53,9 +60,12 @@ def _val(h, v):
 
 def _tree(h, nt, seen):
     """every node input default value and the main node settings of a node tree (and its groups)"""
-    if nt is None or nt.name_full in seen:
+    if nt is None:
         return
-    seen.add(nt.name_full)
+    key = nt.name_full if LEGACY[0] else nt.as_pointer()      # own trees of materials all carry the same name
+    if key in seen:
+        return
+    seen.add(key)
     h.update(nt.name_full.encode("utf-8", "replace"))
     for n in nt.nodes:
         h.update(n.bl_idname.encode())
@@ -212,7 +222,7 @@ def _static(sc):
             continue
         p = bpy.path.abspath(im.filepath) if im.filepath else ""
         h.update(f"{im.name_full}|{p}|{os.path.getmtime(p) if p and os.path.exists(p) else 0}".encode("utf-8", "replace"))
-    _val(h, [sc.frame_start, sc.frame_end, VERSION])
+    _val(h, [sc.frame_start, sc.frame_end, 1 if LEGACY[0] else VERSION])
     return h.hexdigest()
 
 
@@ -220,16 +230,27 @@ def fingerprints(S, frames):
     """{"static": hash, "frames": {"1": hash, ...}} for frames 1..frames (the scene stays on the frame it had)"""
     sc = S.scene
     keep = sc.frame_current
-    out, cache = {"version": VERSION, "static": _static(sc), "frames": {}}, {}
+    out, cache = {"version": VERSION, "static": _static(sc), "frames": {}, "frames_v1": {}}, {}
+    LEGACY[0] = True
+    out["static_v1"] = _static(sc)
+    LEGACY[0] = False
     for f in range(1, frames + 1):
         sc.frame_set(f)
-        out["frames"][str(f)] = _frame(sc, bpy.context.evaluated_depsgraph_get(), cache)
+        dg = bpy.context.evaluated_depsgraph_get()
+        out["frames"][str(f)] = _frame(sc, dg, cache)
+        LEGACY[0] = True
+        try:
+            out["frames_v1"][str(f)] = _frame(sc, dg, cache)
+        finally:
+            LEGACY[0] = False
     sc.frame_set(keep)
     return out
 
 
 def changed(old, new, blur, frames):
     """frame numbers whose picture is different (all on a different static part or format)"""
+    if old and old.get("version") == 1 and "frames_v1" in new:      # frames rendered before version 2
+        new = {"version": 1, "static": new["static_v1"], "frames": new["frames_v1"]}
     if not old or old.get("version") != new["version"] or old.get("static") != new["static"]:
         return list(range(1, frames + 1))
     o, n = old.get("frames", {}), new["frames"]
@@ -262,5 +283,5 @@ def save(path, fp):
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".part.json")
-    tmp.write_text(json.dumps(fp), encoding="utf-8")
+    tmp.write_text(json.dumps({k: v for k, v in fp.items() if not k.endswith("_v1")}), encoding="utf-8")
     os.replace(tmp, p)

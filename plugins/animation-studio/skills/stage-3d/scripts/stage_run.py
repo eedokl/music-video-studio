@@ -51,6 +51,9 @@ HERE = Path(__file__).resolve().parent
 def blender(project, clip, *args):
     """run stage_film.py in Blender; its progress lines are passed on, the rest of Blender's chatter is dropped"""
     from gpu_lock import acquire
+    if Film(project).get("screens"):                # screens that show a page: photograph what is missing first
+        import stage_screen
+        stage_screen.capture(project, clip)
     acquire("stage3d_blender", model="blender")
     cmd = [config.need("blender"), "-b", "--factory-startup", "--python-exit-code", "1", "--python",
            str(HERE / "stage_film.py"), "--", str(project), clip, *[str(a) for a in args]]
@@ -60,7 +63,7 @@ def blender(project, clip, *args):
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
     tail, shown = [], []
     show = ("BUILT", "RENDERED", "DONE", "Traceback", "Error", "  File ", "SystemExit", "ACTOR", "CONTACT", "CHANGED",
-            "FINGERPRINT")
+            "FINGERPRINT", "SCREEN")
     try:
         for line in p.stdout:
             line = line.rstrip()
@@ -155,6 +158,14 @@ def source_key(F, clip, q, engine):
         spec["actors"] = F.get("actors")
     if F.get("figures") not in (None, "", "toy"):          # only when set: older frames keep their key
         spec["figures"] = F.get("figures")
+    if F.get("screens"):                                    # only when set: the pages the screens show (the
+        import stage_screen                                 # pictures of a changed page are taken before Blender
+        spec["screens"] = F.get("screens")                  # starts; the key holds the pages, not the pictures)
+        for name in sorted(F.get("screens")):
+            page = F.dir / str((F.get("screens")[name] or {}).get("page", ""))
+            if page.is_file():
+                mods += stage_screen._page_files(F.dir, (F.get("screens")[name])["page"])
+        spec["screen_t"] = stage_screen.clip_start(F.p, clip)
     spec.update(clip=clip, frames=F.clip(clip)[1], q=q, engine=engine)
     return {"key": derived.key(mods, spec), "lines": derived.key([], lines) if b.exists() else None}
 

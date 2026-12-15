@@ -38,6 +38,7 @@ Needs Blender 4.2+ (config key `blender`), ffmpeg, Rhubarb; a graphics card make
   `"figures": "rigify"`, `"actors": {"mo": "tim", "kit": "claudia"}` (`film3d.py new ... --figures rigify`);
   they need `<project>/actors/<name>/figur.blend` or the config key `actors3d` (stage-3d guide "Realistic actors").
 - **Sound?** Spoken lines by the voice block, recorded wavs, an existing finished sound track, music.
+- **A screen?** If a screen matters in the story, ask what is on it and when (step 3c).
 - **Look?** Default: ivory walls, dark walnut, one coral accent, low golden light, the darker "cinema" finish.
   Other palettes / a bright "ad" finish on request.
 - **Fast or detail?** Always say what the two cost and ask before a long render: the fast preview (draft quality,
@@ -92,6 +93,16 @@ differently than sung); `film3d.py song <folder>` → `timing.json`, a vocal sli
 lines / audio and a scene module per clip. It reports lines the recognition placed in silence - check them and
 set `"fix"`. Scenes take every frame from the song (`import stage_song as SG`: `SG.sing`, `SG.groove`, `SG.word`,
 `SG.beats`, `SG.f`); no `line` / `speak` / `sound` steps – the song is the sound.
+
+## 3c. A film with a screen in it
+
+A laptop or monitor that plays a part (a sentence is typed, a plan appears, a drawing grows through a night) shows
+a **page of the project that draws itself from the film time** - photographed per frame, laid on the screen, lit
+by it. Read [references/screen-film.md](references/screen-film.md) first. In short:
+`uv run "${CLAUDE_PLUGIN_ROOT}/skills/stage-3d/scripts/stage_screen.py" new <folder> desk --size 1280x800` →
+`screens/desk.html` + project.json `"screens"`; write the page as `draw(t)`; in the scene `SC.screen(S, laptop,
+"desk")`, keys with `SC.keyboard(...).type(text, f0, f1)`, the light through the day with `sets.light_arc`.
+Renders photograph the page by themselves; a changed page re-renders only the frames it changes.
 
 ## 4. Build the scenes
 

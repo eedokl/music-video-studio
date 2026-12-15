@@ -17,6 +17,8 @@ project.json:
                                        mouths, gothic stop-motion puppets, plasticine, papercraft, string puppets
                                        | "rigify": realistic actors (stage_rig.py)
   "actors": {"mo": "tim"}              which actor (<actors>/<name>/figur.blend) plays which part ("rigify")
+  "screens": {"desk": {"page": "screens/desk.html", "size": [1280, 800]}}   screens that show a page of the project,
+                                       drawn from the film time (stage_screen.py)
 """
 import json
 import os

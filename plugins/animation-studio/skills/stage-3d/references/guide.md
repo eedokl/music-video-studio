@@ -215,6 +215,23 @@ bubble (speech / thought / cloud), card, ui_text, ui_bar, neon, star, Bot, confe
 and what they return in `stage_props.py`. `sets.office(S, mood=..., poster=(headline, text), book=...,
 ceiling=False)` returns its nodes (table, board, window, lamps, mugs, laptop …); `sets.seat(cast)` places the cast
 at the table (`sets.PLACES`, `sets.TABLE_Z` = table top). Palettes and light moods: BLOCK.md.
+`sets.light_arc(S, R, [(1, "golden"), (90, "dusk"), (150, "night")])` changes the light inside a clip (sky, key,
+fill, rims, window, lamps, sun beam eased from mood to mood) - a time lapse, a dawn coming up.
+
+### Screens and keys (stage_screen)
+
+```python
+import stage_screen as SC
+scr = SC.screen(S, R["laptop"], "desk", emit=1.0)   # project.json "screens": {"desk": {"page": "screens/desk.html", "size": [1280, 800]}}
+scr.glow(f, 0.6)                                    # brightness over time
+kb = SC.keyboard(S, (x, y, z), w=0.30, layout="us") # single keys; base=False puts the keys on a laptop deck
+hits = kb.type("Make it a film.", f0, f1)           # keys go down in time -> [(frame, character)] (sound, page)
+kb.press("enter", f) ; kb.key_pos("enter")          # one key; its world position
+```
+The page is opened as `?t=<film second>&clip=..&f=..` and must draw everything from `t` (no transitions, timers,
+network). Its pictures are photographed before Blender starts and kept in `out/<clip>/screens/`; after a change
+of the page only the frames whose picture changed are rendered again. `emit`: 1.0 in a dim room, 2-3 against sun,
+0.5-0.8 at night. The whole way, the shots that work and the mistakes: animated-3d-film `references/screen-film.md`.
 
 ## The look: a premium animated advertisement
 
@@ -233,8 +250,9 @@ at the table (`sets.PLACES`, `sets.TABLE_Z` = table top). Palettes and light moo
 - **Acting**: play the story beats, anticipation before every big move, hold key poses long enough to read,
   overlap actions between figures (someone always reacts), use the eyes/brows (`mood`) on every beat, let figures
   look at what the story is about. Silent figures are never frozen.
-- **Screens**: a screen that matters shows real content – render a small HTML page to images and put them on the
-  screen with `image_mat` (emissive) instead of building UI from boxes.
+- **Screens**: a screen that matters shows real content – a page of the project that draws itself from the film
+  time, photographed per frame and laid on the screen: `SC.screen(S, R["laptop"], "desk")` (`stage_screen.py`;
+  project.json `"screens"`). One still picture: `image_mat` (emissive). Not UI built from boxes.
 - **Text** in the picture must be spelled exactly as in the script, large enough to read at the film size, and
   must not contain company names or logos.
 - Keep it fast to render: no volumetrics unless the shot lives from it (and then check `--q film` stays under

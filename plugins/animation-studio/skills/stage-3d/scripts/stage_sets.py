@@ -110,6 +110,61 @@ def office(S, lights=True, warm=1.0, props=True, name="office",
     return R
 
 
+def light_arc(S, R, keys, warm=1.0, ease="io"):
+    """Let the light of an office(S, mood=...) change inside one clip - a time lapse from afternoon to night, a
+    dawn that comes up. keys = [(frame, mood), ...] in time order, the first mood should be the one the office was
+    built with; R = what office() returned. Everything a mood sets is eased from key to key: sky, key, fill and rim
+    lights, the window and its pane, the pendant lamps, the sun beam (made here when a later mood needs one).
+    A switch that clicks on is not eased: key that light yourself with ease="hold"."""
+    import bpy
+    from stage_core import srgb
+
+    def col(ch3, f, hexc, e):
+        for i, v in enumerate(srgb(hexc)[:3]):
+            ch3[i].key(f, v, e)
+
+    def sock(node, name, nth=0):
+        hits = [i for i, s in enumerate(node.inputs) if s.name == name]
+        return f'nodes["{node.name}"].inputs[{hits[nth]}].default_value'
+
+    wnt = S.scene.world.node_tree
+    bg = next(n for n in wnt.nodes if n.bl_idname == "ShaderNodeBackground")
+    mx = next(n for n in wnt.nodes if n.bl_idname == "ShaderNodeMix")
+    ia = [i for i, s in enumerate(mx.inputs) if s.name == "A" and s.type == "RGBA"][0]
+    ib = [i for i, s in enumerate(mx.inputs) if s.name == "B" and s.type == "RGBA"][0]
+    w_top = [S.ch(wnt, f'nodes["{mx.name}"].inputs[{ib}].default_value', i) for i in range(3)]
+    w_bot = [S.ch(wnt, f'nodes["{mx.name}"].inputs[{ia}].default_value', i) for i in range(3)]
+    w_str = S.ch(wnt, sock(bg, "Strength"))
+    if any(LIGHT[m]["beam"] for _, m in keys) and "beam" not in R:
+        R["beam"] = sunbeam(0.0, "#FFAE66")
+    win_l = bpy.data.objects.get("win_light")
+    sky = bpy.data.materials.get("win_sky")
+    sky_n = next(n for n in sky.node_tree.nodes if n.bl_idname == "ShaderNodeEmission") if sky else None
+    lamps = [bpy.data.objects.get(f"lamp{i}_l") for i in range(len(R.get("lamps", [])))]
+    for k, (f, mood) in enumerate(keys):
+        L, e = LIGHT[mood], ("hold" if k == 0 else ease)
+        col(w_bot, f, L["world"][1], e), col(w_top, f, L["world"][0], e), w_str.key(f, L["world"][2], e)
+        for nm in ("key", "fill", "rim", "rim2"):
+            if nm in R:
+                d = R[nm].data
+                S.ch(d, "energy").key(f, L[nm][0] * (warm if nm == "key" else 1.0), e)
+                col([S.ch(d, "color", i) for i in range(3)], f, L[nm][1], e)
+        if win_l is not None:
+            S.ch(win_l.data, "energy").key(f, L["window"][0] * warm, e)
+            col([S.ch(win_l.data, "color", i) for i in range(3)], f, L["window"][1], e)
+        if sky_n is not None:
+            nt = sky.node_tree
+            col([S.ch(nt, sock(sky_n, "Color"), i) for i in range(3)], f, L["window"][2], e)
+            S.ch(nt, sock(sky_n, "Strength")).key(f, L["window"][3], e)
+        for o in lamps:
+            if o is not None:
+                S.ch(o.data, "energy").key(f, L["lamps"] * warm, e)
+        if "beam" in R:
+            S.ch(R["beam"].data, "energy").key(f, L["beam"][0] * warm if L["beam"] else 0.0, e)
+            if L["beam"]:
+                col([S.ch(R["beam"].data, "color", i) for i in range(3)], f, L["beam"][1], e)
+
+
 def sunbeam(power, color, loc=(-4.25, -1.6, 2.5), aim=(1.2, 2.2, 1.35), name="beam"):
     """low sun through a window that is out of the picture: a spot behind a window cross, raking over the figures
     and the back wall (the cross and its frame are invisible to the camera, only their shadow shows)"""

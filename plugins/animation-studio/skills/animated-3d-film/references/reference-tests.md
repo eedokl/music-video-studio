@@ -39,3 +39,20 @@ time helpers, from which `song_film.py` and stage-3d `stage_song.py` were made. 
 Not covered: the scenes of the reference film still use the project's own helper module, not `stage_song.py`
 (same code, moved); `stage_song.sing` / `groove` inside Blender are only covered by the e2e test
 `animated-3d-film-stage-song`; `preview --mail` was not run through a whole preview.
+
+## A film with a screen: the reference "Nachtschicht" (2026-12)
+
+The reference is a 59 s desk-top film made with its own scripts before `stage_screen.py` existed: a laptop whose
+screen is a web page drawn from the film time (1,332 pictures at 2560x1656), a small Rigify figure beside it, a
+light arc from golden hour through the night to the morning, a sentence typed on single keys. `stage_screen.py`,
+`sets.light_arc` and the guide `screen-film.md` were made from it. The project itself was not changed.
+
+| Test | Built with | Compared | Result |
+|---|---|---|---|
+| two shots rebuilt | scratch film folder, `film3d.py new` + `clip`; the reference's page copied to `screens/desk.html` unchanged, `"at"` for the two page seconds (9.0 and 23.5); a shared set module with a 2.6 m laptop for the 1 m actor, `SC.screen`, `SC.keyboard(...).type` with the reference's sentence and times; `film3d.py preview` | contact sheets of both clips, by eye: the screen changes per frame, the typed sentence grows, the focus pull | 72 pictures photographed in 17 s (2560x1656; a second run gave identical pictures), 192 draft frames in 1.7 min; the sentence grows letter by letter and the drawing appears in the night clip as in the reference, checked on sheets and not frame against frame; the framing and light were only roughed in, not matched |
+| page change | a mark added to the page from page second 27.5 on, `stage_run.py film` | which pictures and frames are made again | 23 of 120 pictures new, `CHANGED c02_night 23 of 120` (frames 98-120), the other clip untouched; a run without a change renders nothing |
+| fingerprint | the same run before the fix of `stage_frames.py` | - | 0 frames re-rendered: only the first material's node tree was in the fingerprint (every material's own tree has the same name). Fixed as version 2; a version-1 `frames.json` is still compared the old way, so earlier frames are kept |
+
+Not covered: the reference's acting (the hop on the enter key, the yawn, sleeping) was not rebuilt with the acting
+API; `sets.light_arc` is only covered by the e2e test `animated-3d-film-screen` (it runs, its look was not judged
+on a full clip); key sounds from the `hits` of `type()` were not mixed through the plugin.

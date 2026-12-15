@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Screen "{{NAME}}" of a 3D film (stage-3d stage_screen.py). The page is photographed once per film frame:
+     it is opened as  ?t=<film second>&clip=<clip>&f=<clip frame>&frames=<clip frames>&fps=24  and must show the
+     screen at that moment as soon as it has loaded. So: everything is computed from t in draw() - no CSS
+     transitions or animations, no timers, no network (fonts and pictures lie beside this file).
+     Open it in a browser with ?t=3.5 to see second 3.5; the arrow keys step through the frames. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: {{W}}px; height: {{H}}px; overflow: hidden; background: #f4f1ea;
+               font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #2b2622; }
+  .bar { height: 44px; background: #3a2f2a; color: #f2e7d8; display: flex; align-items: center; padding: 0 18px;
+         font-size: 18px; justify-content: space-between; }
+  .box { margin: 70px auto 0; width: 70%; border: 2px solid #c9bfb0; border-radius: 14px; padding: 22px 26px;
+         font-size: 34px; min-height: 44px; background: #fffdf8; }
+  .caret { display: inline-block; width: 3px; height: 38px; background: #d9643a; vertical-align: -6px; }
+  .list { margin: 40px auto 0; width: 70%; font-size: 26px; line-height: 1.7; }
+  .list div { opacity: 0.25; } .list div.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="bar"><span>{{NAME}}</span><span id="clock"></span></div>
+<div class="box"><span id="typed"></span><span class="caret" id="caret"></span></div>
+<div class="list" id="list"></div>
+<script>
+// ---- the script of this screen: what happens at which film second -------------------------------------------
+const TYPE = { text: "Make it a film.", from: 1.0, to: 4.0 };      // the same numbers as kb.type(text, f0, f1)
+const STEPS = [[5.0, "Read the song"], [5.6, "Draw the storyboard"], [6.2, "Ink and colour"], [6.8, "Done."]];
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const q = new URLSearchParams(location.search);
+let t = parseFloat(q.get("t") || "0");
+const fps = parseFloat(q.get("fps") || "24");
+
+function draw(t) {
+  // typing: character k appears at from + (k + 0.5) / n * (to - from) - stage_screen.typing() uses the same rule
+  const n = TYPE.text.length;
+  const k = Math.floor(clamp((t - TYPE.from) / (TYPE.to - TYPE.from)) * n + 0.5);
+  document.getElementById("typed").textContent = TYPE.text.slice(0, clamp(k, 0, n));
+  document.getElementById("caret").style.visibility = (Math.floor(t * 2) % 2 === 0) ? "visible" : "hidden";
+  document.getElementById("list").innerHTML =
+      STEPS.map(([at, s]) => `<div class="${t >= at ? "on" : ""}">${t >= at ? "&#10003;" : "&#9633;"} ${s}</div>`).join("");
+  document.getElementById("clock").textContent = t.toFixed(2) + " s";
+}
+draw(t);
+addEventListener("keydown", e => {            // only for looking at it by hand
+  if (e.key === "ArrowRight") draw(t += 1 / fps);
+  if (e.key === "ArrowLeft") draw(t = Math.max(0, t - 1 / fps));
+});
+</script>
+</body>
+</html>
