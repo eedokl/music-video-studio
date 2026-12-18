@@ -39,6 +39,9 @@ Over the whole film the rebuild reached a movement median of 7.5 against 13.7 fo
 same on both films in three shots where both faces are large (r 0.20-0.27 against 0.23-0.26). So the gap of the
 local models is movement - camera and crowd above all - not picture or lips.
 
+How to write a take in which she dances (action instead of a list of moves, travelling, partners, singing and
+dancing in turns): `dance.md`.
+
 ## Lip scores of long takes
 
 pick.py scores of 6-9 s takes with a camera move lie lower than those of short takes (median 0.16 in the rebuild,

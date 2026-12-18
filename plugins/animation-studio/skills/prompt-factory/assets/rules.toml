@@ -235,6 +235,52 @@ why = "'Straight into the camera lens' put the focus on the prop she held, face 
 fix = "'looks into the camera' and name what is sharp: 'her face in sharp focus'."
 source = "lessons 'One shot on a music hit'"
 
+# ------------------------------------------------------------------ prompt rules: dancing
+
+[[rule]]
+id = "dance-on-the-spot"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "present"
+pattern = '\bdanc(e|es|ing)\b[^.]{0,60}\bon the spot\b|\bdoes not walk forward\b'
+why = "Dance remake of 'Du bist die Maschine' (2026-12-16/18): club takes that said 'dances disco on the spot ... she does not walk forward' were rated 'odd arm movements', 'too much', 'too artificial' - on the spot the model has only arms and hips to move. 'Schrei den Regen an' on the same engine let her travel across the quay and danced well at the first seed."
+fix = "Let her travel through the place (dances toward the camera, sideways over to a partner, through the puddle) and let the camera go with her. On the spot only as small steps with the whole figure in the picture (claudia-music-video references/dance.md, rule 7)."
+source = "claudia-music-video references/dance.md; memory tanz-regeln"
+
+[[rule]]
+id = "dance-move-list"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "present"
+pattern = '\bshimm(y|ies)\b|\bhips? (swings?|sways?|rolls?|circles?)\b|\b(swings?|sways?|rolls?) (her|his) hips\b|\bflips? (her|his) hair\b|\bbody ?rolls?\b|\barm points diagonally\b'
+why = "A list of dance figures without a reason ('her hips swing from side to side, one arm points diagonally up ..., she shimmies her shoulders, spins once and flips her hair') gave the rejected club takes of the dance remake of 'Du bist die Maschine'. Movements with a reason and something to act on (kicks through the water, grabs the arms of the two small ones, dances over to the tall one) carried 'Schrei den Regen an'."
+fix = "Write the dance as action: every movement gets a reason, an object or a partner and a direction. For club dancing: small steps, feet under the body, 'never like a workout or a stage show'."
+source = "claudia-music-video references/dance.md; memory tanz-regeln"
+
+[[rule]]
+id = "dance-to-a-tempo"
+scope = "prompt"
+kinds = ["video"]
+severity = "info"
+check = "present"
+pattern = '\b\d{2,3}\s*(beats per minute|bpm)\b'
+why = "The model gets the vocal stem, not the music: 'a fast dance track at 136 beats per minute' did not put her on the beat - most rated takes of the dance remake had no clear tempo."
+fix = "Stage the dance so that it need not sit on the beat, or let the cut make the beat: short shots cut into running movement and placed on the beat."
+source = "claudia-music-video references/dance.md; memory tanz-regeln"
+
+[[rule]]
+id = "dance-start-posed"
+scope = "prompt"
+kinds = ["image"]
+severity = "warn"
+check = "present"
+pattern = '\bdance pose\b|\bstrikes? a pose\b'
+why = "Start images of the first club takes showed a held pose ('stands on the spot with her feet apart and her knees bent in a dance pose, one hand on her hip'); the take had to start from standing. The rain film's start images were in mid-jump or with a leg kicked forward."
+fix = "Start in the middle of the movement: 'in mid-jump over a puddle, knees up, arms out', 'in mid-step, arms swinging'."
+source = "claudia-music-video references/dance.md; memory tanz-regeln"
+
 # ------------------------------------------------------------------ prompt rules: movement and length
 
 [[rule]]

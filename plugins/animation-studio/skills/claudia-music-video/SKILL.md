@@ -218,6 +218,11 @@ the camera travels; every sung take is LTX lip-sync, rendered at 1024x576 with u
   for every film (and for a reference video's own numbers).
 What held and what did not, the speed test, the mirror and back-view tricks: `references/long-takes.md`.
 
+**A film with dancing** (any engine): read `references/dance.md` before the shot plan - the dance written as action
+with a reason and a way through the place, a start image in mid-movement, partners that dance along, singing and
+dancing taking turns inside the take, the beat made by the cut. The prompt factory warns about the known faults
+(rules `dance-*`).
+
 ### The same film in another light (option, "Nachtschicht")
 
 From a FINISHED film (picked, selection.json): a new project with the same song, the same shots and places and people,
