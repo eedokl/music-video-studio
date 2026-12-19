@@ -110,6 +110,33 @@ on the key press, notes flying off a wall, a calendar sheet, an iris out). What 
 - Takes are shot with a static camera (the video model does not hold camera moves); the slow push-in and the beat
   pulse come from the cut (`cam`, world `pulse`), and the lyrics are drawn after them so that they stand still.
 
+## Things in the picture that carry text ("Schrei den Regen an", 2026-12: cinema screen, blackboard, signs, monitor)
+
+A song about two hundred years of "that is not art" got its text into the takes themselves: silent-film intertitles
+on a cinema screen, chalk writing on a blackboard, protest signs, a monitor at the end, and quote slips that
+swing in on ropes. The tools are film-finish `surface_replace.py`, `sign_text.py`, `quote_slips.py`,
+`screen_outro.py`, and the check tool video-review `edge_check.py`. What the user's notes taught:
+
+- **Generate the surface plain white and put the content in afterwards.** The video model cannot keep text
+  readable. A white screen, board or sign that is replaced frame by frame keeps the take's light and motion blur
+  ("projection": the content takes the surface's own brightness).
+- **The cut-out is the work.** The user saw "white spots around Claudia and between her arms" and later "white
+  artifacts at the arms and hands". It took four rounds. SAM and BiRefNet masks are 1-2 px too fat and hard-edged.
+  Edge pixels are part screen white and must be un-mixed; real arm edge that the fat mask blackened must come back.
+  Gaps between arm and body need their own rule. Warm, bright skin escapes white tests that exclude warm pixels.
+- **Look at every frame, not at a still.** A still of the scene looked clean. The `edge_check.py` sheets (leftover
+  white in magenta, all frames) and a loupe at 4-5x on the worst frames found the faults. The comparison was
+  raw | previous | new.
+- **Text on a sign must follow it over its whole path.** "The text on the sign jumps briefly at 2:00": a corner
+  had left the picture as the sign fell. Rebuild a hidden corner from the other three and replace outlier corners.
+  Check the frames where the sign leaves the picture.
+- **Occlusion:** the monitor text showed through Claudia's arm. Anything in front of a replaced surface needs a
+  matte, also for small screens.
+- **Quotes must be real** and carry a source line; keep the sources in a file next to the film. Put the slip on the
+  side where the singer is not, checked on the cut, and keep it narrow.
+- **Encode quality:** `apply_look.py` writes CRF 18 by default, about 10 Mbit/s at 1080p. That is ~30 % smaller
+  than CRF-15 intermediates, and the user accepted it for YouTube. Use `--crf 15` for a master.
+
 ## One shot on a music hit (title sting "Moneypenny will return", 2026-11)
 
 A single 8.5 s LTX shot from a three-quarter start image (she aims a pistol off-screen, then swings it to the

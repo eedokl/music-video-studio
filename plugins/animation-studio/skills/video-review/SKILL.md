@@ -73,6 +73,23 @@ of each shot (straight-line fit) and keyframes that film-finish `light_sweep.py`
 Sample every frame and measure past the cut: keyframes every 0.4 s made an even reference sweep look uneven, and a
 light that "stops in the middle" may simply be cut there in the reference too.
 
+## Edge check – composites over AI takes (`scripts/edge_check.py`)
+
+Check every composite on EVERY frame, not on a still. This covers a replaced screen behind a figure (film-finish
+`surface_replace.py`), a keyed figure, and text on a moving sign (`sign_text.py`).
+
+1. Run the sheets over all frames:
+   `uv run "${CLAUDE_PLUGIN_ROOT}/skills/video-review/scripts/edge_check.py" sheets film.mp4 --box x,y,w,h --surface-mask <masks> --protect <masks> -o check/edge`
+   Leftover white is marked magenta, and the worst frames are printed.
+2. Put a loupe on the worst frames:
+   `edge_check.py loupe raw.mp4 new.mp4 old.mp4 --frame a,b --box ... --zoom 4` (raw | old | new).
+3. Fringes next to skin need a second pass:
+   `--figure <masks> --band-rule "v>=110,s<=70" --raw raw.mp4`.
+
+The counts are not a verdict. Real white things such as pearls, eye lights and a ledge are counted too: look at
+the sheets, or add masks for them with `--protect`. `spots` writes the frames with spots as JSON; `strip` shows one
+region over many frames. See `references/edge-check.md`.
+
 ## How the cut works (`scripts/pick_cut.py`)
 
 All versions are decoded in lock-step as raw YUV 4:2:0 (no colour conversion, so no brightness shift), every output

@@ -7,10 +7,12 @@
 """Lay the project look over a video: paper + film grain + vignette (overlay image sequence, multiplied, looped).
 
 Usage:
-  uv run apply_look.py film.mp4 [-o film_look.mp4] [--look standard|<look folder>] [--strength 1.0]
+  uv run apply_look.py film.mp4 [-o film_look.mp4] [--look standard|<look folder>] [--strength 1.0] [--crf 18]
 
 The overlay frames live in <skill>/assets/look/<look>/mp_0000.jpg ... (+ look.json describing how they were made).
 --strength < 1 mixes the look in more weakly (0 = off). The audio is copied unchanged.
+--crf: x264 quality of the result (default 18, about 10 Mbit/s at 1080p for a grainy film - enough for YouTube,
+which re-encodes anyway); 15 for a master that sits next to CRF-15 intermediates (about 1.4x the size).
 """
 import argparse
 import re
@@ -53,6 +55,7 @@ def main():
     ap.add_argument("-o", "--out")
     ap.add_argument("--look", default="standard")
     ap.add_argument("--strength", type=float, default=1.0)
+    ap.add_argument("--crf", type=int, default=18, help="x264 quality (lower = better/bigger), default 18")
     a = ap.parse_args()
 
     src = Path(a.video).resolve()
@@ -72,7 +75,7 @@ def main():
     # out_range=tv: the JPEG overlay would otherwise make the output full range (yuvj420p)
     cmd = [config.need("ffmpeg"), "-y", "-loglevel", "error", "-i", str(src),
            "-stream_loop", "-1", "-framerate", rate, "-i", str(look / "mp_%04d.jpg"),
-           "-filter_complex", fc, "-map", "[out]", "-map", "0:a?", *h264(), "-c:a", "copy", str(out)]
+           "-filter_complex", fc, "-map", "[out]", "-map", "0:a?", *h264(crf=a.crf), "-c:a", "copy", str(out)]
     # no -shortest: the picture decides the length (AAC is often a few ms shorter)
     r = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
     if r.returncode != 0:
