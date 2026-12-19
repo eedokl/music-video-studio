@@ -49,7 +49,8 @@ def run_compose(ctx):
              "framing": "wide shot", "camera": "slow push-in", "set": "lab", "look": "painted",
              "action": "the robot rolls to the table, lifts a cup and puts it down again", "start_image": "start/s02.png"},
             {"name": "s03", "from": 13.0, "to": 19.0, "technique": "lipsync", "engine": "seedance", "framing": "medium shot",
-             "camera": "static camera", "set": "lab", "line": "Until the morning comes", "language": "de",
+             "camera": "handheld camera that tracks backward in front of her", "set": "lab",   # a locked camera with one
+             "line": "Until the morning comes", "language": "de",              # movement is stopped (locked-camera-idle-figure)
              "action": "she walks to the table and puts both hands flat on it"}]})
     r = ctx.uv(COMPOSE, proj / "project.json", env=env)
     out = read_json(proj / "factory_prompts.json")

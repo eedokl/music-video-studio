@@ -47,6 +47,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -129,6 +130,18 @@ def _load_project(project):
         raise SystemExit(f"{pj}: {e}") from None
 
 
+def _wait_for(path, wait=20.0):
+    """Newer browsers (Edge 159) return from the command line at once and write the picture a moment later: wait
+    until the file is there and has stopped growing."""
+    t0, last = time.time(), -1
+    while time.time() - t0 < wait:
+        size = path.stat().st_size if path.exists() else 0
+        if size > 200 and size == last:
+            return
+        last = size
+        time.sleep(0.15)
+
+
 def _shoot(browser, profile, link, size, target):
     tmp = target.with_name(target.stem + ".new.png")
     for _ in range(3):
@@ -142,6 +155,7 @@ def _shoot(browser, profile, link, size, target):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
         except subprocess.TimeoutExpired:
             continue
+        _wait_for(tmp)
         if tmp.exists() and tmp.stat().st_size > 200:
             data = tmp.read_bytes()
             h = hashlib.sha1(data).hexdigest()[:12]
