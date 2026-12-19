@@ -1,7 +1,7 @@
 # MiniMax Music 3: a song from a caption and lyrics
 
 `music3.py` of this block makes a whole song on the machine: up to 6 minutes, 44.1 kHz stereo, sung in German,
-English or both. (Lyrics on a given melody, or music without singing: `yue2.md`.) It takes two texts: a **caption** (how the song sounds) and the **lyrics** (what is sung, with
+English or both. (Lyrics on a given melody, or music without singing: `yue2.md`. A quick sketch in seconds: `ace-flash.md`.) It takes two texts: a **caption** (how the song sounds) and the **lyrics** (what is sung, with
 section tags). This page says how to write both. Measured on an RTX 5060 Ti 16 GB with ComfyUI 0.43.
 
 ```

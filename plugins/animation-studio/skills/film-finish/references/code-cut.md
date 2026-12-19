@@ -124,6 +124,10 @@ edit are drawn behind whatever is near in the take. That needs masks: `<gpu_pyth
   ComfyUI offers it, else an ONNX matting model on the CPU (config `matte_model`, 8-16 s per frame);
   `--matte-engine comfy|onnx` forces one. On a dance take BiRefNet-v2 left out a lamp the hand touched and kept a
   motion-blurred shoe, both of which BRIA RMBG got wrong.
+- **One figure of several** (the note passes behind her, in front of him): `ai-video/sam3.py video <take> "woman"
+  --max-objects 1 --alpha --out <work>/masks/<take>` writes the same file format (white, alpha = the figure,
+  `0001.png` ...) for the named figure only; set `clips.json[take]["masks"]` to true by hand. Needs ComfyUI 0.49
+  and the SAM 3.1 file. The masks were checked by eye on a take; a code cut with them has not been rendered yet.
 - Without masks dust is left out and "behind" overlays lie in front (`check` says so). Dust over a face was the
   first thing the user asked to remove.
 
