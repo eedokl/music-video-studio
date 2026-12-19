@@ -261,13 +261,40 @@ tripod takes 1.6.)
   bags) wants to stay posed. Where the shot is action, make the start image a moment IN the movement (mid-stride,
   leaning, hair flying), not the moment before or after.
 - **Motion that Seedance plays slowly gets sped up in the cut** (a motorcycle arriving out of the haze looked like
-  slow motion; 1.6x was right). Never the other way round.
+  slow motion; 1.6x was right). Never the other way round. Speed up with `step_check.py --speed <s>` (RIFE), not
+  with `setpts` + `fps=24`: dropped frames stutter in every camera move.
 - **The spoken or sung line survives movement**: the take with the push-in and the glance over the shoulder spoke
   its line as written. For long sung lines the rules of "Lip sync" still decide how much the head may travel.
 - **Check before the take and after it:** `prompt-factory/scripts/factory.py lint` (rules
   `locked-camera-idle-figure` = stop, `motion-budget` = warn) on the prompts, then `take_motion.py` on the pilot take. A
   take that reads STILL is not shown to the user as a result; rewrite the prompt first. A shot that is meant to stand
   still gets `"calm": true` in the plan - a decision, not a default.
+
+## A flight through a place (start and end image)
+
+The way out when a local start-image model cannot hold a place through a long camera move: H3 with only a start
+image flew from a balcony into a living room and arrived in another room ("Advent bei uns zu Haus", 2026-12). One
+Seedance take with both ends fixed held it on the first try:
+
+```
+hf generate create seedance_2_5 --mode omni_reference --prompt @takes/E01_prompt.json
+   --start-image bilder/E01.png --end-image bilder/E02.png --image-references bilder/room.png
+   --duration 9 --resolution 480p --aspect_ratio 16:9 --generate_audio false        (27 credits)
+```
+
+- **The end image is made from the start image** (and the place picture) as references. An end image generated on
+  its own looked back at the balcony instead of into the room, and had to be made again.
+- **The prompt is the route in timed steps**, naming what passes the lens and on which side ("0-2.5 s: sinks through
+  the snow, glides OVER the top of the railing, never through the bars ... 7.5-9 s: settles just above the table,
+  exactly as in the end image"), then one camera sentence: "smooth, steady forward flight at constant medium speed
+  like a small drone, slightly descending, no shaking, no zoom". "No people anywhere" kept the room empty.
+- **Generate it longer than its place and speed it up** (9 s for a 6.9 s place, 1.3 x) - with
+  `step_check.py --speed 1.3`. The take had 29 skipped frames of its own in 216 steps; dropping frames on top of
+  that put a stutter into the finished film that the user noticed.
+- 480p is enough for a flight when it is upscaled before the cut (FlashVSR+ to 2048x1152); it was the only take of
+  that film that needed upscaling.
+- A title can ride on the flight: `film-finish/scripts/lights_text.py` (lettering of fairy lights the camera flies
+  through), see `film-finish/references/lights-text.md`.
 
 ## When the CLI stalls
 

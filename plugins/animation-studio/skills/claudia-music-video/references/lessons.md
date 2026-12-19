@@ -520,3 +520,32 @@ The method that came out of it is `references/dialogue.md`; these are the findin
   car. Before more takes, ask what should become consistent.
 - Open after V5: the car at the end drives toward the exit but does not visibly turn off; in one close-up the car
   behind is only a blur; lip sync was judged on strips, not measured.
+
+## A family film with a dog, a flight and lettering of light ("Advent bei uns zu Haus", 2026-12-19: 1:49, 24 takes)
+
+Two real people from their reference heads, the family dog from one photo, one living room; start images Soul Cinema
++ Seedream, takes H3 PRISM dev, the opening flight Seedance. What the user sent back, in the order it came:
+
+- **The dog raised his ears.** He is a Labradoodle and cannot. The take prompt had said "his ears lifting". The
+  anatomy now stands in the figure text ("drop ears that hang down flat beside his head at all times and never stand
+  up") and no take names a movement the animal cannot make (prompt factory rule `ears-move`). An animal has no face
+  measurement: every take is checked on a strip for ears, size and coat.
+- **The dog was too small.** One start image showed a small short-haired dog on the table. The image prompt now says
+  how big he is and where he stands ("big, rearing on his hind legs on the rug in front of the table").
+- **Pictures appeared on bare walls** when the camera swung. Kept in one shot because nobody would notice (the
+  user's decision); cured in the next by a push-in that keeps facing what the start image shows. See ai-video
+  `references/h3-start-image.md` "What goes wrong".
+- **"Is the title an overlay? Make it cinematic."** A plain title was replaced by lettering of fairy lights that
+  switches on word by word on the beat while the camera flies through it; the closing line and the AI notice use the
+  same tool (`film-finish/scripts/lights_text.py`, `references/lights-text.md`). A pilot was shown first; the second,
+  larger and brighter one was taken.
+- **Numbers over the candles "on the word, not on the finger".** The whispered count was measured in the vocal stems
+  (`song-analysis/scripts/word_onsets.py`); the digits light on those times in both choruses.
+- **"Are there repeated frames in the flight?"** None - frames were missing: the hosted take skipped some, and our
+  1.3 x speed-up dropped every fourth. Asked only after the film was called finished. `ai-video/scripts/step_check.py`
+  now measures every take with a camera move and speeds up through RIFE.
+- **For WhatsApp** the film went out as the 1280x720 `_small` file; only the 480p flight was upscaled.
+- Choosing between three takes of one shot: the user asked for them side by side in one video and picked by letter.
+- Not checked before delivery and said so: the film in motion, the digits against the whisper by ear. Local H3
+  weights: the licence excludes the EU, outputs included - a private family film was the user's call, a public
+  upload is not covered.

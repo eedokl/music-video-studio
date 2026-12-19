@@ -235,6 +235,40 @@ why = "'Straight into the camera lens' put the focus on the prop she held, face 
 fix = "'looks into the camera' and name what is sharp: 'her face in sharp focus'."
 source = "lessons 'One shot on a music hit'"
 
+[[rule]]
+id = "ears-move"
+scope = "prompt"
+kinds = ["video", "image"]
+severity = "warn"
+check = "present"
+pattern = '\bears? (are |is )?(lift|lifts|lifting|lifted|perk|perks|perking|perked|prick|pricks|pricking|pricked|stand|stands|standing|rise|rises|rising|raised|up)\b|\b(lifts?|raises?|perks?|pricks?)( up)? (his|her|its|their|the) ears\b'
+why = "A body word is played literally: 'his ears lifting' gave a Labradoodle two standing ears, which a dog with drop ears cannot do; the user saw it at once (Advent film, 2026-12)."
+fix = "Write what this animal can do ('his hanging ears swinging with the movement', 'he lifts his head') and put the anatomy into the figure description ('long soft drop ears that hang down beside his head at all times and never stand up')."
+source = "lessons 'Advent bei uns zu Haus'; memory paul-labradoodle"
+
+[[rule]]
+id = "h3-arc-shows-new-walls"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "warn"
+check = "present"
+pattern = '\b(arcs?|orbits?|circles?|pans?|sweeps?|swings?|tracks?) (slowly |gently |quickly )?(around|round|left|right|across|sideways|to the (left|right))\b|\b(arc|orbit|pan|panning) (shot|move)\b'
+why = "A sideways move shows walls the start image does not have, and H3 fills them: a framed group photo and several picture frames appeared on bare walls in three takes of one living room (Advent film, 2026-12)."
+fix = "Keep the camera facing what the start image shows: 'pushes in with small amplitude at slow speed and stays facing <the door and the tree>. The room stays exactly as in <Picture 1>.' For a real move through a room use a start AND an end image (Seedance), see ai-video/references/h3-start-image.md."
+source = "lessons 'Advent bei uns zu Haus'"
+
+[[rule]]
+id = "negated-wall-pictures"
+scope = "prompt"
+kinds = ["video"]
+severity = "warn"
+check = "present"
+pattern = '\b(no|without|free of) (pictures?|paintings?|picture frames?|frames?|posters?|photos?|photographs?)\b|\bwalls? (stay|stays|remain|remains) (bare|empty)\b'
+why = "Naming the thing calls it: 'the walls stay bare, no pictures or frames appear' still gave small frames on the wall (one H3 take, Advent film, 2026-12)."
+fix = "Say what IS there and that it stays: 'The room stays exactly as in <Picture 1>', and take away the camera move that shows new walls."
+source = "lessons 'Advent bei uns zu Haus'"
+
 # ------------------------------------------------------------------ prompt rules: dancing
 
 [[rule]]

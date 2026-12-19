@@ -345,6 +345,20 @@ measurement was run on these takes.
 - Fine details are weaker than the hosted take's (small props, hands, a display's content).
 - One ending drew things the start image does not have: a tripod at the roof edge and a stranger in a doorway. One
   seed per take was made; a second seed is the first thing to try.
+- **A camera that moves sideways invents the walls it uncovers.** In one living room three takes with an arc or a
+  swing drew things on walls the start image did not show: a framed group photo, and twice several picture frames
+  (2026-12, "Advent bei uns zu Haus"). Writing "the walls stay bare, no pictures or frames appear" did not help - a
+  take with that sentence still had small frames. What held (one take, second seed): the camera "pushes in with
+  small amplitude at slow speed and stays facing the balcony door and the tree. The room stays exactly as in
+  <Picture 1>." Rules `h3-arc-shows-new-walls` and `negated-wall-pictures` of the prompt factory.
+- **A move through the room changes the room.** A 9 s flight from outside over a balcony into the living room
+  (start image only) arrived in another room. Such a move needs both ends: Seedance 2.5 with `--start-image`,
+  `--end-image` and the empty room as a reference (480p, 9 s, 27 credits) held the room; make the end image with the
+  start image as a reference, or it looks the wrong way. Check its steps with `step_check.py` before the cut.
+- **Body words are played literally.** "his ears lifting" made a dog with drop ears raise them; the figure
+  description now says what the ears can never do, and the take says "his hanging ears swinging with the movement"
+  (rule `ears-move`). The same start image gave a small short-haired dog on a table until the image prompt said how
+  big he is and where he stands.
 - A later part repeats the action (above).
 - Small bright coloured things bleach during the take: an orange hair clip turned white from about 3 s on, a mug
   likewise (2026-12-15). Cut before it, or keep such a detail out of the light.

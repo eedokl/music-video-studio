@@ -122,6 +122,15 @@ the first pilot (r 0.76 at 0.04 s), with a walking singer and a moving camera.
 | Happy Wan | 24 fps holding 18 fps content (frame i % 4 == 2 doubled) | drop the doubles, RIFE back to the frame count |
 | MAGI-2 | 25 fps with every 25th frame doubled | `drop_doubles.py` (same length, no RIFE) |
 | Seedance 2.5 | 25 fps with one doubled frame per second | `drop_doubles.py` |
+| Seedance 2.5, 480p through the CLI (one flight, 2026-12) | 24 fps, no doubles, but single skipped frames: one a second at first, later every 4-5 frames (29 in 216 steps) | `step_check.py --speed 1` (RIFE fills each skipped step) |
+| any take that must run faster | - | `step_check.py --speed <s>` (RIFE), never `setpts=PTS/s,fps=24` |
+
+- The pattern differs by model, resolution and month: measure every hosted take with `step_check.py` before the
+  cut, and the finished film's camera moves once more. A flight that was sped up 1.3 x by dropping frames went into a
+  film unnoticed and the user saw the stutter; ffmpeg's `minterpolate` evened it (8 uneven steps left) but bent a
+  railing that crossed the picture quickly, RIFE left 2 (0 on the upscaled take) and gave the exact frame count.
+  RIFE is not clean there either: in the two or three fastest frames the railing bars dissolved into dark smears on
+  the snow. Look at the frames where something thin crosses the picture fast before taking either version.
 
 - Never thin Wan 3.0 with `fps=24`: it adds a second stutter and the background jumps in a camera move. 25 fps
   does not help.
