@@ -5,6 +5,7 @@ close-up, then a frontal medium shot) while the person keeps singing the given v
 for every sung shot) cannot cut. Nothing chooses this engine automatically: a person sets it on a single shot
 (claudia-music-video: `"engine": "ltx25"` + `"cuts"`). Evidence so far: two passages of one song, 16 renders
 (2026-11-20) - **one take was good enough for a film**. Tell the user that before spending a night on it.
+MiniMax H3 PRISM can cut inside a take too, from its own prompt format, and its pilot went into a film: `h3-multishot.md`.
 
 ## When it is worth it
 

@@ -114,7 +114,7 @@ non_diegetic_music: N/A
 - First line + blank line, then the three fields; the action in playing order without times; the camera as type +
   amplitude + speed inside a sentence; who sings as `(S1) sings: <d>[Language] words.</d>`, delivery outside the tag;
   double quotes only for writing that is visible in the picture. Source: docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md
-  in MiniMaxAI/MiniMax-H3 (camera word list, voice-over, `<scenetrans>`, `<cutoff>` there).
+  in MiniMaxAI/MiniMax-H3 (camera word list, voice-over, `<scenetrans>`, `<cutoff>` there). Several shots with a cut inside one take: `h3-multishot.md`.
 - `minimax.py` sends such a prompt as written (no " The scene opens exactly on image 1." added).
 - **Only the words the clip holds.** A take cut from a longer hosted take must not quote the whole take's lines.
 - **A mood word on the voice plays on the whole face.** "with a pleading voice" gave a face close to crying on a

@@ -111,6 +111,27 @@ def frames_for(seconds, lead_in=0.25):
     return max(MIN_FRAMES, (n + 3) // 4 * 4)
 
 
+def h3_length(frames):
+    """The length H3 really renders for a requested one: the next 17k+5 frames (248 -> 260, 176 -> 192)."""
+    k = max(0, -(-(max(frames, MIN_FRAMES) - 5) // 17))
+    return 17 * k + 5
+
+
+def multishot_prompt(shot1, cuts, frames=None):
+    """integrated_multimodal_description of a take with cuts inside (references/h3-multishot.md).
+    shot1 = text of shot 1 (no timestamp); cuts = [(seconds into the clip, text starting with "the camera cuts to ..."),
+    ...]. Cut times must rise and, with frames given, stay inside the clip."""
+    out, last = "integrated_multimodal_description: [Shot 1] " + shot1.strip(), 0.0
+    for i, (t, text) in enumerate(cuts, 2):
+        if t <= last:
+            raise ValueError(f"cut {i - 1} at {t} s: cut times must rise (previous {last} s)")
+        if frames and t >= h3_length(frames) / FPS:
+            raise ValueError(f"cut {i - 1} at {t} s lies outside the clip ({h3_length(frames) / FPS:.2f} s)")
+        out += f" [Shot {i}] At {int(t // 60):02d}:{t % 60:06.3f}, {text.strip()}"
+        last = t
+    return out
+
+
 def _sound(wf, last, prefix):
     """Also decode the audio half of the sampled latent: the sound the model wrote, which its mouths follow."""
     wf["70"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": [last, 0]}}
