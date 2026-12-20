@@ -367,7 +367,9 @@ Rules taken from it (ai-video `face_pass.py`, `face_fix.py`):
   cut (club light, neon, coloured light) 2 of 9 fixed takes went back to the original - the pass invented make-up:
   glitter eyeshadow (s06), strong eye make-up that changed the face (s08); since 0.30.0 the negative prompt names
   eyeshadow and glitter. In the Hymne (natural light) 3 of 3 were good, a profile at a table (s27) included. With 2-6
-  faces in the frame it took Claudia in the middle every time. In the main film the user re-picked the plain s24
+  faces in the frame it took Claudia in the middle every time - at the start; in "Drück auf Start" (2026-12-20) one
+  track went over to the man beside her when she turned away (see the section of that film; `identity_check` now
+  stops the pass there). In the main film the user re-picked the plain s24
   take over its fix. After a hand pick, `face_fix.py --list --only <the re-picked shots>` checks just
   those (CPU, minutes) - of six re-picked takes none was far.
 - Better still: frame singing shots so the face is >= ~150 px; the pass is the repair for wide shots that must stay.
@@ -549,3 +551,39 @@ Two real people from their reference heads, the family dog from one photo, one l
 - Not checked before delivery and said so: the film in motion, the digits against the whisper by ear. Local H3
   weights: the licence excludes the EU, outputs included - a private family film was the user's call, a public
   upload is not covered.
+
+## A life with computers, one character at four ages ("Drück auf Start", 2026-12-20: 4:26, 40 takes)
+
+Oliver grows up from 9 to 55 with his machines, Claudia beside him at his age (10, 14, 18, then mid-20s); start
+images Soul Cinema + Seedream, all takes local H3 PRISM dev at 1344x768, face pass, FlashVSR+ to 2048x1152. What the
+user sent back and what was learned on the way:
+
+- **One character at several ages needs the anchor of that age.** The face pass pins the start image's face; with
+  four Claudias the scene script picked the age from the shot's references (claudia_10/14/18/26). A sheet of the
+  wrong age as anchor would have pulled a child's face toward the adult one.
+- **The face pass on this film:** 21 takes, every anchor check 0.99-1.00; better on 15, neutral on 2, worse in places
+  on 2 (user kept the original), and once **the track went over to the man beside her** from frame ~100 when she
+  turned away - the anchor check at frame 0 passed. `face_pass.py identity_check` (ArcFace) now finds that (the
+  right face stayed >= 0.22 also in profile and singing, the other person -0.03..0.08) and stops the pass there.
+  The user saw before/after strips of all passes before the upscale and chose per shot.
+- **Upscale what was picked** (ai-video `references/sung-takes.md`): the upscale read `_g` except for an explicit
+  list of three takes that went back to the original.
+- **Faults in the start image go into the take; the prompt does not take them out.** Two arms unnaturally far apart
+  (a child's hands at a console) and tiny figures standing on a shelf both came from the start image - a new start
+  image cured both ("Exactly ONE hand ... no second arm", "nobody on the shelf, no tiny figures"). When the user wants
+  more people in a shot (all four Claudias), make a new start image with them at true size, not a prompt.
+- **Naming a prop calls it**: "no headset and no microphone" (Claudia without headset in this film) put headsets on;
+  and describing Claudia in a take where she is not in the picture brought a woman in. Prompt factory rule
+  `negated-prop`.
+- **Seated or kneeling singers bob to the music** and the child versions got childish gestures (fists, tapping
+  fingers on the desk). Wanted: friendship, calm. "Her body still, both open hands on her knees; she never makes
+  fists, she does not dance, bounce, rock or sway" fixed it at the next seed. Rule `seated-singer-sways`.
+- **A lean toward him read as a kiss** in a two-shot of grown-ups; the friendly version: "gives his upper arm a
+  friendly bump with her elbow like an old pal ... their heads always stay a clear distance apart".
+- **Screen text in a pixel font**: draw each character in its own cell (Pillow; this machine's ffmpeg has no
+  drawtext) - with the font's own advance N and O ran together and "NOCHMAL" read "NDCHMAL". Overlays the user kept:
+  title + years line at the start, the year per era with one small device line under it ("3583 BYTES FREE",
+  'LOAD"*",8,1'), "PLAYER 2 - READY" when she first joins; a loading bar along the bottom was taken out again.
+- Working order that held: a phone copy with shot numbers in the corner for the user's notes, fixes one shot at a
+  time shown as soon as each was ready, then title/overlays as a trial version, then face pass -> user check ->
+  upscale -> final cut that stops when an upscaled take is missing.

@@ -269,6 +269,29 @@ why = "Naming the thing calls it: 'the walls stay bare, no pictures or frames ap
 fix = "Say what IS there and that it stays: 'The room stays exactly as in <Picture 1>', and take away the camera move that shows new walls."
 source = "lessons 'Advent bei uns zu Haus'"
 
+[[rule]]
+id = "negated-prop"
+scope = "prompt"
+kinds = ["image", "video"]
+severity = "warn"
+check = "present"
+pattern = '\b(no|without|not wearing|never wears?|free of)\b[^.,;]{0,20}\b(headsets?|microphones?|mics?|earpieces?|earphones?|headphones?|glasses|spectacles|hats?|caps?|jewell?ery|earrings?)\b'
+why = "Naming a prop calls it, also after 'no': 'no headset' in the take prompts of 'Drück auf Start' (2026-12-20) gave Claudia a headset in takes whose start image had none."
+fix = "Leave the prop out of the prompt altogether and describe what IS there ('her bare cheek', 'her ears free under her hair'); keep a start image without the prop."
+source = "lessons 'Drück auf Start'"
+
+[[rule]]
+id = "seated-singer-sways"
+scope = "prompt"
+kinds = ["video", "lipsync"]
+severity = "info"
+check = "absent"
+when = '(?s)(?=.*\b(sings?|singing)\b)(?=.*\b(kneels?|kneeling|on (her|his) knees|sits?|sitting|seated|at the (desk|table)|squats?|crouch(es|ing)?)\b)'
+pattern = '\b(still|calm|calmly|steady|does not (dance|bounce|rock|sway)|never (dances|bounces|rocks|sways))\b'
+why = "H3 lets a singer who sits or kneels bob and rock to the music and adds childish gestures (fists, tapping fingers on the desk) - 'Drück auf Start' S06/S07 (2026-12-20) were rendered again for it."
+fix = "Give the body a still state and the hands a place: 'her body still, both open hands on her knees; she never makes fists, she does not dance, bounce, rock or sway to the music'."
+source = "lessons 'Drück auf Start'"
+
 # ------------------------------------------------------------------ prompt rules: dancing
 
 [[rule]]

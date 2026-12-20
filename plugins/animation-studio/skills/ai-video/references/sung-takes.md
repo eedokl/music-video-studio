@@ -141,6 +141,12 @@ the first pilot (r 0.76 at 0.04 s), with a walking singer and a moving camera.
   take for its sound.
   Make the upscale a step of the shot plan: a cut that falls back to the small take hides the gap
   (film-finish `references/hud-overlays.md`).
+- **Upscale the version that was picked, after every other pass.** The face pass comes first (it works on the small
+  take), the user compares `_g` with the original, and the upscale reads `_g` only where it was taken - a rule
+  "use `_g` when it exists" upscales a rejected pass without anyone seeing it ("Drück auf Start": 18 of 21 passes
+  taken, 3 back to the original; the upscale script keeps an explicit list of those). Log which file each upscale
+  read and its frame count in and out. A 1344x768 H3 take is cropped losslessly to 1344x756 first (16:9; 768 is
+  not 16:9) and comes out at 2048x1152 with the same frame count (40 of 40 takes, ~4 min each).
 
 ## Checking a take
 

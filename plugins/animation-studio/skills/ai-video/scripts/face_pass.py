@@ -1,6 +1,6 @@
 # /// script
 # requires-python = "==3.12.*"
-# dependencies = ["mediapipe==1.2.3", "numpy==2.5.4", "opencv-python-headless==5.0.0.93"]
+# dependencies = ["mediapipe==1.2.3", "numpy==2.5.4", "onnxruntime==1.32.0", "opencv-python-headless==5.0.0.93"]
 # [tool.uv]
 # exclude-newer = "2026-11-14T00:00:00Z"
 # ///
@@ -15,6 +15,9 @@ pass (test "D2" of "Du bist die Maschine", 2026-11-25; five ways compared, see c
   2. LTX-2.3 generates the crop anew at 1024 px from full noise, guided by the crop itself (IC-LoRA "pixel spatial
      upscaler x2", 8 distilled steps), with the clean face of the START IMAGE pinned on frame 0 (identity anchor) and
      the shot's vocals riding along (the lips stay in time: r 0.68 against 0.65 on the test shot)
+  2b. before that, two checks on the CPU: the anchor must show the face the clip starts with (anchor_check), and
+     the track must stay on one person (identity_check, ArcFace via face_id.py when face_id_model is configured):
+     where it goes over to someone else the pass stops and the original is kept from that frame on
   3. the result is colour-matched to the original crop (LAB mean/std in the face ellipse) and blended back with a
      feathered ellipse - hair, body and background stay the original pixels; where the take comes close (face over
      SMALL px) the pass fades out to the original by FADE_TO px: a near face is fine in the clip, the pass only added
@@ -53,10 +56,17 @@ FACTOR = 3.4           # crop side = face width x FACTOR: the head needs context
 SMALL = 85             # face width (px at 1024 wide, 10th percentile of the take) below which a face counts as "far"
 FADE_TO = 130          # face width from which the original clip is shown again (soft blend between SMALL and this)
 SEED = 7
+ANCHOR_R = 0.70        # anchor check: grey correlation (64 px) of the start-image crop with the clip's own first face crop;
+                       # measured 2026-12-19 on 51 takes: fitting anchors 0.71-1.00, broken first frames at 0.03-0.66
 TRACKERS = ("mediapipe", "retinaface")
 AUTO_HITS = 0.9        # "auto": MediaPipe found the face in fewer frames than this share ...
 AUTO_NEAR = 110        # ... and the face's small part is under this (px) - near the "far" line: ask RetinaFace
 MEASURE_V = 2          # bump when the tracking changes: cached <clip>.face.json files are measured again
+SAME_MIN = 0.15        # identity check: ArcFace similarity to the face of the first frames below this ...
+SAME_RUN = 4           # ... in this many measured frames in a row = the track went over to another person
+SAME_STEP = 6          # every n-th frame is measured (CPU, ~0.3 s each)
+# measured 2026-12-20 on 8 takes of "Drück auf Start": the track that jumped from the woman to the man beside her fell
+# to -0.03..0.08 and stayed there; the right face turning away, singing or in a profile never went under 0.22
 CKPT, GEMMA, UPSCALER = "ltx23", "gemma3_te", "ltx23_upscale_x2"
 SIGMAS = "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
 EYES = ("Sharp, detailed, symmetric eyes with clear irises and natural eyelids, steady gaze, natural skin texture, "
@@ -254,6 +264,52 @@ def measure(clip, hint=None, tracker="mediapipe"):
 
 # ---------------------------------------------------------------- crop / paste
 
+def identity_check(frames, rows, log=print):
+    """Does the track stay on one person? With two people close together (a two-shot, someone leaning in) the tracker
+    can go over to the other face when the first one turns away - the anchor check (frame 0) passes and the pass
+    then paints the start face onto the other person (S24 of "Drück auf Start": woman -> man from frame ~100).
+    ArcFace (face_id.py, config face_id_model) on every SAME_STEP-th crop, against the mean of the first 24 frames.
+    Returns {"switch": first frame of the other person or None, "min": lowest similarity, "skipped": reason};
+    without a face_id model the check is skipped and says so."""
+    import cv2
+    import face_id
+    if not face_id.available():
+        log("  identity check skipped: no face_id_model configured (check_tools.py --set face_id_model=...) - "
+            "with two people in the picture look at the sheet for a jump to the other face")
+        return dict(switch=None, min=None, skipped="no face_id_model")
+    sims = []
+    for i in range(0, min(len(frames), len(rows)), SAME_STEP):
+        r = rows[i]
+        s = r["side"]
+        c = cv2.resize(frames[i][r["y0"]:r["y0"] + s, r["x0"]:r["x0"] + s], (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+        fs = face_id.faces(c)
+        sims.append((i, max(fs, key=lambda q: q[1])[0] if fs else None))   # the crop is centred on the tracked face
+    first = [v for i, v in sims if i < 24 and v is not None]
+    if not first:
+        log("  identity check skipped: no face for ArcFace in the first 24 frames")
+        return dict(switch=None, min=None, skipped="no face at the start")
+    ref = np.mean(first, 0)
+    ref /= np.linalg.norm(ref) + 1e-9
+    vals = [(i, float(v @ ref)) for i, v in sims if v is not None]
+    run, switch, last_same = [], None, 0
+    for i, k in vals:
+        run = run + [i] if k < SAME_MIN else []
+        if k >= SAME_MIN:
+            last_same = i
+        if len(run) >= SAME_RUN:
+            switch = last_same + SAME_STEP      # the frames without a face before the other person are lost too
+            break
+    low = min(k for _, k in vals)
+    if switch is not None:
+        log(f"  IDENTITY CHECK: the track goes over to another person (first person last seen at frame {last_same}, "
+            f"similarity under {SAME_MIN} in {SAME_RUN} measured frames in a row from frame {run[0]}) - the pass stops "
+            f"at frame {switch}, the original is kept from there on; look at the sheet, maybe use the original take "
+            f"or --hint")
+    else:
+        log(f"  identity check: one person all through (lowest similarity {low:.2f})")
+    return dict(switch=switch, min=round(low, 3), skipped=None)
+
+
 def _writer(out, w, h, fps, audio_from=None):
     from media import ffmpeg
     cmd = [ffmpeg(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps),
@@ -288,6 +344,28 @@ def start_crop(image, rows, W, H, out):
                                      interpolation=cv2.INTER_LANCZOS4))
 
 
+def anchor_check(frame0, rows, out, log=print):
+    """The anchor must show the face the clip starts with. A reference take (or a take whose first frame is not the
+    start image) can put another pose or plain background there, and the pinned first frame then drags a wrong face
+    through the first 5-10 frames. Compares the anchor with the clip's own first face crop BEFORE anything is
+    rendered; below ANCHOR_R the clip's own crop becomes the anchor (neutral: no broken start, less identity help).
+    Returns {"r": correlation, "source": "start image" | "clip"}."""
+    import cv2
+    r = rows[0]
+    s = r["side"]
+    own = cv2.resize(frame0[r["y0"]:r["y0"] + s, r["x0"]:r["x0"] + s], (SIZE, SIZE), interpolation=cv2.INTER_LANCZOS4)
+    g = lambda x: cv2.resize(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (64, 64), interpolation=cv2.INTER_AREA).astype(np.float64)
+    a, b = g(imread(out)).ravel(), g(own).ravel()
+    k = float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else 0.0
+    if k < ANCHOR_R:
+        cv2.imwrite(str(out), own)
+        log(f"  anchor check: the start image's face crop does not fit the first frame (r {k:.2f} < {ANCHOR_R}) - "
+            f"the clip's own first face crop is the anchor")
+        return dict(r=round(k, 3), source="clip")
+    log(f"  anchor check: ok (r {k:.2f})")
+    return dict(r=round(k, 3), source="start image")
+
+
 def _mask(side):
     import cv2
     m = np.zeros((side, side), np.float32)
@@ -314,16 +392,23 @@ def weight(face):
     return float(np.clip((FADE_TO - face) / (FADE_TO - SMALL), 0.0, 1.0))
 
 
-def paste(clip, frames, rows, crops, out, fps):
+def stop_weight(i, stop, fade=SAME_STEP):
+    """1 before the frame `stop` (identity switch), fading to 0 over `fade` frames before it; 1 when stop is None."""
+    if stop is None:
+        return 1.0
+    return float(np.clip((stop - i) / fade, 0.0, 1.0))
+
+
+def paste(clip, frames, rows, crops, out, fps, stop=None):
     """Blend the processed crops back into the clip frames (colour-matched, feathered ellipse); the clip's own sound
-    track (if any) is copied."""
+    track (if any) is copied. stop = frame from which the original is kept (identity switch)."""
     import cv2
     H, W = frames[0].shape[:2]
     tmp = Path(out).with_name(Path(out).stem + ".encoding.mp4")
     p = _writer(tmp, W, H, fps, audio_from=clip)
     n = min(len(frames), len(crops))
     for i, f in enumerate(frames):
-        k = weight(rows[i]["face"] * 1024 / W) if i < n else 0.0
+        k = weight(rows[i]["face"] * 1024 / W) * stop_weight(i, stop) if i < n else 0.0
         if k > 0:
             r, f = rows[i], f.copy()
             s, x0, y0 = r["side"], r["x0"], r["y0"]
@@ -451,12 +536,19 @@ def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print
         log(f"  {clip.name}: {t['faces_first']} faces in the first frame - took the large one nearest the middle; "
             f"give --hint x y (shot key face_hint) if that is the wrong one")
     (work / "track.json").write_text(json.dumps(t, indent=0), encoding="utf-8")
+    ident = identity_check(frames, t["rows"], log)
+    (work / "identity.json").write_text(json.dumps(ident), encoding="utf-8")
+    if ident["switch"] is not None and ident["switch"] < 24:
+        raise SystemExit(f"{clip.name}: the track leaves the first person at frame {ident['switch']} - give --hint x y "
+                         f"on the right face, nothing rendered")
     done = work / f"pass_{seed}.mp4"
     gpu = 0
     if redo or not done.exists():
         import comfy
         write_crop(frames, t["rows"], work / "crop.mp4", fps)
         start_crop(meta["image"], t["rows"], t["W"], t["H"], work / "start_crop.png")
+        anchor = anchor_check(frames[0], t["rows"], work / "start_crop.png", log)
+        (work / "anchor.json").write_text(json.dumps(anchor), encoding="utf-8")
         comfy.ensure()
         comfy.lock("face_pass", "comfy:ltx23")
         tag = re.sub(r"[^A-Za-z0-9_.-]", "_", f"face_{clip.stem}_{seed}")
@@ -471,11 +563,14 @@ def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print
         comfy.frames_to_mp4(fdir, done, fps, crf=10)
         shutil.rmtree(fdir, ignore_errors=True)
         gpu = round(time.time() - t0)
-    n = paste(clip, frames, t["rows"], read_frames(done), out, fps)
+    n = paste(clip, frames, t["rows"], read_frames(done), out, fps, stop=ident["switch"])
     sheet(frames, read_frames(out), t["rows"], out.with_suffix(".sheet.jpg"))
-    shown = sum(weight(r["face"] * 1024 / t["W"]) > 0 for r in t["rows"][:n])
+    shown = sum(weight(r["face"] * 1024 / t["W"]) * stop_weight(i, ident["switch"]) > 0
+                for i, r in enumerate(t["rows"][:n]))
     meta.update(face_fix=dict(method="ltx23 ic-lora upscale x2 + start-face anchor", seed=seed, tracker=tracker, face=t["face"],
-                              low=t["low"], frames=n, frames_changed=shown, fade=[SMALL, FADE_TO], gpu_s=gpu),
+                              low=t["low"], frames=n, frames_changed=shown, fade=[SMALL, FADE_TO], gpu_s=gpu,
+                              anchor=json.loads((work / "anchor.json").read_text(encoding="utf-8"))
+                              if (work / "anchor.json").exists() else None, identity=ident),
                 face_fix_from=clip.name)
     clips.meta_path(out).write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"  {clip.name} -> {out.name}: face {t['low']:.0f}-{t['face']:.0f} px, {shown} of {n} frames changed, "
