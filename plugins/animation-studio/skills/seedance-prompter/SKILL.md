@@ -1,13 +1,16 @@
 ---
 name: seedance-prompter
-description: Write or improve ready-to-paste video prompts for Seedance 2.5 (Dreamina / Higgsfield), including single shots, multi-shot sequences, references, camera direction, and audio. Use when the user asks for a Seedance prompt, or names Seedance 2.5 while asking for a prompt, scene, or shot sequence. This skill writes text; it does not generate media.
+description: Write or improve ready-to-paste video prompts for Seedance 2.5 or 2.6 (Dreamina / Higgsfield), including single shots, multi-shot sequences, short comedies with dialogue, references, camera direction, and audio. Use when the user asks for a Seedance prompt, or names Seedance 2.5 or 2.6 while asking for a prompt, scene, or shot sequence. This skill writes text; it does not generate media.
 ---
 
-# Seedance 2.5 prompts
+# Seedance 2.5 / 2.6 prompts
 
-The method lives in the prompt-factory block. Read
-`${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/references/seedance-prompting.md` before writing - it holds the
-template, the shot rules, the reference tags, the audio notation and the checklist.
+The method lives in the prompt-factory block. Read the page for the model version before writing:
+
+- **Seedance 2.6:** `${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/references/seedance-2-6-prose.md` - plain prose
+  in the film's language with time anchors, cast with one costume mark each, two full example prompts, checklist.
+- **Seedance 2.5** (and when no version is named): `${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/references/seedance-prompting.md`
+  - the template, the shot rules, the reference tags, the audio notation and the checklist.
 
 - **A free prompt** (a scene, a multi-shot sequence, the user pastes it into Dreamina / Higgsfield): write it with
   that page and deliver it in a code block.

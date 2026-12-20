@@ -11,6 +11,7 @@ ai-video block (paid, one release per take).
 - **Sung takes in a film project** (a figure in `@Image1` sings `@Audio1`): `compose.py --engine seedance` of this
   block writes them from the shot plan, in the format measured on real films (ai-video `seedance.md` "Prompts",
   `sung-takes.md`: takes <= 8 s, the black-video trick). That format wins over the template below.
+- **Seedance 2.6 by hand:** not this template - plain prose with time anchors, `seedance-2-6-prose.md`.
 - **Everything else** - a free scene, a multi-shot sequence without singing, an ad-hoc prompt with references, a
   prompt the user pastes into Dreamina / Higgsfield themselves: write it with this page.
 - The STAGE/SHOT template below is not yet tested on a film of this plugin. When a prompt written with it gave a

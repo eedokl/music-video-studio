@@ -61,7 +61,8 @@ LTX and Qwen prompts stay with claudia-music-video (`jobs.py`); the factory chec
 
 Prompts by hand - a free Seedance scene, a multi-shot sequence without singing, an ad-hoc prompt with
 references (STAGE/SHOT template, reference tags, `() <> {} []` audio notation, checklist):
-`references/seedance-prompting.md`. For sung takes in a film the `seedance` dialect above wins.
+`references/seedance-prompting.md`. Seedance 2.6 by hand (plain prose with time anchors, two example prompts):
+`references/seedance-2-6-prose.md`. For sung takes in a film the `seedance` dialect above wins.
 
 ## Libraries
 

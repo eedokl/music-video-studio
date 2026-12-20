@@ -121,6 +121,9 @@ balance stayed untouched).
 Found on the sketch "Schalter eins" (2026-11, 21 takes, 69 s, two people and a dragon in a cave). A spoken line as
 `@Audio1` is treated like a sung one: Seedance **speaks it again**, and with its own timing.
 
+A Seedance 2.6 scene with the dialogue written in the prompt (no `@Audio1`) is written as prose with time anchors:
+prompt-factory `references/seedance-2-6-prose.md`.
+
 - **The take does not keep the line's timing.** Silence in front of the line is ignored; speech began 1-3 s into
   the take. Pauses between two sentences came out longer than in the line. The words themselves were kept.
 - **So the sound follows the picture.** Do not cut the takes to an approved sound track: measure where each take
