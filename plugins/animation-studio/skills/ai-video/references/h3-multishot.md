@@ -5,6 +5,8 @@
 lips and the people run on across the cut. Found on one pilot (2026-12-20, film "Nachtschicht im Spiegel", shots
 S12+S13 of the hook, 10.3 s, one seed). **The user took the pilot into the film.** One take is little evidence: show a
 pilot before planning a section on it. Same licence limit as every local H3 take (test engine, EU excluded).
+The other way round - one long take from several separately rendered H3 shots with no visible seam - is the context
+chain: `h3-context-chain.md`.
 
 ## When it is worth it
 

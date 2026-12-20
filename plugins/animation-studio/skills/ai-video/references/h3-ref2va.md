@@ -119,6 +119,9 @@ Six sections as in MiniMax's reference prompt guide (docs/VIDEO_PROMPT_WRITING_G
 
 ## Continuity between shots (nothing starts from a first frame, so nothing is carried over)
 
+For one continuous take instead of separate set-ups, chain the shots: each continues the last 22 frames of the
+one before (`minimax_ref.py --context`, `h3_chain.py`, `h3-context-chain.md`).
+
 Every reference-to-video shot is a new set-up from text. Two faults came up at once in the first cut of a rebuilt
 film (2026-11-30): the figure walked away from a door in shot 1 and stood at it again in shot 2, and a wide shot grew
 a second door with a second card reader. Read off the reference film frame by frame (one frame every 1.4 s), this is
