@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H3 scene catalogue</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#22201c; --mute:#6d685f; --line:#e2ddd3; --acc:#2f5d8a; --hi:#2e7d4f; --mid:#b07a1a; --lo:#8a8378; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#191816; --card:#23221f; --ink:#ece8df; --mute:#a29c90; --line:#38352f; --acc:#7fb0e0; --hi:#6cc191; --mid:#e0b35a; --lo:#8f897d; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:14px 20px 10px; }
+  h1 { font-size:18px; margin:0 0 8px; font-weight:650; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  input[type=search] { flex:1 1 260px; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); font:inherit; }
+  .chip { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:4px 11px; cursor:pointer; font:inherit; font-size:13px; }
+  .chip[aria-pressed=true] { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .count { color:var(--mute); font-size:13px; margin-left:auto; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,440px); gap:0; min-height:calc(100vh - 92px); }
+  #grid { padding:16px 20px; display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; align-content:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; }
+  .card:hover, .card.sel { border-color:var(--acc); }
+  .card img { width:100%; aspect-ratio:16/8; object-fit:cover; background:var(--line); display:block; }
+  .card .ph { aspect-ratio:16/8; display:flex; align-items:center; justify-content:center; color:var(--mute); font-size:12px; background:repeating-linear-gradient(45deg,var(--card),var(--card) 8px,var(--bg) 8px,var(--bg) 16px); }
+  .card .b { padding:9px 11px 11px; }
+  .card .t { font-weight:600; font-size:14px; }
+  .card .w { color:var(--mute); font-size:12.5px; margin-top:3px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px; border:1px solid var(--line); color:var(--mute); margin-right:4px; }
+  .fit-high { color:var(--hi); border-color:var(--hi); } .fit-medium { color:var(--mid); border-color:var(--mid); } .fit-low { color:var(--lo); }
+  aside { border-left:1px solid var(--line); padding:18px 20px; position:sticky; top:92px; height:calc(100vh - 92px); overflow:auto; background:var(--card); }
+  aside h2 { font-size:17px; margin:0 0 6px; }
+  aside h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin:16px 0 6px; }
+  aside ul { margin:0; padding-left:18px; } aside li { margin:3px 0; }
+  aside .src { color:var(--mute); font-size:12.5px; }
+  aside img { width:100%; border-radius:6px; margin-top:6px; }
+  pre { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:9px 10px; font:12.5px/1.45 ui-monospace, Consolas, monospace; }
+  button.copy { margin-top:8px; padding:6px 12px; border-radius:6px; border:1px solid var(--acc); background:var(--acc); color:#fff; cursor:pointer; font:inherit; }
+  .empty { color:var(--mute); padding:30px 0; }
+  .note { color:var(--mute); font-size:12.5px; }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } aside { position:static; height:auto; border-left:0; border-top:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>H3 scene catalogue</h1>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search names, rules, ideas…" autofocus>
+    <button class="chip" data-src="all" aria-pressed="true">All</button>
+    <button class="chip" data-src="official" aria-pressed="false">Official MiniMax</button>
+    <button class="chip" data-src="t8-directional" aria-pressed="false">T8 directional</button>
+    <button class="chip" data-src="case" aria-pressed="false">T8 templates</button>
+    <button class="chip" id="fit" aria-pressed="false" title="Profiles marked high fit for our films">Good fit for us</button>
+    <span class="count" id="count"></span>
+  </div>
+</header>
+<main>
+  <section id="grid"></section>
+  <aside id="detail"><p class="note">Pick an entry to see its rules and copy them into the prompt writer.</p></aside>
+</main>
+<script>
+let ALL = [], src = "all", fitOnly = false, sel = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SRC = {official:"Official MiniMax", "t8-directional":"T8 directional", case:"T8 template"};
+
+function hay(e) { return [e.id,e.name,e.category,e.when,e.label_zh,e.summary_zh,e.dna,e.snippet,e.ours,e.input_format,...(e.rules||[])].join(" ").toLowerCase(); }
+
+function render() {
+  const words = $("#q").value.toLowerCase().split(/\s+/).filter(Boolean)
+                  .map(w => new RegExp("(?<![a-z])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));   // word starts: "rain" not "train"
+  const list = ALL.filter(e => (src === "all" || e.source === src) && (!fitOnly || e.fit === "high")
+                              && words.every(w => w.test(e._h)));
+  $("#count").textContent = `${list.length} of ${ALL.length}`;
+  $("#grid").innerHTML = list.length ? list.map(e => `
+    <div class="card${sel === e.id ? " sel" : ""}" data-id="${esc(e.id)}">
+      ${e.previews && e.previews.length ? `<img loading="lazy" src="/preview/${e.previews[0]}.gif" alt="">`
+        : `<div class="ph">${esc(SRC[e.source] || e.source)}</div>`}
+      <div class="b">
+        <div>${e.fit ? `<span class="tag fit-${e.fit}">${e.fit} fit</span>` : ""}<span class="tag">${esc(SRC[e.source])}</span></div>
+        <div class="t">${esc(e.name)}</div>
+        <div class="w">${esc(e.when)}</div>
+      </div>
+    </div>`).join("") : `<p class="empty">Nothing matches.</p>`;
+}
+
+function show(id) {
+  const e = ALL.find(x => x.id === id); if (!e) return;
+  sel = id; render();
+  const rules = (e.rules || []).map(r => `<li>${esc(r)}</li>`).join("");
+  $("#detail").innerHTML = `
+    <h2>${esc(e.name)}</h2>
+    <div class="src">${esc(e.source_ref || "")}</div>
+    ${e.label_zh ? `<div class="src">${esc(e.label_zh)} — ${esc(e.summary_zh)}</div>` : ""}
+    ${(e.previews || []).map(h => `<img loading="lazy" src="/preview/${h}.gif" alt="preview">`).join("")}
+    <h3>When</h3><p>${esc(e.when)}</p>
+    ${e.input_format ? `<h3>Input it expects</h3><p>${esc(e.input_format)}</p>` : ""}
+    <h3>${e.kind === "case" ? "Required anchors" : "Rules"}</h3><ul>${rules}</ul>
+    ${e.snippet ? `<h3>Example sentence</h3><p>${esc(e.snippet)}</p>` : ""}
+    ${e.ours ? `<h3>With our rules</h3><p>${esc(e.ours)}</p>` : ""}
+    ${e.dna ? `<h3>Mechanism (template DNA)</h3><pre>${esc(e.dna)}</pre>` : ""}
+    <h3>For the prompt writer</h3><pre id="cp">${esc(e.copy)}</pre>
+    <button class="copy" id="cpb">Copy</button>
+    ${e.kind === "case" ? `<p class="note">Third-party template, all rights reserved: an idea to learn from, not text to reuse.</p>` : ""}`;
+  $("#cpb").onclick = async () => { await navigator.clipboard.writeText(e.copy); $("#cpb").textContent = "Copied"; };
+  history.replaceState(null, "", "#" + encodeURIComponent(id));
+}
+
+document.addEventListener("click", ev => {
+  const c = ev.target.closest(".card"); if (c) return show(c.dataset.id);
+  const chip = ev.target.closest(".chip[data-src]");
+  if (chip) { src = chip.dataset.src; document.querySelectorAll(".chip[data-src]").forEach(b => b.setAttribute("aria-pressed", b === chip)); render(); }
+});
+$("#fit").onclick = () => { fitOnly = !fitOnly; $("#fit").setAttribute("aria-pressed", fitOnly); render(); };
+$("#q").oninput = render;
+
+fetch("/api/catalog").then(r => r.json()).then(d => {
+  ALL = d.entries.map(e => ({...e, _h: hay(e)}));
+  if (!d.cases) document.querySelector('.chip[data-src=case]').title = "config key h3_case_catalog not set";
+  render();
+  const h = decodeURIComponent(location.hash.slice(1)); if (h) show(h);
+});
+</script>
+</body>
+</html>

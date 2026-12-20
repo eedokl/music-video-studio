@@ -154,6 +154,33 @@ fix = "Put the words into a dialogue tag: (S1) <d>[German] the words.</d> - deli
 source = "MiniMax H3 prompt guide via rea-video prompting.yaml minimax-h3 'dialogue'; capsule-cinema dual_role lessons"
 
 [[rule]]
+id = "h3-speaker-id"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "info"
+check = "custom"
+fn = "h3_speaker_ids"
+when = '<d>'
+why = "H3 ties a voice to a figure through an ASCII ID before the line: 'the woman (S1) sings: <d>[German] ...</d>'. Full-width brackets '（S1）', an ID inside the tag or a missing ID leave the voice unbound; the T8 prompt enhancer found these faults in 28 of 51 LLM-written drafts and repairs them automatically."
+fix = "Give every voice a stable ID in the same sentence as its line, before the tag: '(S1) sings:' / '(S1,S2) sing together:'. A line that only points into reference audio ('When <Audio 1> reaches the phrase <d>...</d>') needs none."
+source = "MiniMax H3 h3-prompt-writing skill (base guide 4.4, ref guide 'speaker IDs'), T8mars comfyui-minimax-h3-prompt-enhancer docs/H3_VOCAL_PROTOCOL_FIX.md, read 2026-12-20"
+
+[[rule]]
+id = "h3-ref-description-short"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "info"
+check = "custom"
+fn = "h3_ref_length"
+params = { min = 350, max = 500 }
+when = 'detailed_description:'
+why = "MiniMax's reference guide: for a generated Ref2VA clip detailed_description is normally 350-500 English words, spread over the shots by how much happens in each; one shot is no reason for a short text. Not yet measured on our own takes."
+fix = "Add what is visible and audible per shot: composition, each figure's marks, positions, actions with their end state, camera move with amplitude and speed, where the referenced line falls. Lines inside <d> do not count."
+source = "MiniMax H3 h3-prompt-writing references/ref-en.txt (detailed_description length), read 2026-12-20"
+
+[[rule]]
 id = "h3-ellipsis-in-line"
 scope = "prompt"
 kinds = ["video"]

@@ -1,0 +1,270 @@
+{
+  "about": "Scene profiles for writing MiniMax H3 prompts: one profile per take, applied INSIDE the official H3 format (references/h3-scene-profiles.md). Written in our own words after reading MiniMax's eight creative skills (MiniMax-AI/MiniMax-H3 skills/, Hub workflows) and T8mars' nine directional skills (comfyui-minimax-h3-prompt-enhancer-T8 directional_skills/), 2026-12-20. Nothing copied; none of the profiles is measured on our own takes yet unless 'tested' says so.",
+  "rewrite_levels": {
+    "strict": "Only the user's words and what the pictures show, plus the format H3 needs. No new figures, events, lines, cuts or music.",
+    "balanced": "Add composition, light, continuity of actions, camera moves, ambient sound and pacing. Identities, number of figures, outcomes, lines and explicit limits stay.",
+    "creative": "Also enrich style, camera design, transitions, sound layers and music - but never change who is there, what happens, the order, the exact lines or explicit limits."
+  },
+  "profiles": [
+    {
+      "id": "music-video",
+      "name": "Music video with sung lines",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/music-video-subtitle-generator",
+      "fit": "high",
+      "when": "Any sung take of a music video; long songs cut into takes.",
+      "rules": [
+        "Lyrics are locked: the words inside <d> are exactly the song's, never reworded, translated or extended.",
+        "Cut only on a lyric pause, a breath, a snare or a drop - never inside a sung vowel, unless the next shot is an extreme close-up with the same mouth shape.",
+        "Cuts land on the beat grid (quarter or eighth notes); scene changes on a musical hit (bass hit, drop, snare, vocal accent).",
+        "A song longer than one take: one master audio for the whole film, takes of 2-5 s planned on the lyric timestamps, joined on the beat with head/tail continuity (same direction of motion, match cut or hard beat cut).",
+        "Text in the picture is a designed layer in the space (foreground, behind a shoulder), not a subtitle bar; one main text event per shot; while someone sings, the visible words are exactly the sung phrase; text never covers the eyes or the main expression.",
+        "Reference pictures have one role each: character, place, or text style - a text-style card never brings people or places.",
+        "The singer's mouth, jaw, breath, nods and hand accents follow the phrasing; do not add performance, text, transitions or camera moves just because the profile has them."
+      ],
+      "snippet": "Locked lyrics only inside <d>; the cut falls in a breath between lines on the beat; any visible text is the exact sung phrase as a spatial layer that never covers the eyes; reference roles: <Picture 1> character only, <Picture 2> place only.",
+      "ours": "Extends ai-video references/h3-multishot.md (cut between sung lines, no <scenetrans>) and claudia-music-video. Our measured rules (sound_match, vocal lock, takes 1.5-2 s longer than their place) come first."
+    },
+    {
+      "id": "animation-short-3d",
+      "name": "Stylized 3D animation short",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/3d-animation-short-generator",
+      "fit": "high",
+      "when": "Animated (not photoreal) characters: Disney/Pixar-like acting, brick or toy figures, cartoon shorts.",
+      "rules": [
+        "At most three important figures (with action or a line) per shot.",
+        "Each figure keeps two or three fixed visual marks (outfit colours, prop, hair) named the same way in every shot.",
+        "Readable silhouettes, clear line of action; stylized proportions rather than realistic anatomy when the style allows.",
+        "Acting is written as animation principles: anticipation before the move, squash and stretch, overshoot, follow-through and overlap, arcs, fast pose changes; brows, eye corners, pupils, lips and cheeks carry the expression.",
+        "Fixed landmarks of a set (door, sofa, tree) keep their place across shots; key/fill/rim direction stays unless a shot says why it changes.",
+        "Each shot starts from the state the last one ended in (pose, prop position, eyeline) and sets up the next.",
+        "One music bed for the whole film, never a new score per shot; no shot longer than 15 s."
+      ],
+      "snippet": "3D-animated, stylized; <figure> keeps <mark 1>, <mark 2>; she crouches in anticipation, springs up with stretch, lands with squash and her scarf follows through; the sofa stays at frame left as in the previous shot.",
+      "ours": "Fits the Disney goal of the studio, bricks-3d / stage-3d films and the 2D skills' acting notes."
+    },
+    {
+      "id": "handdrawn-live",
+      "name": "Hand-drawn animation in a live-action room",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/handdrawn-live-video-generator",
+      "fit": "medium",
+      "when": "A drawn creature or doodle that lives in a real space; playful, not horror.",
+      "rules": [
+        "One real space; the drawn thing touches something real early (within the first fifth of the clip).",
+        "One continuous drawn being that morphs and leaves visible strokes - never swapped for an unrelated new figure.",
+        "Rough glowing crayon, chalk or pastel strokes; a handheld camera that follows the drawing slightly late."
+      ],
+      "snippet": "Live-action room; a rough glowing chalk-line fox drawn on the wall touches the real coffee cup in the first second, stretches into a ribbon of strokes and runs along the shelf; the handheld camera follows a beat late.",
+      "ours": "A possible look for Toon-in-real experiments; untested."
+    },
+    {
+      "id": "paper-collage",
+      "name": "Paper-collage explainer",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/paper-collage-explainer-generator",
+      "fit": "low",
+      "when": "Explaining an idea with cut paper.",
+      "rules": [
+        "One readable visual metaphor; large coloured paper shapes, halftone texture, warm white outlines, paper shadows.",
+        "Motion as stop motion: slide in, pop in, press flat, a deliberate pause; paper friction, taps and light rustle as sound.",
+        "No music, narration, subtitles, logos or readable text unless asked."
+      ],
+      "snippet": "Paper-collage stop motion: a large red halftone paper heart slides in, presses flat with a soft paper tap, pauses, then a white-outlined arrow pops in beside it.",
+      "ours": "Could serve animated-powerpoint; untested."
+    },
+    {
+      "id": "papercraft-diorama",
+      "name": "Papercraft stop-motion diorama",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/papercraft-stop-motion-explainer",
+      "fit": "low",
+      "when": "Teaching with layered paper sets, pop-ups and pull-tabs.",
+      "rules": [
+        "Layered paper diorama with consistent material, folds, light, depth and scale.",
+        "The idea moves through folds, pop-ups, page turns, pull-tabs, sliders, jointed paper.",
+        "Labels and arrows only on steady layers, supplied wording exactly; page flips, rustles, clicks and tape peels match visible actions."
+      ],
+      "snippet": "Layered papercraft diorama; a pull-tab slides the paper sun across the sky and the folded hills pop up one after another with soft paper clicks.",
+      "ours": "Untested."
+    },
+    {
+      "id": "product-minimal",
+      "name": "Minimalist product ad",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/minimalist-product-ad-generator",
+      "fit": "low",
+      "when": "A product alone, clean and premium.",
+      "rules": [
+        "Product identity, silhouette, colours and materials locked; lots of empty space; one main visual action per beat; ends on a steady full-frame product shot.",
+        "No grids, split panels or crowded props; at most one short text line at a time, never in the subtitle position; no invented logo, claim or number."
+      ],
+      "snippet": "A single matte-black bottle on a pale stone plinth, wide empty space; one slow push in as a beam of light crosses the label; ends on a steady full-frame hero shot.",
+      "ours": "Untested."
+    },
+    {
+      "id": "brand-promo",
+      "name": "Brand promo",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/brand-promo-video-generator",
+      "fit": "low",
+      "when": "A promo for a real brand, shop, app or project.",
+      "rules": [
+        "Only facts, names, logos and claims the user supplied or that are visible in the given media; exact names and copy.",
+        "Each beat demonstrates one concrete benefit, not generic spectacle; brand assets readable with safe space."
+      ],
+      "snippet": "Each beat proves one supplied benefit on screen: <benefit 1> shown by <visible action>; the supplied logo stays readable with empty space around it.",
+      "ours": "Untested."
+    },
+    {
+      "id": "coop-game-intro",
+      "name": "Two-player co-op game intro",
+      "source": "official",
+      "source_ref": "MiniMax-AI/MiniMax-H3 skills/co-op-game-intro-generator",
+      "fit": "low",
+      "when": "A game menu or opening with two player characters.",
+      "rules": [
+        "Exactly two players with fixed left/right places, exact names, game title, button labels.",
+        "One-line UI hierarchy, about five main colours; no invented mechanics, scores or working functions."
+      ],
+      "snippet": "Two-player menu: <Player 1> stands left, <Player 2> right, each on a player card with their exact name; the title \"<Title>\" drops in above; the \"START\" button pulses once.",
+      "ours": "Maybe for the Godot games (Tim adventure, Turm 40); untested."
+    },
+    {
+      "id": "drama-subtext",
+      "name": "Drama: relationship and subtext",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/drama_scene (method after jtydhr88/screenwriting-skills, MIT)",
+      "fit": "high",
+      "when": "Dialogue scenes where the relation between two people matters (Ausgeloggt, Claudia/Oliver scenes).",
+      "rules": [
+        "Speech is something one figure does to another, not exposition; locked lines stay word for word.",
+        "The relation shows in how a line is received: a hand task that continues, a pause before answering, taking or refusing an object, keeping the distance.",
+        "Do not invent secret motives, trauma or backstory from a face or a silence; plain agreement and shared joy are valid.",
+        "A scene may end unresolved or unchanged - no forced escalation, crying, reconciliation or exit.",
+        "A few observable cues, kept outside the spoken words; a line takes time - a reaction to a whole line starts after it."
+      ],
+      "snippet": "(S1) says without looking up: <d>[German] ...</d> (S2) keeps folding the towel for a moment, then hands it to her without a word; the distance between them stays.",
+      "ours": "Combine with voice/spoken-dialogue.md; speaker IDs per rule h3-speaker-id."
+    },
+    {
+      "id": "situational",
+      "name": "Situational scene: small task, expectation, consequence",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/situational_drama",
+      "fit": "high",
+      "when": "Everyday comedy or warm small stories (sketches, gags).",
+      "rules": [
+        "Built around a small practical goal, an attempt that fits the figure, and a visible consequence.",
+        "Humour comes from the predicament and the reaction, not from inserted jokes; competent people stay competent, nobody becomes the butt of a cruel gag.",
+        "A task that succeeds does not need a failure first; serious requests stay serious."
+      ],
+      "snippet": "Goal: hang the picture straight. (S1) holds it up, steps back, tilts her head; the frame slides a finger's width to the left as soon as she lets go.",
+      "ours": "Fits the ZAZ gag notes in stage-3d gags.md and Schalter-eins-type sketches."
+    },
+    {
+      "id": "dance-continuity",
+      "name": "Dance: choreography and beat continuity",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/rabbit_dance",
+      "fit": "high",
+      "when": "Dancing takes in music videos.",
+      "rules": [
+        "Movement is connected: entry and first accent, weight transfer into the main phrase, then the resolution or an active exit.",
+        "For each important transition name the standing foot, where the weight goes, what turns, and where the arms go (left/right, height, direction).",
+        "Bind each given beat or cue to its exact move, not just 'on the beat'; no invented BPM.",
+        "A continued take starts IN motion (foot, facing, arm shape, the next weight shift) - never a freeze or posed hold.",
+        "An ensemble keeps its order and count; sleeves, hems and hair show inertia only where useful."
+      ],
+      "snippet": "She starts mid-step on her left foot, facing camera-left; on the snare her weight shifts right and her right arm sweeps up to shoulder height; on the next accent she spins once and lands on both feet, her skirt still swinging.",
+      "ours": "Adds body mechanics to our dance rules (memory tanz-regeln: dance as action with a reason and a path, start image in motion)."
+    },
+    {
+      "id": "pov-participation",
+      "name": "POV: the viewer takes part",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/zhenzhen_pov",
+      "fit": "medium",
+      "when": "First-person scenes where a figure interacts with the viewer.",
+      "rules": [
+        "The viewer's place has meaning: watching, choosing, helping, refusing or doing nothing.",
+        "A figure pursues a real goal and responds - not a pretty portrait with a constant smile.",
+        "Eye-level first person unless the request asks for a fixed camera, selfie or third person."
+      ],
+      "snippet": "POV at eye level: (S1) holds out the second cup toward the camera and waits; when no hand comes, she sets it down on the table between us.",
+      "ours": "Careful: our rule 'no waving into the camera unless asked' still holds."
+    },
+    {
+      "id": "attention-direction",
+      "name": "Direct the viewer's attention",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/ning_wenwu",
+      "fit": "medium",
+      "when": "Any scene where one change must be understood.",
+      "rules": [
+        "Decide what must be understood, which figure or object carries it, and how framing, acting and movement make it readable.",
+        "Sometimes keeping the same view is the strongest choice; no fixed act structure or quota of techniques.",
+        "A first/last frame stays an anchor; an identity reference does not dictate every later pose."
+      ],
+      "snippet": "The camera holds the wide shot; only the key in her hand catches the light as she turns it - the one change the shot is about.",
+      "ours": "A general check before writing any take."
+    },
+    {
+      "id": "martial-arts",
+      "name": "Martial-arts action",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/wushu_combat",
+      "fit": "low",
+      "when": "Fight choreography (games, action films).",
+      "rules": [
+        "Each move readable through support, weight shift, hip drive, limb path and the next usable position.",
+        "Selecting it does not add a fight or opponent; screen action only, never real injury technique."
+      ],
+      "snippet": "He pivots on his rear foot, the hip drives the palm strike forward, and the opponent's guard folds as she steps back to regain balance.",
+      "ours": "For Turm 40 / action pieces; untested."
+    },
+    {
+      "id": "gunfight",
+      "name": "Fictional gunfight",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/cinematic_gunfight",
+      "fit": "low",
+      "when": "Action scenes with firearms (Turm 40).",
+      "rules": [
+        "The scene is about a goal (escape, protect, retrieve, delay); opponents change its conditions, they are not a row of targets.",
+        "Scale only as needed; use the space's real doors, stairs and sightlines; no real tactics."
+      ],
+      "snippet": "Goal: reach the stairwell door. Shots splinter the counter he hides behind; he waits for the reload click, then runs low along the shelves to the door.",
+      "ours": "Turm 40 game cinematics; untested."
+    },
+    {
+      "id": "continuous-combat",
+      "name": "Continuous combat in one take",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/continuous_combat",
+      "fit": "low",
+      "when": "One uninterrupted action shot.",
+      "rules": [
+        "Figure movement and contact motivate the camera's speed and turns; one focus at a time; decisive contact readable, not stacked shake/roll/orbit.",
+        "One travel axis and fixed landmarks; position, facing, damage and momentum carry forward - no teleporting or repaired surfaces."
+      ],
+      "snippet": "One continuous tracking shot along the corridor axis; the camera speeds up only when she breaks into a run and swings left with her as she shoulders through the door.",
+      "ours": "Untested."
+    },
+    {
+      "id": "dense-exchanges",
+      "name": "High-density exchanges",
+      "source": "t8-directional",
+      "source_ref": "T8mars directional_skills/high_density_combat",
+      "fit": "low",
+      "when": "Fast back-and-forth fights with several participants.",
+      "rules": [
+        "Track each participant's body, held objects, abilities, position and goal separately; empty hands stay empty.",
+        "Each exchange: intention, attack line, response, contact or miss, displacement, next opportunity - chained through unfinished momentum, never attack-reset-attack."
+      ],
+      "snippet": "Her strike misses high; his duck carries him into a forward roll that ends at her knees, and she uses the stumble to step over him.",
+      "ours": "Untested."
+    }
+  ]
+}

@@ -5,6 +5,7 @@ from common import Test, expect, read_json, script, write_json
 FACTORY = script("prompt-factory", "factory.py")
 COMPOSE = script("prompt-factory", "compose.py")
 BESTOF = script("prompt-factory", "bestof.py")
+CATALOG = script("prompt-factory", "scene_catalog.py")
 
 
 def run_lint(ctx):
@@ -80,6 +81,35 @@ def run_compose(ctx):
     ctx.note("best-of: entry with still kept and found again by its action words")
 
 
+def run_h3_rules(ctx):
+    """H3 speaker IDs and the scene catalogue: a line without (S1) and a full-width ID are found, MiniMax's own form
+    passes; the catalogue lists, finds and prints our profiles without any third-party clone configured."""
+    jobs = ctx.dir / "h3"
+    base = ("integrated_multimodal_description: [Shot 1] Live-action, cinematic, a medium shot of a kitchen. "
+            "{who} places a cup on the table and says: <d>[English] First one of the morning.</d>\n\n"
+            "overall_soundscape: A cup clinks on wood.\n\nnon_diegetic_music: N/A")
+    write_json(jobs / "bad.json", {"kind": "h3", "engine": "h3", "prompt": base.format(who="The baker")})
+    write_json(jobs / "wide.json", {"kind": "h3", "engine": "h3", "prompt": base.format(who="The baker （S1）")})
+    write_json(jobs / "good.json", {"kind": "h3", "engine": "h3",
+                                    "prompt": base.format(who="The baker with a raspy voice (S1)")})
+    r = ctx.uv(FACTORY, "lint", jobs, check=False)
+    lines = [l for l in r.stdout.splitlines() if "h3-speaker-id" in l or "bad.json" in l or "wide.json" in l
+             or "good.json" in l]
+    expect("line without speaker ID" in r.stdout and "full-width" in r.stdout,
+           f"h3-speaker-id must report the missing and the full-width ID:\n{r.stdout[-1500:]}")
+    expect(not any("good.json" in l and "speaker" in l for l in lines), f"the official form must pass:\n{r.stdout}")
+    env = {"ANIMATION_STUDIO_H3_CASE_CATALOG": str(ctx.dir / "no_clone")}
+    r = ctx.uv(CATALOG, "list", "--fit", "high", env=env)
+    expect("music-video" in r.stdout and "dance-continuity" in r.stdout, f"list --fit high:\n{r.stdout}")
+    r = ctx.uv(CATALOG, "search", "squash", env=env)
+    expect("animation-short-3d" in r.stdout, f"search squash:\n{r.stdout}")
+    r = ctx.uv(CATALOG, "snippet", "music-video", env=env)
+    expect("Scene profile:" in r.stdout and "never inside a sung vowel" in r.stdout, f"snippet:\n{r.stdout}")
+    ctx.note("h3-speaker-id finds a missing and a full-width ID, passes (S1); scene_catalog list/search/snippet work")
+
+
 TESTS = [Test("prompt-factory-lint", run_lint, about="factory.py: the rules stop short static takes and a hand at the head"),
          Test("prompt-factory-compose", run_compose,
-              about="compose.py: H3 / MAGI / Seedance prompts from a shot plan with set + look libraries; bestof.py add/search")]
+              about="compose.py: H3 / MAGI / Seedance prompts from a shot plan with set + look libraries; bestof.py add/search"),
+         Test("prompt-factory-h3-rules", run_h3_rules,
+              about="factory.py h3-speaker-id on base-mode prompts; scene_catalog.py list/search/snippet")]

@@ -116,6 +116,13 @@ Six sections as in MiniMax's reference prompt guide (docs/VIDEO_PROMPT_WRITING_G
 - Silent shot: no `<Audio>` line, "Her lips stay closed for the whole shot; she does not speak or sing",
   soundscape "Silence; no voice, no music".
 - Give each figure one small own movement (tilt, shrug, sway); without it a row stands like a photo.
+- Length: MiniMax's reference guide puts `detailed_description` of a generated clip at about 350-500 English words,
+  spread over the shots by what happens in each (one shot is no reason to be short; words inside `<d>` do not
+  count). Our Ausgeloggt prompts had about 160 - untested whether longer is better; prompt-factory rule
+  `h3-ref-description-short` reports it as info.
+- A speaking figure that is not tied to an `<Audio n>` reference gets a speaker ID: `<Subject 2> (S1) says, <d>...`.
+- Scene profiles (music video, 3D animation, dance, drama ...) for the writer: prompt-factory
+  `references/h3-scene-profiles.md` and `scene_catalog.py`.
 
 ## Continuity between shots (nothing starts from a first frame, so nothing is carried over)
 

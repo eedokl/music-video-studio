@@ -25,6 +25,8 @@ uv run factory.py lint <folder>                               # any *.json: take
 uv run factory.py checklist <proj>/project.json --out <proj>/storyboard_check.md
 uv run factory.py pilots <proj>/project.json                  # one pilot per (engine, technique, size, solo/duo)
 uv run factory.py rules                                       # the rules with their source
+uv run scene_catalog.py serve --open                          # H3 scene profiles + template catalogue page (references/h3-scene-profiles.md)
+uv run scene_catalog.py snippet <id>                          # one profile's rules for the prompt writer
 uv run bestof.py add <proj> --shot s07 --why "..."            # keep a shot the user praised
 uv run bestof.py harvest <proj> [--all --by standard]         # hand picks of a film (all shots of a standard film)
 ```

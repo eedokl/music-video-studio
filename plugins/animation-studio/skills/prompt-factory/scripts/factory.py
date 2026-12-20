@@ -259,6 +259,40 @@ def bad_refs(j, p, shot):
         return "known faulty reference: " + ", ".join(Path(b).name for b in bad)
 
 
+_H3_SPEAKER = re.compile(r"\(S\d+(?:,\s*S\d+)*\)")
+_H3_SENTENCE_START = re.compile(r"(?:[.!?]\s|</d>|\[Shot \d+\]|\n)")
+
+
+def h3_speaker_ids(j, p, shot):
+    """Every <d> line needs an ASCII speaker ID (S1) in its own sentence, outside the tag (MiniMax H3 guide 4.4).
+    LLM-written drafts often use full-width brackets or drop the ID (T8 enhancer: 28 of 51 drafts)."""
+    text = j["prompt"]
+    if re.search(r"（\s*S\d+|S\d+\s*）", text):
+        return "full-width speaker bracket '（S1）' - write ASCII (S1)"
+    if re.search(r"<d>[^<]*\(S\d+\)", text):
+        return "speaker ID inside <d>...</d> - put it before the tag"
+    if "subject_definitions" in text and re.search(r"<Audio \d+>", text):
+        return None              # Ref2VA with reference audio: the audio label binds the voice (our measured form)
+    for m in re.finditer(r"<d>", text):
+        head = text[:m.start()]
+        starts = list(_H3_SENTENCE_START.finditer(head))
+        sentence = head[starts[-1].end():] if starts else head
+        # "When <Audio 1> reaches the phrase <d>...</d>" points into reference audio: no speaker of its own (ref guide)
+        if not _H3_SPEAKER.search(sentence) and not re.search(r"<Audio \d+>", sentence):
+            return f"line without speaker ID: '...{sentence[-60:].strip()} <d>'"
+
+
+def h3_ref_length(j, p, shot):
+    """Ref2VA generation: detailed_description is normally 350-500 English words (MiniMax ref guide)."""
+    m = re.search(r"detailed_description:\s*(.*?)(?:\n\s*overall_soundscape:|$)", j["prompt"], re.S)
+    if not m:
+        return None
+    body = re.sub(r"<d>.*?</d>", " ", m.group(1), flags=re.S)
+    n = len(re.findall(r"[A-Za-z][A-Za-z'-]*", body))
+    if n < p["min"]:
+        return f"detailed_description has {n} words (guide: {p['min']}-{p['max']})"
+
+
 def _sid(s):
     return s.get("name") or s.get("id") or "?"
 
@@ -366,7 +400,8 @@ def short_share(items, p):
 
 CHECKS = {f.__name__: f for f in (long_and_matches, no_motion, idle_take, motion_budget, short_take, long_take, refs_count, generated_refs,
                                   bad_refs, shot_action, shot_hands, shot_wide_ltx, shot_matches, framing_run,
-                                  framing_share, static_share, repeated_action, short_share)}
+                                  framing_share, static_share, repeated_action, short_share, h3_speaker_ids,
+                                  h3_ref_length)}
 
 
 # ------------------------------------------------------------------ running the rules
