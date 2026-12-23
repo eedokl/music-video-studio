@@ -25,7 +25,9 @@ colour does not drift through a long chain.
 uv run h3_chain.py chain.json --dry-run      # prompt check + plan + time estimate
 uv run h3_chain.py chain.json                # render the missing shots, then join
 uv run h3_chain.py chain.json --redo s3      # s3 again (old take -> takes/alt/s3_vN), and s4... if they continue it
+uv run h3_chain.py chain.json --approve s3   # looked at and good, render on
 uv run h3_chain.py chain.json --join-only
+uv run chain_check.py takes/s3.mp4 --prev takes/s2.mp4 --sheet check/s3_sheet.jpg    # one take by hand
 ```
 
 ```json
@@ -38,13 +40,60 @@ uv run h3_chain.py chain.json --join-only
 
 The first shot is `shot`, every later one `context` unless it says `shot` (a hard cut). Shot length: 156 frames
 (-> 158, 6.6 s) worked; 22 of them are the hold, so each context shot adds ~5.7 s of film. The join drops those 22
-frames and writes `<out>.seams.json` (where the seams are). A strip of every take lands in `check/` - look at it
-before the next shot is rendered on top of it. Approve the chain in `dev`, then render it in `prod` (a new profile is
+frames and writes `<out>.seams.json` (where the seams are). A frame sheet of every take lands in `check/` - look at
+it before the next shot is rendered on top of it. Approve the chain in `dev`, then render it in `prod` (a new profile is
 a new take: every shot of the chain again, in order).
 
 Redoing one shot changes the frames the next shot started from: `--redo` therefore redoes the following context shots
 as well. `--keep-next` keeps them, and the seam after the redone shot then jumps - only for the last shot or when the
 next shot is a hard cut anyway.
+
+## A sung chain
+
+```json
+{"refs": ["refs/face_sheet.jpg", "refs/close.jpg"], "quality": "dev", "frames": 226, "out": "film.mp4",
+ "vocal": "vocals.wav", "song": "song.wav", "song_start": 0.0, "approve": 2,
+ "shots": [{"name": "s1", "prompt": "prompts/s1.txt", "places": ["places/hall.png"]},
+           {"name": "s2", "prompt": "prompts/s2.txt", "places": ["places/hall.png", "places/roof.png"]}]}
+```
+
+`h3_chain.py` cuts the vocal slice of every shot itself: a context shot's slice starts 22 frames **before** the end of
+the shot before, so the held frames hear the same words the shot before sang over them. The start comes from the real
+length of the finished takes. A slice without a voice is rendered silent; `"sung": true|false` on a shot decides by hand
+(needed when the stem carries a choir or bleed). The vocal is locked (`"lock": "on"`), and the join lays `song` under
+the film. 226 frames (9.4 s) worked throughout; each context shot adds 8.5 s.
+
+`--dry-run` prints `song_start` of every shot. Write the lines into the prompt at their time **in the shot**
+(word time - `song_start`): "At 00:03.250 <Subject 1> sings: <d>[German] ...</d>", define `<Audio 1>` in
+`subject_definitions`, and close with "Between the lines her lips are closed." In a silent shot: "Her lips stay closed
+for the whole shot; she does not speak or sing."
+
+## Check every take before the next one is built on it
+
+A fault in shot 5 is in the start of shot 6, so it costs every later take. Two nets:
+
+1. **Numbers** (`chain_check.py`, after every take): a hard cut inside the take (scene score > 0.25) or a hectic camera
+   (motion > 23) sets the take aside and renders it with the next seed, three tries. The colour value only points to a
+   place to look at.
+2. **Eyes** (`"approve": 2`): the run stops as soon as two takes wait for a look and writes `<out>_so_far.mp4`. Go through
+   `check/<name>_sheet.jpg` (4 frames a second, the end of the take before in red), then `--approve` or `--redo`. No
+   number found these: a person appearing out of nothing, walking through a pane of glass, a second staircase, lamp
+   stands and flight cases on the stage, a back wall changing colour, a jacket turning beige, someone walking backwards.
+
+With `approve` 2 the card renders one take ahead while you look; when the older one falls, the younger one falls with it.
+Fall back to an earlier version by moving its files from `takes/alt/` back - then every later context shot is due again.
+
+## Plan the whole chain first
+
+There is no cut to hide behind, so what a cut normally covers has to be planned:
+- **A continuity list** from shot to shot: where she stands and on which level (down the stairs means up again before the
+  next scene on the stage), who is in the picture, clothes, props and who holds them, light, where the camera stands.
+- **Settle clothes and build of every figure on a test take before the chain.** A change of mind later is visible in the
+  middle of the film, or costs the chain from there.
+- **Read the last second of the finished take before writing the next prompt.** Takes do not end as planned (both figures
+  were already standing up); a prompt that contradicts the held frames fights them. So write the prompts of the later
+  shots as drafts.
+- **Change the place in the silent parts**, wide if you like; keep the sung parts from the knees up or closer.
 
 ## Prompts (MiniMax's six-section format, `h3-ref2va.md`)
 
@@ -62,6 +111,18 @@ next shot is a hard cut anyway.
   "The asphalt turns into a dirt path, the buildings dissolve into sunflowers" became a 0.4 s cross-dissolve - smooth,
   but a dissolve.
 - The pictures define identity only: no `<Picture N>` as the first frame; no `<Video N>` for the continuation.
+- **A change of place needs two place pictures**: the place at the start first, then the one after the change ("they show
+  only places and are references for the look of the rooms, not frames"). With the new place alone H3 cut straight to it.
+  Keys `places` in the chain; the tool warns when the first one is not where the shot before ended.
+- **Let visible machinery do the change**: a curtain falls, a pane comes down on wires, a lift rises, walls roll apart. It
+  usually gives a physical change instead of a dissolve - not always (one curtain never fell), so check it.
+- **One action per take, and give it time.** Walking while a lift moves, or taking glasses and putting them away, went
+  wrong. Say when it starts and what she does until then.
+- **Say how calm the camera is**: "moves slowly and steadily, never faster than a slow walk, at most a quarter turn around
+  her in the whole shot". Without it several takes came out hectic.
+- **Do not rely on forbidding things.** "no lamp stand", "no cases" stood in the prompts and both came all the same.
+  Describe what IS there ("behind her only the dark empty stage") - and look at the sheet anyway.
+- She may turn away: a walk seen from behind is fine in silent parts, better than a figure walking backwards for the lens.
 - Seen from behind or far away, the small canon details (streak, hair clip) are not drawn; they come back in the
   close-up. Put the close-up at the end, where the figure turns to the camera.
 
@@ -73,7 +134,14 @@ rainy neon street from behind (camera rising) -> sunflower field -> desert, prof
 cherry-blossom meadow, she turns and smiles into the lens. 23.6 s of film, 235-320 s GPU per shot (16 GB card).
 Seams: framing, stride and colour run straight on in the frame strips; the outfit holds through all four shots.
 
+## The long sung chain (2026-12, scenes/erkenn_dich_selbst_nahtlos)
+
+A whole song (4:32) planned as one take of 32 shots in `dev`, 226 frames each, about 10 minutes per take on the 16 GB
+card; 23 shots were finished when this was written. The film was not joined yet, so the seams were judged take by take,
+not in the finished film. The runs were made with a scene script; `h3_chain.py` took over its method. Every prompt rule
+above that came from this chain rests on a handful of takes, without a clean A/B test. Counts: four takes were set
+aside by the numbers (two hard cuts, two hectic cameras), clearly more by eye.
+
 ## Not tried yet
 
-Sound (a sung chain needs the vocal slice per shot plus the context: the vocal would have to start 22 frames in);
-`prod`; more than four shots; a `shot` (hard cut) inside a chain; reference sizes `max`.
+`prod`; a `shot` (hard cut) inside a chain; reference sizes `max`.

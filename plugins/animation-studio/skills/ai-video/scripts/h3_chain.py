@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["numpy==2.5.4"]
+# dependencies = ["numpy==2.5.4", "opencv-python-headless==4.13.0.92"]
 # [tool.uv]
 # exclude-newer = "2026-11-14T00:00:00Z"
 # ///
@@ -18,9 +18,27 @@ The chain is one JSON file (paths relative to it):
              {"name": "s2", "prompt": "prompts/s2.txt", "mode": "context"},    continues s1
              {"name": "s3", "prompt": "prompts/s3.txt", "mode": "shot"},       a hard cut to a new set-up
              ...]}
-  per shot also: "frames", "seed", "refs" (instead of the shared ones).
+  per shot also: "frames", "seed", "refs" (instead of the shared ones), "places" (pictures of the place, appended
+  after the refs: a shot that changes the place gets TWO, the place it starts in and the place it arrives at).
 
-Takes go to <chain dir>/takes/<name>.mp4 (+ .json, _tail.mkv = lossless last 22 frames, check/<name>_strip.jpg).
+A sung chain (optional keys of the chain):
+  "vocal": "vocals.wav"     the vocal stem of the whole song. Every shot gets its own slice, cut where the shot really
+                            starts: a context shot 22 frames before the end of the shot before, so the held frames hear
+                            the same words again. A slice without a voice is rendered silent ("sung": true/false on a
+                            shot decides by hand). The prompt must name <Audio 1>; --dry-run prints every start.
+  "song": "song.wav"        the mix, laid under the joined film
+  "song_start": 0.0         where in the song the chain starts
+  "audio_mode": "ref", "lock": "on"      as in minimax_ref.py
+
+Checks after every take (numbers and limits: chain_check.py):
+  "check": {"cut": 0.25, "motion": 23, "tries": 3}    a hard cut inside the take or a hectic camera = the take is set
+                            aside and rendered again with the next seed; if none passes, the calmest one without a cut
+                            is kept and reported. "check": false = measure and report only.
+  "approve": 2              how many takes may be waiting for a look. A fault that no number shows (somebody appears out
+                            of nothing, walks through glass) costs every later take, so the run stops there and writes
+                            <out>_so_far.mp4; look at check/<name>_sheet.jpg, then --approve NAME and start it again.
+
+Takes go to <chain dir>/takes/<name>.mp4 (+ .json, _tail.mkv = lossless last 22 frames, check/<name>_sheet.jpg).
 A take that exists is kept. To redo one, use --redo NAME: the old take is moved to takes/alt/<name>_vN first,
 and every following "context" shot is redone too (it started from the old frames) unless --keep-next.
 The film: the shots joined, every context shot without its first 22 frames; <out>.seams.json lists the seams.
@@ -28,6 +46,7 @@ The film: the shots joined, every context shot without its first 22 frames; <out
 Usage:
   uv run h3_chain.py chain.json [--dry-run]           # check prompts + plan, render missing shots, join
   uv run h3_chain.py chain.json --redo s3 [--keep-next]
+  uv run h3_chain.py chain.json --approve s3 [--approve s4]   # looked at and good; then renders on
   uv run h3_chain.py chain.json --join-only
 """
 import argparse
@@ -41,12 +60,16 @@ from pathlib import Path
 
 import _studio  # noqa: E402
 _studio.use()
+import chain_check  # noqa: E402
 import minimax_ref  # noqa: E402
-from media import ffmpeg  # noqa: E402
+from media import decode, ffmpeg  # noqa: E402
 
 C = minimax_ref.CONTEXT_FRAMES
 MODES = ("shot", "context")
 END_WORDS = re.compile(r"\b(ends|arrives|settles|comes to rest|stops|stands still|centered|slows down)\b", re.I)
+CHECK = {"cut": chain_check.CUT, "motion": chain_check.HECTIC, "tries": 3}
+VOICE = 0.01            # RMS of 20 ms of the vocal stem (-40 dB): a voice sounds
+VOICE_MIN = 0.8         # seconds of voice that make a shot a sung one (a last breath of the line before had 0.36)
 SAME_WORDS = re.compile(r"\b(the same (woman|man|person|place|scene|room)|as before|as in the previous)\b", re.I)
 
 
@@ -73,11 +96,63 @@ def load(path):
         s["refs"] = [str(base / r) for r in (s.get("refs") or c.get("refs") or [])]
         if not s["refs"]:
             raise SystemExit(f"{path}: shot {s['name']} has no reference pictures")
+        s["places"] = [str(base / r) for r in s.get("places", [])]
+        s["refs"] += s["places"]
+        if len(s["refs"]) > 9:
+            raise SystemExit(f"{path}: shot {s['name']} has {len(s['refs'])} pictures, H3 takes 9")
         s["frames"] = minimax_ref.align(s.get("frames", c.get("frames", 156)))
         s["seed"] = s.get("seed", c.get("seed", 31))
     c["base"], c["shots"] = base, shots
     c["out"] = base / c.get("out", "multishot.mp4")
+    for key in ("vocal", "song"):
+        if c.get(key):
+            c[key] = base / c[key]
+            if not c[key].is_file():
+                raise SystemExit(f"{path}: {key} {c[key]} not found")
+    k = c.get("check", {})
+    c["check"] = None if k is False else {**CHECK, **(k if isinstance(k, dict) else {})}
+    if c["check"] and int(c["check"]["tries"]) < 1:
+        raise SystemExit(f"{path}: check.tries must be 1 or more")
+    if c.get("approve") is not None and (c["approve"] is True or int(c["approve"]) < 1):
+        raise SystemExit(f"{path}: approve = how many takes may wait for a look, 1 or more")
+    schedule(c)
     return c
+
+
+def frames_of(c, s):
+    """Frames of the finished take, else the planned ones."""
+    mp4 = take_path(c, s)
+    meta = minimax_ref.clips.read_meta(mp4) if mp4.exists() and mp4.with_suffix(".json").exists() else {}
+    return meta.get("frames") or s["frames"]
+
+
+def schedule(c):
+    """s["start"]: where in the song the take of every shot starts, from the real lengths of the takes before it;
+    s["sung"]: does the vocal stem sound in it."""
+    t = float(c.get("song_start", 0.0))
+    if c.get("vocal") and "voice" not in c:
+        a = decode(c["vocal"], 16000)
+        n = len(a) // 320
+        c["voice"] = (a[:n * 320].reshape(n, 320).astype("float64") ** 2).mean(1) ** 0.5 > VOICE
+    for s in c["shots"]:
+        s["start"] = t - (C / minimax_ref.FPS if s["mode"] == "context" else 0.0)
+        end = s["start"] + s["frames"] / minimax_ref.FPS
+        if "voice" in c:
+            heard = c["voice"][int(max(0.0, s["start"]) * 50):int(end * 50)].sum() / 50
+            s["sung_now"] = bool(s.get("sung", heard >= VOICE_MIN))
+        else:
+            s["sung_now"] = False
+        t = s["start"] + frames_of(c, s) / minimax_ref.FPS
+
+
+def vocal_slice(c, s):
+    """The vocal of one shot -> audio/<name>.wav, padded to the length of the take."""
+    dst = c["base"] / "audio" / f"{s['name']}.wav"
+    dst.parent.mkdir(exist_ok=True)
+    dur = s["frames"] / minimax_ref.FPS
+    subprocess.run([ffmpeg(), "-y", "-v", "error", "-ss", f"{s['start']:.4f}", "-i", str(c["vocal"]), "-af",
+                    f"apad=whole_dur={dur:.4f}", "-t", f"{dur:.4f}", "-ac", "2", "-ar", "48000", str(dst)], check=True)
+    return dst
 
 
 def check(c):
@@ -100,8 +175,23 @@ def check(c):
             m = END_WORDS.search(tail)
             if m:
                 warn.append(f"{n}: '{m.group(0)}' near the end, but {nxt['name']} continues it - end in motion")
+        if s["sung_now"] and "<Audio 1>" not in t:
+            warn.append(f"{n}: sung (song {s['start']:.2f} s) but the prompt does not name <Audio 1>")
+        if not s["sung_now"] and "<Audio 1>" in t:
+            warn.append(f"{n}: the prompt names <Audio 1>, but the shot gets no vocal")
+        top = max((int(x) for x in re.findall(r"<Picture (\d+)>", t)), default=0)
+        if top > len(s["refs"]):
+            warn.append(f"{n}: <Picture {top}> in the prompt, but only {len(s['refs'])} pictures")
+        before = shots[i - 1]["places"] if i else []
+        if s["mode"] == "context" and before and s["places"] and s["places"][0] != before[-1]:
+            warn.append(f"{n}: starts in {Path(before[-1]).name} but its first place picture is "
+                        f"{Path(s['places'][0]).name} - give the starting place first, then the new one (with the new "
+                        "one alone H3 cuts straight to it)")
         if s["mode"] == "context" and s["frames"] < 124:
             warn.append(f"{n}: {s['frames']} frames - a context shot spends {C} of them on the hold")
+    if len(shots) > 4 and not c.get("approve"):
+        warn.append(f"chain: {len(shots)} shots without \"approve\" - a fault nobody looked at is built into every "
+                    "later take")
     return warn
 
 
@@ -117,49 +207,104 @@ def keep_old(mp4):
     while (alt / f"{mp4.stem}_v{v}.mp4").exists():
         v += 1
     for f in mp4.parent.glob(mp4.stem + "*"):
-        if f.is_file() and (f.stem == mp4.stem or f.stem.startswith(mp4.stem + "_")):
+        if f.is_file() and (f.stem == mp4.stem or f.stem.startswith((mp4.stem + "_", mp4.stem + "."))):
             os.replace(f, alt / f.name.replace(mp4.stem, f"{mp4.stem}_v{v}", 1))
     return v
 
 
-def strip(mp4, dst, every=20):
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([ffmpeg(), "-y", "-v", "error", "-i", str(mp4), "-vf",
-                    f"select='not(mod(n\\,{every}))',scale=448:-1,tile=4x2", "-frames:v", "1", str(dst)], check=True)
-    return dst
+def bring_back(mp4, v):
+    """The set-aside version v becomes the current take again."""
+    for f in (mp4.parent / "alt").glob(f"{mp4.stem}_v{v}*"):
+        rest = f.name[len(f"{mp4.stem}_v{v}"):]
+        if rest[:1] in (".", "_"):
+            os.replace(f, mp4.parent / (mp4.stem + rest))
+
+
+def ok_file(c, s):
+    return take_path(c, s).with_suffix(".ok")
+
+
+def waiting(c, upto):
+    """Names of the finished takes before shot `upto` that nobody has approved yet."""
+    return [s["name"] for s in c["shots"][:upto] if take_path(c, s).exists() and not ok_file(c, s).exists()]
+
+
+def measure(c, s, prev):
+    mp4 = take_path(c, s)
+    r = chain_check.measure(mp4)
+    chain_check.sheet(mp4, c["base"] / "check" / f"{s['name']}_sheet.jpg", prev if s["mode"] == "context" else None)
+    return r
+
+
+def render_one(c, s, prev):
+    """One shot; with "check" a take with a cut inside or a hectic camera is set aside and tried with the next seed."""
+    mp4, lim = take_path(c, s), c["check"]
+    tries = int(lim["tries"]) if lim else 1
+    audio = vocal_slice(c, s) if s["sung_now"] else None
+    tried = []
+    for seed in range(s["seed"], s["seed"] + tries):
+        if mp4.exists():
+            tried[-1]["v"] = keep_old(mp4)
+        print(f"=== {s['name']} ({s['mode']}, {s['frames']} frames, seed {seed}, song {s['start']:.3f} s, "
+              f"{'sung' if audio else 'silent'})", flush=True)
+        minimax_ref.render(s["refs"], s["prompt_text"], mp4, quality=c.get("quality", "dev"), frames=s["frames"],
+                           seed=seed, context=prev if s["mode"] == "context" else None, audio=audio,
+                           mode=c.get("audio_mode", "ref") if audio else None,
+                           lock=c.get("lock", "on") if audio else "off",
+                           meta={"chain_mode": s["mode"], "chain_shot": s["name"], "song_start": round(s["start"], 4)})
+        r = measure(c, s, prev)
+        faults = chain_check.faults(r, lim["cut"], lim["motion"]) if lim else []
+        print(f"{s['name']} seed {seed}: {chain_check.line(r)} - {'; '.join(faults) or 'ok'}", flush=True)
+        if not faults:
+            return
+        tried.append({"seed": seed, "cut": r["cut"] > lim["cut"], "motion": r["motion"]})
+    best = min(tried, key=lambda x: (x["cut"], x["motion"]))
+    if best is not tried[-1]:
+        keep_old(mp4)
+        bring_back(mp4, best["v"])
+        measure(c, s, prev)
+    print(f"WARN {s['name']}: no seed passed the check, kept seed {best['seed']}", flush=True)
 
 
 def render(c, names_to_do):
+    """Returns True when every shot is there, False when the run stopped for a look."""
     prev = None
-    for s in c["shots"]:
+    for i, s in enumerate(c["shots"]):
         mp4 = take_path(c, s)
         if s["name"] in names_to_do or not mp4.exists():
-            ctx = prev if s["mode"] == "context" else None
-            if ctx and not ctx.exists():
-                raise SystemExit(f"{s['name']}: needs {ctx.name} first")
-            print(f"=== {s['name']} ({s['mode']}, {s['frames']} frames, seed {s['seed']})", flush=True)
-            minimax_ref.render(s["refs"], s["prompt_text"], mp4, quality=c.get("quality", "dev"), frames=s["frames"],
-                               seed=s["seed"], context=ctx, meta={"chain_mode": s["mode"], "chain_shot": s["name"]})
-            strip(mp4, c["base"] / "check" / f"{s['name']}_strip.jpg")
+            if s["mode"] == "context" and not prev.exists():
+                raise SystemExit(f"{s['name']}: needs {prev.name} first")
+            w = waiting(c, i)
+            if c.get("approve") and len(w) >= int(c["approve"]):
+                print(f"STOP before {s['name']}: look at check/<name>_sheet.jpg of {', '.join(w)}, then "
+                      f"--approve {w[0]} (good) or --redo {w[0]}", flush=True)
+                return False
+            schedule(c)                                          # the takes before it have their real length now
+            render_one(c, s, prev)
         prev = mp4
+    return True
 
 
-def join(c):
+def join(c, shots=None, out=None):
     """Shots in order; a context shot loses its first C frames (they repeat the end of the shot before)."""
     ins, parts, seams, t = [], [], [], 0.0
-    for k, s in enumerate(c["shots"]):
+    shots, out = shots or c["shots"], out or c["out"]
+    for k, s in enumerate(shots):
         mp4 = take_path(c, s)
-        n = minimax_ref.clips.read_meta(mp4).get("frames") if (mp4.with_suffix(".json")).exists() else None
+        n = frames_of(c, s)
         ins += ["-i", str(mp4)]
         cut = C if s["mode"] == "context" else 0
         parts.append(f"[{k}:v]trim=start_frame={cut},setpts=PTS-STARTPTS[v{k}]")
         if k:
             seams.append({"at": round(t, 3), "into": s["name"], "mode": s["mode"]})
-        t += ((n or 0) - cut) / minimax_ref.FPS
+        t += (n - cut) / minimax_ref.FPS
     f = ";".join(parts) + ";" + "".join(f"[v{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0[o]"
-    out = c["out"]
     tmp = out.with_name(out.stem + ".encoding" + out.suffix)
-    subprocess.run([ffmpeg(), "-y", "-v", "error", *ins, "-filter_complex", f, "-map", "[o]", "-c:v", "libx264",
+    snd = []
+    if c.get("song"):
+        ins += ["-ss", f"{float(c.get('song_start', 0.0)):.4f}", "-i", str(c["song"])]
+        snd = ["-map", f"{len(parts)}:a", "-c:a", "aac", "-b:a", "320k", "-t", f"{t:.4f}"]
+    subprocess.run([ffmpeg(), "-y", "-v", "error", *ins, "-filter_complex", f, "-map", "[o]", *snd, "-c:v", "libx264",
                     "-crf", "15", "-pix_fmt", "yuv420p", str(tmp)], check=True)
     os.replace(tmp, out)
     out.with_suffix(".seams.json").write_text(json.dumps({"seconds": round(t, 3), "seams": seams}, indent=1),
@@ -174,6 +319,8 @@ def main():
                     help="render this shot again (old take -> takes/alt/); following context shots too")
     ap.add_argument("--keep-next", action="store_true",
                     help="with --redo: keep the following context shots (their seam will jump)")
+    ap.add_argument("--approve", action="append", default=[], metavar="NAME",
+                    help="this take was looked at and is good (takes/NAME.ok); the run goes on")
     ap.add_argument("--join-only", action="store_true", help="only join the existing takes")
     ap.add_argument("--dry-run", action="store_true", help="check the prompts and print the plan, render nothing")
     a = ap.parse_args()
@@ -182,6 +329,13 @@ def main():
     for r in a.redo:
         if r not in names:
             raise SystemExit(f"--redo {r}: no such shot ({', '.join(names)})")
+    for r in a.approve:
+        s = next((s for s in c["shots"] if s["name"] == r), None)
+        if s is None or not take_path(c, s).exists():
+            raise SystemExit(f"--approve {r}: no such take")
+    both = set(a.approve) & set(a.redo)
+    if both:
+        raise SystemExit(f"--approve and --redo for the same shot: {', '.join(sorted(both))}")
     for w in check(c):
         print("WARN", w, flush=True)
     todo = set(a.redo)
@@ -192,17 +346,28 @@ def main():
                 break
             todo.add(s["name"])
     plan = [{"name": s["name"], "mode": s["mode"], "frames": s["frames"], "seed": s["seed"],
+             "song_start": round(s["start"], 3), "sung": s["sung_now"],
              "render": s["name"] in todo or not take_path(c, s).exists()} for s in c["shots"]]
     est = sum(minimax_ref.estimate(p["frames"], quality=c.get("quality", "dev"), spark=20) for p in plan if p["render"])
     film = sum(p["frames"] - (C if p["mode"] == "context" else 0) for p in plan) / minimax_ref.FPS
     print(json.dumps({"shots": plan, "film_seconds": round(film, 2), "estimate_s": est}, indent=1), flush=True)
     if a.dry_run:
         return
+    for r in a.approve:
+        (c["base"] / "takes" / f"{r}.ok").touch()
     if not a.join_only:
         for s in c["shots"]:
             if s["name"] in todo and take_path(c, s).exists():
                 print(f"{s['name']}: old take kept as takes/alt/{s['name']}_v{keep_old(take_path(c, s))}.mp4")
-        render(c, todo)
+        if not render(c, todo):
+            done = []
+            for s in c["shots"]:
+                if not take_path(c, s).exists():
+                    break
+                done.append(s)
+            out, _, t = join(c, done, c["out"].with_name(c["out"].stem + "_so_far" + c["out"].suffix))
+            print(f"-> {out} ({t:.2f} s so far, {len(done)} of {len(c['shots'])} shots)")
+            return 3
     out, seams, t = join(c)
     print(f"-> {out} ({t:.2f} s; seams at {', '.join(str(x['at']) for x in seams) or '-'})")
 
