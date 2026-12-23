@@ -1,0 +1,600 @@
+{
+ "about": "30 named camera shots for MiniMax H3 reference-to-video, all rendered once by us (Claudia, PRISM build, quality dev 1344x768, seed 31, silent, 2026-12-23); the dolly zoom over 8 prompt trials. 'works' = it worked in ONE take. The wording was tested inside the author's prompt frame; compose.py puts it into ours - make a pilot. Page: references/camera-toolbox.md.",
+ "credit": "Shot wording adapted from github.com/loopforge0/minimaxh3-shots-skills, Copyright (c) 2026 Loop Forge, MIT License (assets/camera_shots.LICENSE).",
+ "results": {
+  "works": "came as wanted in our one take",
+  "needs-edit": "comes, but has to be sped up in the edit",
+  "weak": "comes, but is easy to miss",
+  "unreliable": "depends on framing and seed, see note",
+  "fails": "did not work, do not use"
+ },
+ "sung": {
+  "no": "silent takes only",
+  "try": "face stays readable: worth a sung pilot, NOT tested with singing"
+ },
+ "levels": {
+  "everyday": "may carry any shot",
+  "strong": "for the moments that deserve it",
+  "rare": "once in a film"
+ },
+ "needs": {
+  "shock": "a shock, a sudden realization",
+  "place": "showing where we are",
+  "reveal": "holding something back, then showing it",
+  "power": "making somebody look strong",
+  "inside": "being inside somebody's head, or in somebody's eyes",
+  "uneasy": "something is wrong",
+  "energy": "speed, a chorus, a drop",
+  "freedom": "lift-off, freedom",
+  "change": "changing place, time or attention",
+  "lonely": "alone in the world",
+  "close": "closeness between two people",
+  "funny": "comedy",
+  "ending": "a last picture"
+ },
+ "shots": [
+  {
+   "id": "dolly-zoom",
+   "name": "dolly zoom (Vertigo)",
+   "needs": [
+    "shock",
+    "inside"
+   ],
+   "level": "strong",
+   "result": "unreliable",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "she keeps her size while the world behind her moves away",
+   "framing": {
+    "wide": "A full-length wide shot shows {S} small in the frame from head to feet.",
+    "close": "A head-and-shoulders close-up frames {S}."
+   },
+   "text": {
+    "wide": "{Subj} stands rooted to one spot, facing the camera squarely, and does not step or lean. The shot opens on {S} in a full-length wide shot, small in the frame from head to feet with {BACKGROUND} standing large and close right behind {obj}, and it ends on {S} in the identical full-length wide shot, {poss} feet still the same small distance above the lower frame edge and the top of {poss} hair the same distance below the upper frame edge, with {BACKGROUND} now half as large and clearly farther away and more sky around {obj}. Between the two the camera pushes in while the lens zooms out at exactly the matching rate. {Poss} whole body from head to feet stays pinned to the same place and the same size in the frame from the first frame to the last; only the distance behind {obj} grows.",
+    "close": "{Subj} stands rooted to one spot, facing the camera squarely, and does not step or lean. The shot opens on {S} in a head-and-shoulders close-up with {BACKGROUND} standing large and close right behind {obj}, and it ends on {S} in the identical head-and-shoulders close-up, {poss} shoulders still at the lower frame edge, with {BACKGROUND} now half as large and clearly farther away and more sky around {obj}. Between the two the camera pushes in while the lens zooms out at exactly the matching rate. {Poss} head and shoulders stay pinned to the same place and the same size in the frame from the first frame to the last; only the distance behind {obj} grows."
+   },
+   "note": "Take it at FULL LENGTH: 2 of 2 seeds held (she grew 1.07x and 1.11x). Head and shoulders: 1 of 3 seeds held (1.06x, others 1.3x), a calm face instead of a shocked one helped (1.15x, 1.22x) - render 3-4 seeds, keep the steadiest. Never waist-up (1.3-1.6x). Needs tall things behind her (towers, trees, columns).",
+   "slots": {
+    "BACKGROUND": "the tall towers"
+   }
+  },
+  {
+   "id": "crash-zoom-in",
+   "name": "crash zoom in",
+   "needs": [
+    "shock",
+    "energy"
+   ],
+   "level": "strong",
+   "result": "needs-edit",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "one violent snap from wide to her face",
+   "framing": "A wide shot shows {S} small and complete in the frame.",
+   "text": "The view holds the wide shot completely still for the first two seconds; only the zoom lens changes. Between one frame and the next the lens crash zooms in to a tight close-up of {poss} face: the whole change takes only two or three frames, as abrupt as a cut, with a streak of zoom blur on those few frames only, and the background simply magnifies flat together with {obj}. After it lands the close-up does not change.",
+   "note": "H3 takes about 1.4 s for the zoom whatever the prompt says: speed the zoom up to 3 frames in the edit. Silent takes only."
+  },
+  {
+   "id": "crash-zoom-out",
+   "name": "crash zoom out",
+   "needs": [
+    "shock",
+    "place"
+   ],
+   "level": "strong",
+   "result": "needs-edit",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "close",
+   "what": "one violent snap from her face to a tiny figure",
+   "framing": "A tight close-up fills the frame with the face of {S}.",
+   "text": "The view holds the tight close-up completely still for the first two seconds; only the zoom lens changes. Between one frame and the next the lens crash zooms out to a wide shot with {S} small and complete in the frame: the whole change takes only two or three frames, as abrupt as a cut, with a streak of zoom blur on those few frames only, and the background simply shrinks flat together with {obj}. After it lands the wide framing does not change.",
+   "note": "The zoom took about 1.1 s: speed it up to 3 frames in the edit. Silent takes only."
+  },
+  {
+   "id": "eyes-in",
+   "name": "eyes in",
+   "needs": [
+    "shock",
+    "inside"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "the camera goes on until one eye fills the picture",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera pushes in with large amplitude at slow speed toward {poss} face and keeps going past it until {poss} right eye, the iris and pupil filling the view, fills the entire frame edge to edge.",
+   "note": ""
+  },
+  {
+   "id": "yoyo-zoom",
+   "name": "yo-yo zoom",
+   "needs": [
+    "shock",
+    "energy"
+   ],
+   "level": "rare",
+   "result": "works",
+   "sung": "no",
+   "seconds": 8,
+   "size": "close",
+   "what": "out to a tiny figure, hold, snap back to the same close-up",
+   "framing": "A tight close-up fills the frame with the face of {S}.",
+   "text": "The view begins in a tight close-up on {poss} face, then zooms out, starting slowly and accelerating harder and harder until the whole view smears into motion blur and {S} has fallen away into the far distance, a tiny figure. It holds there for about a second, then zooms back in with large amplitude at fast speed, snapping across the entire distance in a single instant to land tight on {poss} face again exactly as it began.",
+   "note": "Needs open space behind her (beach, field)."
+  },
+  {
+   "id": "crane-rise",
+   "name": "crane rise",
+   "needs": [
+    "place",
+    "freedom"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "from low beside her up to looking down on her",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera starts low at ground level beside {S} as {subj} moves, then performs a tracking shot with large amplitude at fast speed, pedestalling up and tilting down to follow {obj} from high overhead while {subj} stays centred and sharp in frame.",
+   "note": "She must be running or walking. It opened at waist height with her head cut off, not at ground level."
+  },
+  {
+   "id": "crane-down",
+   "name": "crane down",
+   "needs": [
+    "place"
+   ],
+   "level": "everyday",
+   "result": "works",
+   "sung": "try",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "from high above down to her face",
+   "framing": "A high wide shot from well above looks down on {S}.",
+   "text": "The camera cranes down at slow speed, pedestalling down and tilting up as it descends, and comes to rest at eye level in a medium close-up of {poss} face.",
+   "note": ""
+  },
+  {
+   "id": "aerial-pullback",
+   "name": "aerial pullback",
+   "needs": [
+    "place",
+    "lonely",
+    "ending"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "from her face to a tiny figure in the whole landscape",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera pulls out with large amplitude at fast speed while pedestalling up, rising and retreating until {S} is a small lone figure far below and the whole {WIDER_PLACE} opens out around {obj}.",
+   "note": "Good last picture of a film.",
+   "slots": {
+    "WIDER_PLACE": "city"
+   }
+  },
+  {
+   "id": "slow-pan-reveal",
+   "name": "slow pan reveal",
+   "needs": [
+    "place",
+    "reveal"
+   ],
+   "level": "everyday",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "the empty place first, she is found at the end",
+   "framing": "A wide shot looks across the place, with no one in view.",
+   "text": "The camera stays in one place and pans right at slow speed across the place, and comes to rest on {S} {REVEAL_ACTION}, framing {obj} in a medium shot.",
+   "note": "She was found from the boots up.",
+   "slots": {
+    "REVEAL_ACTION": "lying sideways across an armchair at the right, writing in a notebook"
+   },
+   "people": ""
+  },
+  {
+   "id": "tilt-up-reveal",
+   "name": "tilt-up reveal",
+   "needs": [
+    "reveal",
+    "power"
+   ],
+   "level": "everyday",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "shoes first, the face only at the end",
+   "framing": "A chest-height view angled down frames only the feet and lower legs of {S}, {poss} face out of frame.",
+   "text": "The camera stays in one place and tilts up at slow speed, travelling up {poss} legs, body and shoulders, and comes to rest on {poss} face in a medium close-up, so {subj} is only revealed at the end.",
+   "note": "Name the shoes: they are the first picture."
+  },
+  {
+   "id": "low-angle-hero",
+   "name": "low-angle hero",
+   "needs": [
+    "power"
+   ],
+   "level": "everyday",
+   "result": "works",
+   "sung": "try",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "from below, she towers at the end",
+   "framing": "A low-angle medium close-up from the waist up, the view just above the ground and tilted up, looks up at {S} against the sky.",
+   "text": "The camera stays low near the ground and tilted up at {obj} the whole time, and pushes in at slow speed until {subj} towers over the frame, {poss} face high in the shot, looking down past the lens.",
+   "note": ""
+  },
+  {
+   "id": "hero-spin",
+   "name": "hero spin",
+   "needs": [
+    "power",
+    "energy"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "low circle around her while she stands up",
+   "framing": "A low-angle medium shot looks up at {S}, crouched low.",
+   "text": "The camera sits low near the ground and performs an arc shot around {obj} with large amplitude at fast speed, circling {obj} while looking up, as {subj} slowly rises from the crouch to full height, the sky wheeling behind {obj}.",
+   "note": "Came as part of a circle, not a full one."
+  },
+  {
+   "id": "jib-up",
+   "name": "jib up",
+   "needs": [
+    "power",
+    "place"
+   ],
+   "level": "everyday",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "rises over her and looks down",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera jibs up at slow speed in one sweeping arc, rising from {poss} chest height up and over {obj} while tilting down to keep {obj} in frame, and ends in a high angle looking down on {obj} with the place spread out around {obj}.",
+   "note": "She looks small and exposed at the end; use low-angle-hero for strength."
+  },
+  {
+   "id": "orbit-360",
+   "name": "360 orbit",
+   "needs": [
+    "power",
+    "energy"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "a full circle around her",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera performs an arc shot around {S} with large amplitude at fast speed, sweeping a complete circle around {obj} and coming back to the front. {S} stays where {subj} is through the sweep. {Subj} turns {poss} head slightly to keep the camera in view.",
+   "note": "Shows all four walls: only where the whole place may be seen. A held frame of it stands in for bullet time, which H3 cannot do."
+  },
+  {
+   "id": "super-dolly-in",
+   "name": "super dolly in",
+   "needs": [
+    "power",
+    "energy"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "a charge down a long space into her face",
+   "framing": "An extreme wide shot looks straight down {THE_SPACE}, {NEAR_OBJECTS} rising close at the left and right edges of the frame, and places {S} small and distant at the far end of it.",
+   "text": "The camera pushes in with large amplitude at fast speed, charging the entire length of {THE_SPACE} toward {obj}: {NEAR_OBJECTS} sweep outward past the edges of frame and out of shot as the camera passes them, {FURTHER_OBJECTS} rush by on both sides and {GROUND} streams underneath, and the move ends in a tight close-up with {poss} face filling the frame.",
+   "note": "Most of the travel came in the last second.",
+   "slots": {
+    "THE_SPACE": "the station hall",
+    "NEAR_OBJECTS": "two near iron columns",
+    "FURTHER_OBJECTS": "further columns and benches",
+    "GROUND": "the polished stone floor"
+   }
+  },
+  {
+   "id": "snorricam",
+   "name": "snorricam",
+   "needs": [
+    "inside",
+    "uneasy",
+    "shock",
+    "energy"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "try",
+   "seconds": 8,
+   "size": "close",
+   "what": "she stays fixed in the picture while the world heaves around her",
+   "framing": "A head-and-shoulders close-up from just below {poss} eyeline frames {S}.",
+   "text": "There is a clear margin of space above {poss} hair. {Poss} shoulders and chest hold exactly the same place at exactly the same size in every frame, and {poss} head is the only part of {obj} that moves inside that locked frame. Everything else is thrown onto the world. Tracking with {obj} at fast speed and shaking strongly with large amplitude, {THE_WORLD} heaves and drops in exact time with {poss} stride, and each time {subj} banks into a turn everything whips sideways across the frame before the next space opens up ahead of {obj}.",
+   "note": "She must be running or walking. The steadiest size of all (1.02x) and the face stays large: first candidate for a sung test. Never name a body rig, H3 draws it.",
+   "slots": {
+    "THE_WORLD": "the whole party, the ceiling lights, the door frames and the people on both sides"
+   }
+  },
+  {
+   "id": "pov",
+   "name": "point of view",
+   "needs": [
+    "inside",
+    "close"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 8,
+   "size": "medium",
+   "what": "we are the person she is looking at",
+   "framing": "A first-person view through the eyes of an unseen viewer.",
+   "text": "The camera is the eyes of an unseen viewer and moves exactly as the viewer's head does, swaying gently with each step when the viewer walks, and {S} is seen through the viewer's eyes. Only the viewer's own hand ever appears, reaching in from the bottom of the frame when the viewer touches or takes something. {VIEWER_ACTION}",
+   "note": "Give her something to do at the start. It opened by following her from behind.",
+   "slots": {
+    "VIEWER_ACTION": "The viewer takes a few slow steps toward <Subject 1>, who waters the plants with her back to us; she turns, smiles and puts a small flower into the hand that reaches in from the bottom right."
+   }
+  },
+  {
+   "id": "handheld",
+   "name": "handheld",
+   "needs": [
+    "uneasy",
+    "energy"
+   ],
+   "level": "everyday",
+   "result": "works",
+   "sung": "try",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "the picture lurches with her steps",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera shakes strongly at fast speed while performing a tracking shot alongside {S} as {subj} moves, the frame lurching and correcting with every stride.",
+   "note": "She must be running or walking."
+  },
+  {
+   "id": "dutch-angle",
+   "name": "dutch angle",
+   "needs": [
+    "uneasy"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "try",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "the world tilts and stays tilted",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera rolls counterclockwise into a canted dutch angle and holds there, the horizon tilted, {S} off-axis.",
+   "note": "Needs upright lines behind her (columns, doors) to be seen."
+  },
+  {
+   "id": "fisheye",
+   "name": "fisheye close-up",
+   "needs": [
+    "uneasy",
+    "funny"
+   ],
+   "level": "rare",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "close",
+   "what": "her face swells, the room bends",
+   "framing": "A warped, bulging close-up with the view almost touching the face of {S}: the whole picture is curved like the inside of a glass ball, the middle swelling toward the viewer and the edges bending round into a dark rounded border.",
+   "text": "The camera pushes in toward {obj} as {subj} leans into the view, and the warp grows stronger the closer it gets: {poss} nose and the middle of {poss} face balloon toward the viewer while {poss} ears and the setting behind {obj} shrink away and curve around the rim of the frame, and every straight line in the background bends into an arc.",
+   "note": "Very strong, the end is grotesque: comedy or madness, never a flattering shot."
+  },
+  {
+   "id": "fpv-drone",
+   "name": "racing drone",
+   "needs": [
+    "energy",
+    "place",
+    "freedom"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "dive, skim the ground, stop at her",
+   "framing": "An extreme wide aerial shot from high above looks down on {S}, a tiny figure far below.",
+   "text": "The camera flies like a racing FPV drone: it dives steeply at fast speed, rolls and banks through the air, skims low and fast over the ground toward {obj}, then pulls up and slows to a stop in a medium shot of {S}, {poss} face sharp in frame.",
+   "note": "Open country."
+  },
+  {
+   "id": "rooftop-swing",
+   "name": "rooftop swing",
+   "needs": [
+    "energy",
+    "freedom"
+   ],
+   "level": "rare",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "she swings between two towers and lands",
+   "framing": "A wide shot frames {S} crouched on the edge of a high rooftop, busy streets far below, gripping a thin silver line that runs up to the top of a taller building across the street.",
+   "text": "{Subj} leaps off the edge and swings down on the line in one huge arc across the gap between the buildings, the street rushing past far below {obj}, {poss} hair and clothes streaming with the speed. The camera performs a tracking shot behind and slightly to one side of {obj} through the air with large amplitude at fast speed, following the whole swing. At the bottom of the arc {subj} sweeps up toward the next building, lets go at the top of the swing, sails through the air and lands crouched on its rooftop ledge, still facing away from the camera. Then {subj} stands up and turns around on the spot through a half turn, ends facing the camera, and looks back across the gap with a breathless grin.",
+   "note": "The text is the whole action: leave the shot's own action empty or short. Only in a city of tall buildings."
+  },
+  {
+   "id": "overhead-swing",
+   "name": "swing down from overhead",
+   "needs": [
+    "energy",
+    "place"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "from above her down to face-on",
+   "framing": "A top-down overhead shot, the view a few metres directly above {S} pointing straight down, a bird's-eye view of {obj} from head to toe, looking up into the lens.",
+   "text": "The camera swings down in front of {obj} in a smooth quarter-circle arc at slow speed, keeping the same distance from {obj} the whole way: it travels from straight above {poss} head down to {poss} eye level on the side {subj} is facing, tilting from pointing straight down to pointing level as it goes so {poss} face stays centred, and ends face-on to {obj} in a medium shot with the horizon level behind {obj}. It never passes behind {obj}, and it does not dive, fly forward or drop straight down.",
+   "note": "Opened high and steep, not straight above. Open ground only (beach, plaza)."
+  },
+  {
+   "id": "walk-past-camera",
+   "name": "walk past the camera",
+   "needs": [
+    "energy",
+    "ending"
+   ],
+   "level": "everyday",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "wide",
+   "what": "she comes up close, passes and walks away",
+   "framing": "A wide shot shows {S} from head to feet.",
+   "text": "{Subj} walks straight toward the camera, growing from a full figure to a close-up, and passes right beside it; the camera pans right at fast speed as {subj} goes by, and follows {obj} from behind as {subj} walks on into the distance, {poss} back to the camera.",
+   "note": ""
+  },
+  {
+   "id": "whip-pan",
+   "name": "whip pan",
+   "needs": [
+    "change",
+    "energy",
+    "shock"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "a tear sideways from one person to the other",
+   "framing": "A waist-up medium close-up frames {S}.",
+   "text": "The camera starts framed on {S}, then whip pans right away from {obj} and lands on {S2} {PLACE_2}, everything between them smearing into streaked horizontal motion blur through the middle of the move, the frame settling and resolving sharply on {S2}. The shot ends held on {S2}, not on {S}.",
+   "note": "Two people. Check her afterwards: star clip and streak were mirrored to the wrong side, and stray boots stood by a planter.",
+   "slots": {
+    "PLACE_2": "leaning on the far railing and raising a coffee cup"
+   },
+   "cast": 2,
+   "people": ""
+  },
+  {
+   "id": "rack-focus",
+   "name": "rack focus",
+   "needs": [
+    "change"
+   ],
+   "level": "everyday",
+   "result": "weak",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "sharpness goes from her to the person behind",
+   "framing": "A chest-up medium shot holds two distinct depth planes at once: {S} close to the camera and the place opening out well behind {obj}.",
+   "text": "The view does not move. {S} stands close to the camera in sharp focus while {S2} {FAR_ACTION} far behind {obj}, soft and unfocused. The focus then racks from {poss} face to {S2}, and {S} falls into soft blur exactly as {S2} resolves sharply.",
+   "note": "Two people. It came, but framed full length it was easy to miss; the chest-up opening here is our advice and is not tested.",
+   "slots": {
+    "FAR_ACTION": "tunes an electric guitar"
+   },
+   "cast": 2,
+   "people": ""
+  },
+  {
+   "id": "time-lapse",
+   "name": "time-lapse crowd",
+   "needs": [
+    "change",
+    "lonely"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "she is slow and sharp, the world rushes",
+   "framing": "A still medium-wide shot frames {S} standing still and centred.",
+   "text": "The view does not move. Everything around {obj} plays as a fast time-lapse: crowds of people stream past on both sides as soft blurred streaks, cars and lights race by, clouds rush across the sky and the light shifts and flickers as the hours pass. Only {S} moves at normal speed, breathing slowly, blinking, and turning {poss} head a little, perfectly sharp in the middle of the rushing blur.",
+   "note": "Mild: near people blur, the crowd far behind hardly does. Only in a busy place.",
+   "people": ""
+  },
+  {
+   "id": "cutaway-montage",
+   "name": "cut-away montage",
+   "needs": [
+    "change",
+    "energy"
+   ],
+   "level": "strong",
+   "result": "works",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "close",
+   "what": "seven quick cuts of her getting ready",
+   "framing": "A tight close-up frames the face of {S}; {poss} eyes narrow with focus as {subj} decides.",
+   "text": "[Shot 2] At 00:01.300, the shot cuts to an extreme close-up insert, close on the action as {subj} reaches to {INSERT_1}. [Shot 3] At 00:01.700, the shot cuts to an extreme close-up insert, close on the action as {subj} reaches to {INSERT_2}. [Shot 4] At 00:02.100, the shot cuts to an extreme close-up insert, close on the action as {subj} reaches to {INSERT_3}. [Shot 5] At 00:02.500, the shot cuts to an extreme close-up insert, close on the action as {subj} reaches to {INSERT_4}. [Shot 6] At 00:02.900, the shot cuts to an extreme close-up on {poss} face, now {END_PLACE}, as {poss} gaze snaps up, sharp and ready. [Shot 7] At 00:03.300, the shot cuts to a tight close-up of {poss} face, still {END_PLACE}, now still and ready, and {subj} looks up into the camera with a small, sure smile.",
+   "note": "The text is the whole action: leave the shot's own action empty. Shots of 0.4 s came as about 0.5 s and the delay adds up (asked 3.3 s, came 3.96 s): cut to the music afterwards.",
+   "slots": {
+    "INSERT_1": "plug a black cable into the socket of a red electric guitar with the right hand",
+    "INSERT_2": "turn the volume knob of the amplifier with the right hand",
+    "INSERT_3": "pull the guitar strap over the left shoulder with both hands",
+    "INSERT_4": "pick up a small white plectrum with the right hand",
+    "END_PLACE": "standing in the rehearsal room with the red guitar on its strap"
+   },
+   "cuts": true
+  },
+  {
+   "id": "split-screen",
+   "name": "three-panel split screen",
+   "needs": [
+    "change"
+   ],
+   "level": "rare",
+   "result": "works",
+   "sung": "no",
+   "seconds": 8,
+   "size": "medium",
+   "what": "three angles of the same action, opening one after another",
+   "framing": "The frame is divided into three equal vertical panels side by side, separated by thin black gutters.",
+   "text": "The left panel holds {S}, {ACTION}. Every panel is completely still; nothing pans, zooms or moves at any point. The three panels open one after another. The left panel plays from the very first frame, showing {PANEL_1}, while the centre and right panels are solid black. The centre panel stays solid black and then comes on, showing the same moment from {PANEL_2}. The right panel stays solid black longer than the centre one and comes on last, showing {PANEL_3}. For the remainder of the shot all three panels play together in perfect sync, the same continuous action at the same instant from three different angles.",
+   "note": "Say the order, no times. Whether the hands match between the panels was not checked. For exact sync cut three takes together in the edit.",
+   "slots": {
+    "ACTION": "seated on a stool playing a red electric guitar",
+    "PANEL_1": "her from her left side in profile",
+    "PANEL_2": "the front, framed from the waist up",
+    "PANEL_3": "her from behind"
+   },
+   "people": ""
+  },
+  {
+   "id": "dolly-zoom-telephoto",
+   "name": "dolly zoom, telephoto direction",
+   "needs": [
+    "none"
+   ],
+   "level": "strong",
+   "result": "fails",
+   "sung": "no",
+   "seconds": 5.2,
+   "size": "medium",
+   "what": "meant to bring the background closer while she keeps her size",
+   "framing": "",
+   "text": "",
+   "note": "DO NOT USE: she shrank to half her size while the towers grew, it reads as a plain pull-back. One take, original wording, not refined. Take dolly-zoom."
+  }
+ ]
+}

@@ -12,6 +12,8 @@ keys; the ones marked **new** are optional and only read by the factory and the 
 | `who` | `"claudia"` / `["oliver", "claudia_v2"]` | number of people on the checklist, headset line |
 | `framing` | `"medium shot"` / `"wide shot"` | size variety, small-face hint, model routing |
 | `camera` | `"very slow push-in"` / `"static camera"` | static-camera share |
+| `camera_shot` **new** | `"snorricam"` | H3: a named camera with tested wording, replaces `camera` and the framing sentence (`camera-toolbox.md`) |
+| `camera_slots` **new** | `{"BACKGROUND": "the tall towers"}` | what that camera needs to know (`camera_shots.py show <id>`) |
 | `action` | `"walks to the counter, sets the mug down, turns back to her"` | movement, repeated poses |
 | `set`, `set_short` | a set-library name (`"server_room"`) or free place text | place + light + master in compose, checklist |
 | `look` | a look-library name (`"painted_storybook"`) or a claudia look | style sentence (compose), light sentence |

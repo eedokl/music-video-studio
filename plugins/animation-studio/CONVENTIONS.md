@@ -102,8 +102,8 @@ of 2 s each, one per line, with a static camera, rendered before the user saw on
 film with 6-9 s shots and written-out action, and every face had drifted from a generated still.
 1. **Method first:** read the engine's reference docs (`ai-video/references/`, e.g. `ltx-vs-h3.md`,
    `h3-ref2va.md`) and the user's best comparable project. Bring that standard into the plan; do not invent one.
-2. **Shot plan in the project folder:** engine, shot lengths, staging/action per shot, the reference of every
-   figure. References are always the ORIGINALS (character library), never only a generated still (ai-video BLOCK.md).
+2. **Shot plan in the project folder:** engine, shot lengths, staging/action per shot, the camera chosen from
+   `prompt-factory/references/camera-toolbox.md` with its reason, the reference of every figure. References are always the ORIGINALS (character library), never only a generated still (ai-video BLOCK.md).
 3. **One pilot per kind of shot**, shown to the user (strip or clip) before the batch. This holds for a small
    ad-hoc scene of five takes too: lint its prompts (`prompt-factory/scripts/factory.py lint <folder>`) and measure
    the pilot's movement (`ai-video/scripts/take_motion.py`) before the other takes run - five takes were once sent off

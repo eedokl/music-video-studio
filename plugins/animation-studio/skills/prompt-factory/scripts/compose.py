@@ -31,6 +31,7 @@ from pathlib import Path
 
 import _studio
 _studio.use("claudia-music-video")
+import camera_shots # noqa: E402
 import claudia      # noqa: E402  (characters, canon texts, Seedance builder)
 import factory      # noqa: E402
 import libraries    # noqa: E402
@@ -119,6 +120,8 @@ def context(P, s, base, engine):
 
 def framing_sentence(c):
     fr = c["s"].get("framing") or ""
+    if c.get("shot"):                                # a named camera shot opens in its own tested framing
+        return camera_shots.fill(camera_shots.pick(c["shot"]["framing"], c["size"]), c["who"][0], c["s"].get("camera_slots"))
     if c["s"].get("framing_text"):                    # the shot's own wording wins
         return end(c["s"]["framing_text"])
     a = c["who"][0]
@@ -131,6 +134,8 @@ def framing_sentence(c):
 
 
 def camera_sentence(c):
+    if c.get("shot"):
+        return camera_shots.fill(camera_shots.pick(c["shot"]["text"], c["size"]), c["who"][0], c["s"].get("camera_slots"))
     cam = c["s"].get("camera") or "static camera"
     if factory.STATIC.search(cam) or cam.strip().lower() in ("static", "static camera"):
         return STILL_CAMERA                          # positive, and never names the camera as an object
@@ -149,7 +154,29 @@ def action_text(c):
 
 # ------------------------------------------------------------------ dialects
 
+def named_shot(c):
+    """"camera_shot" of the plan -> its recipe (assets/camera_shots.json); stops on a gap the prompt would show."""
+    sid = c["s"].get("camera_shot")
+    if not sid:
+        return None
+    shot = camera_shots.shots().get(sid)
+    if not shot:
+        raise SystemExit(f"shot {c['sid']}: no camera shot {sid!r} (camera_shots.py list)")
+    if shot["result"] == "fails":
+        raise SystemExit(f"shot {c['sid']}: camera shot {sid} - {shot['note']}")
+    gaps = camera_shots.missing_slots(shot, c["s"].get("camera_slots"))
+    if gaps:
+        raise SystemExit(f"shot {c['sid']}: camera shot {sid} needs \"camera_slots\": " + ", ".join(
+            f"{k} (e.g. {shot['slots'][k]!r})" for k in gaps))
+    if len(c["who"]) < shot.get("cast", 1):
+        raise SystemExit(f"shot {c['sid']}: camera shot {sid} needs {shot['cast']} people in \"who\"")
+    return shot
+
+
 def h3_prompt(c):
+    c["shot"] = named_shot(c)
+    if c["shot"]:
+        c["size"] = camera_shots.size_of(c["shot"], c["size"])
     who, n = c["who"], len(c["who"])
     noun = who[0]["noun"]
     pics, subj_lines, keep_lines = [], [], []
@@ -182,15 +209,18 @@ def h3_prompt(c):
         sound = "Silence; no voice, no music."
     people = (f"There is exactly one {noun} in the shot." if n == 1 else
               f"Exactly {n} people, from image left to image right: {names}. There are no other people.")
-    place = c["near"] if c["size"] == "close" else c["place"]
+    if c["shot"] and "people" in c["shot"]:          # panels, a crowd, somebody who is not in the picture yet
+        people = c["shot"]["people"]
+    cuts = bool(c["shot"] and c["shot"].get("cuts"))
+    place = c["near"] if c["size"] == "close" and not c["shot"] else c["place"]
     objects = " ".join(end(o) for o in c["objects"]) if c["size"] != "close" else ""
     style = (c["look"] or {}).get("video") or PHOTO_VIDEO
     shot = " ".join(x for x in (f"[Shot 1] The place is {place.rstrip('.')}.", objects, end(cap(c["light"])), people,
                                 framing_sentence(c), camera_sentence(c), action_text(c)) if x) + line + \
-        " One continuous shot, no cuts."
+        ("" if cuts else " One continuous shot, no cuts.")
     short_place = re.split(r"[:;]", c["place"])[0].strip()
     parts = ["subject_definitions:", *subj_lines, aud, "", "summary:",
-             f"{tag} One continuous shot {short_place if PREP.match(short_place) else 'in ' + short_place}: "
+             f"{tag} {'A quick montage' if cuts else 'One continuous shot'} {short_place if PREP.match(short_place) else 'in ' + short_place}: "
              f"{names} {verb}.", "", "retention_analysis:", *keep_lines,
              copy, "", "detailed_description:", style, shot, "", "overall_soundscape:", sound, "",
              "non_diegetic_music:", "N/A"]
@@ -258,6 +288,8 @@ def compose_shot(P, s, base, engine):
         notes.append(f"look \"{s['look']}\" is not in the look library - default style used")
     if engine in ("seedance", "magi") and not start:
         notes.append("no start image (shot \"start_image\" or the set's master picture)")
+    if s.get("camera_shot") and engine != "h3":
+        notes.append("\"camera_shot\" is tested wording for H3 only - this engine uses the shot's \"camera\"")
     for n in notes:
         print(f"note {c['sid']}: {n}")
     return rec

@@ -27,12 +27,16 @@ uv run factory.py pilots <proj>/project.json                  # one pilot per (e
 uv run factory.py rules                                       # the rules with their source
 uv run scene_catalog.py serve --open                          # H3 scene profiles + template catalogue page (references/h3-scene-profiles.md)
 uv run scene_catalog.py snippet <id>                          # one profile's rules for the prompt writer
+uv run camera_shots.py list [--need shock] [--sung]           # the camera toolbox: 30 named shots by what the moment needs
+uv run camera_shots.py show <id>                              # tested wording, slots, limits
 uv run bestof.py add <proj> --shot s07 --why "..."            # keep a shot the user praised
 uv run bestof.py harvest <proj> [--all --by standard]         # hand picks of a film (all shots of a standard film)
 ```
 
 ## The gate (user decision 2026-12-04)
 
+0. **Choose the cameras** with `references/camera-toolbox.md` before the shot list is written: what the moment needs,
+   then the camera, with a reason (`"camera_shot"` on the shot; H3 wording, tested once each).
 1. Look up `bestof.py search` for the kinds of shot the film needs; write the plan's actions in that spirit (from
    this song, not copied). Run `compose.py` (hosted / H3 engines) or `jobs.py` (LTX), then `lint`. **Stop**
    findings are fixed before anything renders; **warn** findings are read and fixed or kept on purpose (say which

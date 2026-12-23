@@ -5,6 +5,7 @@ from common import Test, expect, read_json, script, write_json
 FACTORY = script("prompt-factory", "factory.py")
 COMPOSE = script("prompt-factory", "compose.py")
 BESTOF = script("prompt-factory", "bestof.py")
+CAMERAS = script("prompt-factory", "camera_shots.py")
 CATALOG = script("prompt-factory", "scene_catalog.py")
 
 
@@ -108,7 +109,67 @@ def run_h3_rules(ctx):
     ctx.note("h3-speaker-id finds a missing and a full-width ID, passes (S1); scene_catalog list/search/snippet work")
 
 
-TESTS = [Test("prompt-factory-lint", run_lint, about="factory.py: the rules stop short static takes and a hand at the head"),
+def run_cameras(ctx):
+    """The camera toolbox: every usable recipe composes to an H3 prompt with no gap left, missing slots and the failed
+    shot stop, and the plan rules find overuse, singing and the wrong size."""
+    env = {"ANIMATION_STUDIO_CHARACTER_LIBRARY": str(ctx.dir / "none"), "ANIMATION_STUDIO_CAMERA_EXAMPLES": ""}
+    data = read_json(CAMERAS.parent.parent / "assets" / "camera_shots.json")
+    expect(len(data["shots"]) == 30, f"30 shots expected, {len(data['shots'])} found")
+    r = ctx.uv(CAMERAS, "list", env=env)
+    gone = [s["id"] for s in data["shots"] if s["id"] not in r.stdout]
+    expect(not gone, f"list leaves out {gone}")
+    page = (CAMERAS.parent.parent / "references" / "camera-toolbox.md").read_text(encoding="utf-8")
+    gone = [s["id"] for s in data["shots"] if s["id"] not in page]
+    expect(not gone, f"camera-toolbox.md leaves out {gone}")
+    base = {"name": "camera test", "language": "en", "lead": "ann", "takes": "long", "characters": {
+        "ann": {"pronoun": "she", "full": "a tall woman with short red hair", "far": "a tall woman", "wardrobe": "a blue coat",
+                "refs": ["refs/ann.png"]},
+        "ben": {"pronoun": "he", "full": "a man with a grey beard", "far": "a bearded man", "wardrobe": "a green coat",
+                "refs": ["refs/ben.png"]}}}
+
+    def shot(i, sid, **kw):
+        return {"name": f"s{i:02d}", "from": i * 9.0, "to": i * 9.0 + 8.5, "technique": "moving", "engine": "h3",
+                "who": "ann", "framing": "wide shot", "set": "a city roof with towers", "camera_shot": sid,
+                "action": "she looks up, turns her head and lets both hands sink", **kw}
+    usable = [s for s in data["shots"] if s["result"] != "fails"]
+    write_json(ctx.dir / "all" / "project.json", {**base, "sections": [
+        shot(i, s["id"], camera_slots=s.get("slots", {}), who=["ann", "ben"] if s.get("cast") == 2 else "ann")
+        for i, s in enumerate(usable)]})
+    r = ctx.uv(COMPOSE, ctx.dir / "all" / "project.json", env=env, check=False)
+    expect("motion-budget" not in r.stdout, f"a named camera must not ask for more body movement:\n{r.stdout}")
+    out = read_json(ctx.dir / "all" / "factory_prompts.json")
+    import re
+    for i, s in enumerate(usable):
+        p = out[f"s{i:02d}"]["prompt"]
+        expect(not re.search(r"\{\w+\}", p) and "tripod" not in p, f"{s['id']}: gap or tripod in\n{p}")
+        expect(("no cuts" in p) != bool(s.get("cuts")), f"{s['id']}: cut sentence\n{p}")
+        for v in s.get("slots", {}).values():
+            expect(v.rstrip(".") in p, f"{s['id']}: slot text {v!r} is missing\n{p}")
+    write_json(ctx.dir / "close" / "project.json", {**base, "sections": [
+        shot(1, "dolly-zoom", framing="close-up", camera_slots={"BACKGROUND": "the towers"},
+             wardrobe="a white top and black boots")]})
+    r = ctx.uv(COMPOSE, ctx.dir / "close" / "project.json", "--show", "s01", env=env)
+    expect("head and shoulders stay pinned" in r.stdout and "shoes-outside-the-frame" in r.stdout,
+           f"close dolly zoom with boots:\n{r.stdout}")
+    for name, kw, word in (("gap", {"sid": "dolly-zoom"}, "BACKGROUND"), ("fail", {"sid": "dolly-zoom-telephoto"}, "DO NOT USE"),
+                           ("typo", {"sid": "dolly-zom"}, "no camera shot"), ("solo", {"sid": "rack-focus",
+                            "camera_slots": {"FAR_ACTION": "reads"}}, "2 people")):
+        write_json(ctx.dir / name / "project.json", {**base, "sections": [shot(1, **kw)]})
+        r = ctx.uv(COMPOSE, ctx.dir / name / "project.json", env=env, check=False)
+        expect(r.returncode != 0 and word in r.stdout + r.stderr, f"{name} must stop with {word!r}:\n{r.stdout}{r.stderr}")
+    r = ctx.uv(FACTORY, "lint", ctx.dir / "fail" / "project.json", env=env, check=False)
+    expect(r.returncode == 2 and "camera-shot-unusable" in r.stdout, f"lint must stop the failed shot:\n{r.stdout}")
+    write_json(ctx.dir / "much" / "project.json", {**base, "sections": [
+        *[shot(i, "snorricam") for i in range(3)], shot(3, "dolly-zoom", framing="medium shot"),
+        shot(4, "low-angle-hero", technique="lipsync", line="la"), *[shot(i, None) for i in (5, 6)]]})
+    r = ctx.uv(FACTORY, "lint", ctx.dir / "much" / "project.json", env=env, check=False)
+    for word in ("snorricam 3 times", "4 of 7 shots have a striking camera", "waist-up", "not tested with singing"):
+        expect(word in r.stdout, f"lint must report {word!r}:\n{r.stdout}")
+    ctx.note("camera toolbox: 29 recipes compose without a gap, 4 bad plans stop, overuse / singing / size are reported")
+
+
+TESTS = [Test("prompt-factory-cameras", run_cameras, about="camera_shots.py, \"camera_shot\" in compose.py, camera rules"),
+         Test("prompt-factory-lint", run_lint, about="factory.py: the rules stop short static takes and a hand at the head"),
          Test("prompt-factory-compose", run_compose,
               about="compose.py: H3 / MAGI / Seedance prompts from a shot plan with set + look libraries; bestof.py add/search"),
          Test("prompt-factory-h3-rules", run_h3_rules,

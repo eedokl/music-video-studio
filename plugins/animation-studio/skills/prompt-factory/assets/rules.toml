@@ -13,7 +13,7 @@
 #             absent   = finding when `pattern` does NOT match the prompt
 #             custom   = a named function in factory.py (`fn`), with optional parameters
 #   when      optional regex: the rule only applies when the prompt also matches this
-#   unless_key optional shot key that switches the rule off (e.g. "wave": true)
+#   unless_key optional shot key (or a list of keys) that switches the rule off (e.g. "wave": true)
 #   unless_project  optional {key = value} of project.json that switches the rule off (a choice the user made)
 # All patterns are case-insensitive Python regexes.
 
@@ -398,7 +398,7 @@ id = "motion-budget"
 scope = "prompt"
 kinds = ["video"]
 severity = "warn"
-unless_key = "calm"
+unless_key = ["calm", "camera_shot"]    # a named camera carries the shot: a dolly zoom needs her still
 unless_project = { motion = "calm" }
 check = "custom"
 fn = "motion_budget"
@@ -667,3 +667,62 @@ params = { min_seconds = 4.0, max_share = 0.5 }
 why = "Ausgeloggt V1: 64 takes of 2 s, one per line - hours of GPU time before the user saw that the method was wrong."
 fix = "Group lines into 6-9 s shots with action (the user's standard film), render ONE pilot per kind, then the batch."
 source = "CONVENTIONS 'Before a long run'"
+
+# ------------------------------------------------------------------ named camera shots (assets/camera_shots.json)
+
+[[rule]]
+id = "camera-shot-unusable"
+scope = "shot"
+severity = "stop"
+check = "custom"
+fn = "camera_shot_unusable"
+why = "The telephoto dolly zoom shrank her to half her size and read as a plain pull-back; an unknown name writes no camera at all."
+fix = "Choose another one: camera_shots.py list, references/camera-toolbox.md."
+source = "30 camera shots on Claudia, 2026-12-23"
+
+[[rule]]
+id = "camera-shot-risk"
+scope = "shot"
+severity = "warn"
+check = "custom"
+fn = "camera_shot_risk"
+params = { min_share = 0.75 }
+why = "The named shots were tested once each, silent, on H3, at 5.2 or 8 s. Outside that nothing is known."
+fix = "One pilot take before the batch, or a calmer camera. Dolly zoom: full length, or 3-4 seeds of a head-and-shoulders shot."
+source = "30 camera shots on Claudia, 2026-12-23"
+
+[[rule]]
+id = "seq-camera-overuse"
+scope = "sequence"
+severity = "warn"
+check = "custom"
+fn = "camera_overuse"
+params = { max_same = 2, max_share = 0.25, min_shots = 6, max_one_camera = 0.6 }
+why = "A striking camera works because the shots around it are plain; the numbers are our choice, not measured."
+fix = "Keep it for the moments that deserve it (the turn of the story, the drop, the last picture) and give the rest everyday moves."
+source = "references/camera-toolbox.md"
+
+[[rule]]
+id = "shoes-outside-the-frame"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "warn"
+check = "present"
+when = '(head-and-shoulders|tight frontal close-up|tight close-up)[^.]{0,40}(frames|: )(?!.*(full-length|whole figure|wide shot))'
+pattern = '\b(boots|shoes|sneakers|trainers|heels|sandals)\b'
+why = "A close dolly zoom whose prompt named boots left a pair of legs in boots alone on the deck; the five takes without them had none. Likely cause, not proven."
+fix = "Give this shot its own \"wardrobe\" with only the clothes the framing shows."
+source = "dolly zoom trials W13 / W15 / W16, 2026-12-23"
+
+[[rule]]
+id = "h3-small-amplitude"
+scope = "prompt"
+kinds = ["video"]
+engines = ["h3"]
+severity = "info"
+check = "present"
+pattern = 'small amplitude'
+why = "'With small amplitude' changed nothing on a single move in Loop Forge's comparison (1.47x against 1.53x without it). We did not measure it ourselves."
+fix = "Name the first and the last framing instead: that decides how far the move goes."
+source = "github.com/loopforge0/minimaxh3-shots-skills"

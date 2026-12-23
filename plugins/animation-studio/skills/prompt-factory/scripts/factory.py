@@ -28,6 +28,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RULES = HERE.parent / "assets" / "rules.toml"
+CAMERA_SHOTS = HERE.parent / "assets" / "camera_shots.json"
 SEV_ORDER = {"stop": 0, "warn": 1, "info": 2}
 PROJECT_DEFAULTS = {"takes": "short"}      # claudia-music-video plan.py default (offered to the user as a choice)
 
@@ -398,10 +399,61 @@ def short_share(items, p):
     return []
 
 
+def _camera_shots():
+    return {s["id"]: s for s in json.loads(CAMERA_SHOTS.read_text(encoding="utf-8"))["shots"]}
+
+
+def camera_shot_unusable(s, p):
+    """A named camera shot that does not exist, or that failed in our test."""
+    sid = s.get("camera_shot")
+    if not sid:
+        return None
+    shot = _camera_shots().get(sid)
+    if not shot:
+        return f"no camera shot {sid!r}"
+    return f"{sid}: {shot['note']}" if shot["result"] == "fails" else None
+
+
+def camera_shot_risk(s, p):
+    """A named camera shot outside what was tested: with singing, at the wrong size, too short, in another engine."""
+    shot = _camera_shots().get(s.get("camera_shot"))
+    if not shot or shot["result"] == "fails":
+        return None
+    out = []
+    if s.get("technique") == "lipsync" and not s.get("silent"):
+        out.append("sung: " + ("not tested with singing, make a pilot" if shot["sung"] == "try" else "for silent takes only"))
+    if shot["id"] == "dolly-zoom" and _framing_class(s.get("framing")) == "medium":
+        out.append("waist-up she grows 1.3-1.6x: take it at full length")
+    if (_seconds(s) or 99) < p["min_share"] * shot["seconds"]:
+        out.append(f"{_seconds(s):.1f} s planned, tested at {shot['seconds']:g} s: the end of the move will be cut off")
+    if s.get("engine") and s["engine"] != "h3":
+        out.append(f"wording is for H3, not {s['engine']}")
+    return f"{shot['id']}: " + "; ".join(out) if out else None
+
+
+def camera_overuse(secs, p):
+    """Too many striking cameras, one of them again and again, or one camera for the whole film."""
+    out, known = [], _camera_shots()
+    named = [(s, known[s["camera_shot"]]) for s in secs if s.get("camera_shot") in known]
+    for sid, n in Counter(k["id"] for _, k in named if k["level"] != "everyday").items():
+        if n > (1 if known[sid]["level"] == "rare" else p["max_same"]):
+            out.append(("", f"{sid} {n} times in one film"))
+    strong = [_sid(s) for s, k in named if k["level"] != "everyday"]
+    if len(secs) >= p["min_shots"] and len(strong) / len(secs) > p["max_share"]:
+        out.append(("", f"{len(strong)} of {len(secs)} shots have a striking camera: {', '.join(strong[:8])}"))
+    cams = Counter((s.get("camera_shot") or s.get("camera") or "").strip().lower() for s in secs)
+    cams.pop("", None)
+    if len(secs) >= p["min_shots"] and cams:
+        cam, n = cams.most_common(1)[0]
+        if n / len(secs) > p["max_one_camera"] and not STATIC.search(cam) and cam != "static":
+            out.append(("", f"{n} of {len(secs)} shots have the same camera: {cam!r}"))
+    return out
+
+
 CHECKS = {f.__name__: f for f in (long_and_matches, no_motion, idle_take, motion_budget, short_take, long_take, refs_count, generated_refs,
                                   bad_refs, shot_action, shot_hands, shot_wide_ltx, shot_matches, framing_run,
                                   framing_share, static_share, repeated_action, short_share, h3_speaker_ids,
-                                  h3_ref_length)}
+                                  h3_ref_length, camera_shot_unusable, camera_shot_risk, camera_overuse)}
 
 
 # ------------------------------------------------------------------ running the rules
@@ -437,7 +489,8 @@ def lint(jobs, plans, rules):
                 if not applies(r, j):
                     continue
                 shot = sec_by_shot.get(j["shot"]) if j["shot"] else None
-                if r.get("unless_key") and shot and shot.get(r["unless_key"]):
+                keys = r.get("unless_key") or []
+                if shot and any(shot.get(k) for k in ([keys] if isinstance(keys, str) else keys)):
                     continue
                 msg = None
                 if r["check"] == "present":

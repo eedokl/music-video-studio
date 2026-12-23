@@ -166,6 +166,8 @@ More continuity findings from the full dev run of that film (51 takes, 2026-11-3
   shut and swinging open during the first second, in every take, also with "from the first frame to the last ...
   motionless". What worked: start the take 1.6 s before the cut instead of 0.5 s (per-shot lead-in), so the opening
   falls before the cut. Three of four takes were then open at the cut; the fourth needed another seed.
+- **Named camera moves with tested wording** (dolly zoom, snorricam, crane, whip pan ...): prompt-factory
+  `references/camera-toolbox.md`.
 - **Do not name the camera as an object.** "Locked-off camera on a tripod" in a shot through glass drew a tripod and
   two hands as a reflection in front of the figure. Without the tripod the reflection stayed, because the place text
   said "a glass wall between her and the camera, with faint reflections". Described as "perfectly clean, clear

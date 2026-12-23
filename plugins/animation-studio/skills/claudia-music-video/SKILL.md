@@ -48,6 +48,8 @@ Check `analysis/song_sheet.png`: the sung lines must sit on the vocals (they bec
 `uv run "$S/plan.py" <proj> --version studio|live [--lipsync 0.5] [--no-s2v]` - one shot per sung
 line on the beat, techniques `lipsync` / `broll` / `claudia_moving`, framings and cameras drawn with the creative seed.
 
+**Cameras:** read `${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/references/camera-toolbox.md` before you write the brief - 30 named shots sorted by what a moment needs, with how sure each one is. Choose the few striking ones with a reason, everyday moves for the rest, and show the user moment, camera, reason. Tested wording exists for `h3` shots (`"camera_shot"`); none was tested with singing.
+
 **A second language on the finished film** (the same picture, the song in another language): read `${CLAUDE_PLUGIN_ROOT}/skills/film-finish/references/second-language.md` first - lyrics written for the mouths, drift measured before anything is built, spoken shots and written text handled separately, the result built as a patch of the finished film.
 
 **Another lead or a second character** (the film stays in Claudia's photographic style, with someone else in it):
