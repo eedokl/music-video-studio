@@ -638,3 +638,11 @@ final without the standard look (user choice). What the user sent back and what 
 - Working order that held: versions V4-V7 as 960 px phone copies (< 30 MB) after each round of notes, then face
   pass -> user choice per take -> FlashVSR+ of every take in the cut (37 takes, ~2.5 min each, no frame lost this
   time) -> five final builds; the user named the final file themselves.
+
+### Publishing it (2026-12-22/24)
+
+- **Claudia is anabology's character: say "fan-made" from the first upload** - in the description, the pinned comment and every profile bio. The commenters took the film for the original series; the line came only afterwards. Never another creator's name in the tags.
+- Thumbnails: the director's pick (quiet, emotional) lost to the cheeky one (knife, sunglasses, cake) in YouTube's dynamic thumbnails - make three that differ in kind and let YouTube choose (`film-finish/references/publishing.md`).
+- A probe the user liked but did not cut in (the world falling apart behind her) made the best Short and a thumbnail: `release_clips.py` `"source"`, `"frame": "full"` (the face window cut the edges away).
+- The end of the song stopped dead under the end card: `film-finish/scripts/ring_out.py` (first try had a second attack - hand over inside the held chord).
+- The most frequent comment is "what tools?" - answer with the method (vocal stem as audio input, longer takes cut from the middle, chained long shots, frame checks), not model names.
