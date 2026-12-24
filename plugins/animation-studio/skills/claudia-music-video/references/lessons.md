@@ -587,3 +587,54 @@ user sent back and what was learned on the way:
 - Working order that held: a phone copy with shot numbers in the corner for the user's notes, fixes one shot at a
   time shown as soon as each was ready, then title/overlays as a trial version, then face pass -> user check ->
   upscale -> final cut that stops when an upscaled take is missing.
+
+## A song film with a story told by code overlays ("After the Wedding", 2026-12-22: 4:10, 37 takes)
+
+A song about a research report (agents planning a wedding); Claudia in every scene, the human only as a grey faceless
+figure, quotes of the report as overlays. All takes local H3 PRISM dev in reference mode (`h3-ref2va.md`), sung
+single takes and silent inserts, face pass on four guest shots, FlashVSR+ to 2048x1152, cut and overlays in code,
+final without the standard look (user choice). What the user sent back and what was learned:
+
+- **Prompt times come from the song's word list, never from the lyric sheet.** Three takes of one shot had the
+  words in the prompt 1-1.7 s too early because the line breaks were guessed (`woerter_medium.json` had them):
+  the lips were off although the audio was locked. Read the word times for the take window before writing the
+  `00:0x.xxx` brackets, and split a line where the take starts inside it.
+- **Write the timeline for the length H3 really renders.** 177 frames were asked, the node rounded up to 192
+  (17k+5) and every event of the prompt came later than planned: the world built itself back only after the cut.
+  Ask for a length on the grid (172, 189, 206, ...) and end the prompt's last bracket there.
+- **The take's song start must be the one it was rendered for.** One shot was placed 1.5 s late in the cut
+  (t0 240.1 instead of 238.6): lips off for the whole shot. In the cut list keep `(shot, end, take, t0)` with the t0
+  of the take; for a silent insert `t0 = segment start - take second shown there`.
+- **Reference-mode takes start wide and push in fast** when the place picture is a wide shot. "Close-up of her face
+  from the very first frame ... the camera stays close" fixed it; otherwise use the take only from ~2 s.
+- **Continuing a finished take without a cut** (the next shot grows out of the one before): cut the earlier take at
+  the film's cut frame, chain onto that (`h3-context-chain.md`, "Onto a take that is already in the film").
+- **Destruction and rebuild in one take must end in the next shot's world.** The user asked for the hall to crumble
+  behind her and then build itself back, so the hard cut into the next shot (the same hall, dark) matches. Put the
+  rebuild before the last word and say "by 00:06.000 the hall stands complete again".
+- **Face pass on shots with guests:** `--hint x y` on her face in the first frame of each part, a take with a hard
+  cut inside split at the cut. Small faces (23-50 px) gained most; in fast dance with motion blur the pass made the
+  mouth worse (user kept the original there). Show a before/after sheet per take; keep the rejected `_g` in `takes/alt/`.
+- **Text on things in the picture:** a display is planar - track it with ORB features + homography from four start
+  corners; a paper ticket held in a hand is a bright blob - gate it by brightness, saturation and a region, order the
+  corners by sum/difference, clamp the angle to its median. A board that shook ("ruhiger von Bild zu Bild") was fixed
+  by tracking all frames first and fitting a cubic per corner coordinate over time: jitter 11 px -> 0.02 px. A
+  sheet held up in blue light could not be tracked at all; a small picture-in-picture card with the same content
+  ("TERMS OF THE WEDDING", words drawn as dashes, a marker sweep on the beat) was the user's own better idea.
+- **Fewer, longer things on screen.** A counter ("NOW SERVING") shown twice in short shots "does not carry"; the user
+  took it out of one scene and let the shot before run longer, and a number on a ticket was "too restless" - removed.
+- **A code effect may run across a cut.** "Tomorrow a plan": Claudia turns into a blueprint (edge detection on blue),
+  the cut to the next shot happens inside the blueprint and only then it fades back to the real picture (user idea).
+- **Title and end card are one drawing.** The end card with title, Yes/Not-yet boxes and the report credit was reused
+  as the title in the second shot (top left, free space), without the credit lines, pulled up out of the picture at
+  its end. The AI note on the end card was enough; a second line under the picture was taken out again.
+- **Building faster:** cache every cut part under an md5 key of take, window, settings and script hash (a rebuild
+  with three changed shots: 37 of 40 parts reused); seek with `-ss` before `-i` (frames checked identical, PSNR inf);
+  draw the lyrics/overlay pass in six parallel chunks cut by frame count and join with `-c copy` (10 min -> 108 s).
+  A full rebuild from new upscaled takes still takes ~11 min.
+- **Previews are cut by frame number, not by seconds.** Two previews showed one stray frame of the old shot at the
+  seam (`-ss` + `trim=end_frame` one frame long). Build previews with `trim=start_frame/end_frame` from the cut's own
+  frame grid and scan them for single-frame jumps (mean frame difference > 4x the median) before sending.
+- Working order that held: versions V4-V7 as 960 px phone copies (< 30 MB) after each round of notes, then face
+  pass -> user choice per take -> FlashVSR+ of every take in the cut (37 takes, ~2.5 min each, no frame lost this
+  time) -> five final builds; the user named the final file themselves.

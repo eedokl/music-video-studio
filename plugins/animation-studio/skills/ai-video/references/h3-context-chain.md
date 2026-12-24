@@ -142,6 +142,14 @@ not in the finished film. The runs were made with a scene script; `h3_chain.py` 
 above that came from this chain rests on a handful of takes, without a clean A/B test. Counts: four takes were set
 aside by the numbers (two hard cuts, two hectic cameras), clearly more by eye.
 
+## Onto a take that is already in the film (2026-12-22, After the Wedding)
+
+To let a new shot grow out of a finished one without a cut, chain onto the earlier take **as it stands in the film**:
+cut it at the film's cut frame (`select='lt(n,N)'`, N = (cut - take t0) x 24), give that file as `--context`, and set
+the new take's song start to `cut - 22/24`. Its first 22 frames are then the last 22 frames the film shows; drop them
+in the cut. Checked: frame 0 of the new take matched frame N-22 of the cut earlier take. The new take is rendered for
+the rounded H3 length (17k+5) - write its timeline for that length, or the events slide later (177 asked -> 192 made).
+
 ## Not tried yet
 
 `prod`; a `shot` (hard cut) inside a chain; reference sizes `max`.
