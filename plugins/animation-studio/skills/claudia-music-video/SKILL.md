@@ -335,7 +335,11 @@ anchor, vocals riding along; ~5 min GPU per take; where the take comes close it 
 85 and 130 px) -> `<clip>_g.mp4` + `<clip>_g.sheet.jpg` (top original, bottom fixed) and the fixed clip as the shot's
 manual clip; the generated face stays in `ai/lipsync/face_pass/`, so `--blend` re-blends without GPU. Tell the user the cost and show the sheets; a shot where the face
 looks more made-up or a streak widened goes back to its original clip. Opt out: project `"face_fix": false`, shot
-`"face_fix": false`; several faces in the frame: shot `"face_hint": [x, y]`. Tracking is MediaPipe; by default
+`"face_fix": false`; several faces in the frame: shot `"face_hint": [x, y]`. **Before every pass a lead check** makes
+sure the tracked face is the person the pass is for (shot `"face_ref"` / project `"face_fix": {"ref": ...}`, else
+Subject 1 of a reference-mode take): a better match in the first frame is tracked instead, a wrong face stops that
+take before any GPU time, and so do several faces with nothing to decide (`"face_any": true` accepts the face
+nearest the middle); `face_pass/<clip>/who.jpg` shows who was tracked. Tracking is MediaPipe; by default
 (`"tracker": "auto"`) a take where MediaPipe finds no face or loses it (< 90 % of the frames) while the face is under
 110 px is measured again with RetinaFace (CPU PyTorch in its own uv environment, ~250 MB + 105 MB weights on the
 machine's first such take - say so before; `--tracker mediapipe` never, `retinaface` always). Why and the compared ways:

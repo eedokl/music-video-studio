@@ -28,6 +28,9 @@ made-up (eyeliner, fuller lips), a hair streak near the face can widen, more ski
 Needs: ComfyUI with the LTX-2.3 checkpoint (role ltx23) and the LoRA file of role ltx23_upscale_x2 (assets/models.json,
 models/loras), the clip's json (image = start image, audio = vocals, prompt), config face_landmarker, ffmpeg.
 
+  uv run face_pass.py who <clip.mp4> [...] [--ref face.jpg] [--hint x y] [--any-face]   lead check only (CPU): is
+        the tracked face the person the pass is for? (fix runs the same check first and stops on a wrong face)
+  uv run face_pass.py still <start.png> [...] [--width 1344]   face widths in start images before the take is made
   uv run face_pass.py measure <clip.mp4> [...] [--tracker auto|retinaface]   face width (px, scaled to 1024 wide)
   uv run face_pass.py fix <clip.mp4> [-o out.mp4] [--hint x y] [--seed 7] [--redo] [--tracker retinaface]
         -> <clip>_g.mp4 + json (the clip's json plus "face_fix") + <clip>_g.sheet.jpg (top original, bottom fixed);
@@ -56,6 +59,9 @@ FACTOR = 3.4           # crop side = face width x FACTOR: the head needs context
 SMALL = 85             # face width (px at 1024 wide, 10th percentile of the take) below which a face counts as "far"
 FADE_TO = 130          # face width from which the original clip is shown again (soft blend between SMALL and this)
 SEED = 7
+STILL_NEAR = 110       # `still`: largest face in a start image under this (px at 1344 wide) = a hint, not a rule: an
+                       # H3 dev take likely comes out soft there (measured 2026-12-20: "Drück auf Start" 90-120 px fine
+                       # raw; "Schrei den Regen an" / "Nachtschicht im Spiegel" 33-60 px soft, face pass on most takes)
 ANCHOR_R = 0.70        # anchor check: grey correlation (64 px) of the start-image crop with the clip's own first face crop;
                        # measured 2026-12-19 on 51 takes: fitting anchors 0.71-1.00, broken first frames at 0.03-0.66
 TRACKERS = ("mediapipe", "retinaface")
@@ -65,6 +71,8 @@ MEASURE_V = 2          # bump when the tracking changes: cached <clip>.face.json
 SAME_MIN = 0.15        # identity check: ArcFace similarity to the face of the first frames below this ...
 SAME_RUN = 4           # ... in this many measured frames in a row = the track went over to another person
 SAME_STEP = 6          # every n-th frame is measured (CPU, ~0.3 s each)
+LEAD_MIN = 0.15        # lead check: tracked face vs the lead's reference under this = someone else, nothing rendered
+LEAD_MARGIN = 0.08     # ... another face of the first frame this much more like the reference = track that one
 # measured 2026-12-20 on 8 takes of "Drück auf Start": the track that jumped from the woman to the man beside her fell
 # to -0.03..0.08 and stayed there; the right face turning away, singing or in a profile never went under 0.22
 CKPT, GEMMA, UPSCALER = "ltx23", "gemma3_te", "ltx23_upscale_x2"
@@ -130,7 +138,13 @@ def _window(cx, cy, side, W, H):
 
 
 def _first(bgr, hint=None):
-    """All faces of the first frame: whole picture + overlapping square cut-outs (small faces), doubles dropped."""
+    """(the lead face, number of faces) of the first frame, among all faces found (_all_faces)."""
+    H, W = bgr.shape[:2]
+    return _choose(_all_faces(bgr), hint, W, H)
+
+
+def _all_faces(bgr):
+    """[(cx, cy, width)] of every face in the picture: whole picture + overlapping cut-outs, doubles dropped."""
     H, W = bgr.shape[:2]
     found = _faces(bgr)
     side = int(min(H, W) * 0.5)
@@ -139,7 +153,7 @@ def _first(bgr, hint=None):
             for c in _faces(bgr, int(x), int(y), side):
                 if all(abs(c[0] - o[0]) + abs(c[1] - o[1]) > 0.5 * max(c[2], o[2]) for o in found):
                     found.append(c)
-    return _choose(found, hint, W, H)
+    return found
 
 
 def _choose(found, hint, W, H):
@@ -152,6 +166,18 @@ def _choose(found, hint, W, H):
         hint = (0.5, 0.35)
     hx, hy = hint[0] * W, hint[1] * H
     return min(found, key=lambda c: abs(c[0] - hx) + abs(c[1] - hy)), len(found)
+
+
+def still_faces(image, width=1344):
+    """Faces of a start image, widths scaled to the take's width (H3 dev = 1344): [(width px, cx 0-1, cy 0-1)], the
+    largest first. Whole picture + overlapping cut-outs, so faces far under 1/10 of the width are found too."""
+    bgr = imread(image)
+    if bgr is None:
+        raise SystemExit(f"cannot read {image}")
+    H, W = bgr.shape[:2]
+    found = _all_faces(bgr)
+    k = width / W
+    return [(round(w * k), round(cx / W, 2), round(cy / H, 2)) for cx, cy, w in sorted(found, key=lambda f: -f[2])]
 
 
 def retina_faces(clip):
@@ -263,6 +289,110 @@ def measure(clip, hint=None, tracker="mediapipe"):
 
 
 # ---------------------------------------------------------------- crop / paste
+
+def lead_refs(meta, ref=None):
+    """Reference pictures of the face the pass is for: --ref, else the clip json's "lead_ref", else the first
+    character reference of a reference-mode take (minimax_ref.py: refs[0] = start image, refs[1] = Subject 1)."""
+    if ref:
+        refs = ref if isinstance(ref, (list, tuple)) else str(ref).split(";")
+    elif meta.get("lead_ref"):
+        refs = meta["lead_ref"] if isinstance(meta["lead_ref"], list) else [meta["lead_ref"]]
+    else:
+        refs = (meta.get("refs") or [])[1:2] if meta.get("kind", "").endswith("ref2va") else []
+    return [str(p) for p in refs if Path(p).exists()]
+
+
+def _vec_at(frame, cx, cy, w):
+    """ArcFace unit vector of the face at (cx, cy, width) - a crop of FACTOR face widths, scaled to SIZE."""
+    import cv2
+    import face_id
+    H, W = frame.shape[:2]
+    x, y, s = _window(cx, cy, max(w * FACTOR, 64), W, H)
+    fs = face_id.faces(cv2.resize(frame[y:y + s, x:x + s], (SIZE, SIZE), interpolation=cv2.INTER_CUBIC))
+    return max(fs, key=lambda q: q[1])[0] if fs else None
+
+
+def _tracked_sim(frames, rows, ref, upto=48):
+    """Mean similarity of the tracked face to the reference over the first `upto` frames (None = no face read)."""
+    sims = []
+    for i in range(0, min(upto, len(frames), len(rows)), SAME_STEP):
+        r = rows[i]
+        v = _vec_at(frames[i], r["x0"] + r["side"] / 2, r["y0"] + r["side"] * 0.45, r["side"] / FACTOR)
+        if v is not None:
+            sims.append(float(v @ ref))
+    return round(float(np.mean(sims)), 3) if sims else None
+
+
+def who_sheet(frames, rows, out, label=""):
+    """The tracked face at four points of the take (5, 35, 65, 95 %) - looked at before any GPU time is spent."""
+    import cv2
+    cells = []
+    for x in (0.05, 0.35, 0.65, 0.95):
+        i = min(int(len(rows) * x), len(rows) - 1)
+        r = rows[i]
+        s = r["side"]
+        c = cv2.resize(frames[i][r["y0"]:r["y0"] + s, r["x0"]:r["x0"] + s], (200, 200), interpolation=cv2.INTER_AREA)
+        cv2.putText(c, f"f{i}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+        cells.append(c)
+    im = np.hstack(cells)
+    if label:
+        cv2.putText(im, label, (6, 192), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (40, 214, 255), 1, cv2.LINE_AA)
+    cv2.imwrite(str(out), im, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+
+def lead_check(clip, frames, t, hint, meta, ref=None, tracker="mediapipe", any_face=False, log=print):
+    """WHO is the pass for? Runs before every pass (CPU). "Nachtschicht im Spiegel" (2026-12-24): with several people
+    in the picture the face nearest the middle was taken - in ~10 of 33 takes an extra, a colleague or the man beside
+    her got the pass, the singer stayed soft. Now:
+      - with a reference of the lead face (--ref / clip json lead_ref / Subject 1 of a reference take) and face_id:
+        every face of the first frame is compared; if another face is clearly more like the reference than the
+        tracked one, the track is made again on that face; a tracked face under LEAD_MIN stops the pass
+      - without a reference: several faces and no --hint stop the pass (say which face: --hint x y, --ref, or
+        --any-face to accept the face nearest the middle)
+    Returns (t, info); info goes into the clip json. Always writes <clip dir>/face_pass/<stem>/who.jpg."""
+    import face_id
+    W, H = t["W"], t["H"]
+    refs = lead_refs(meta, ref)
+    info = dict(refs=[Path(r).name for r in refs], faces_first=t["faces_first"], hint=hint, sim=None, moved=False)
+    if refs and face_id.available():
+        rv = face_id.reference(refs)
+        if rv is not None:
+            if hint is None and t["faces_first"] > 1:
+                i0 = next((i for i, r in enumerate(t["rows"]) if r), 0)
+                cands = []
+                for cx, cy, w in _all_faces(frames[i0]):
+                    v = _vec_at(frames[i0], cx, cy, w)
+                    if v is not None:
+                        cands.append((float(v @ rv), cx, cy))
+                now = _tracked_sim(frames, t["rows"], rv, upto=12)
+                if cands:
+                    best = max(cands)
+                    if best[0] >= LEAD_MIN and (now is None or best[0] - now >= LEAD_MARGIN):
+                        hint = [round(best[1] / W, 3), round(best[2] / H, 3)]
+                        log(f"  lead check: the tracked face looks less like {info['refs'][0]} ({now}) than the face "
+                            f"at {hint[0]:.2f},{hint[1]:.2f} ({best[0]:.2f}) - tracking that one")
+                        t2 = _track(clip, frames, hint, tracker)
+                        if t2 is not None:
+                            t, info["moved"], info["hint"] = t2, True, hint
+            info["sim"] = _tracked_sim(frames, t["rows"], rv)
+        else:
+            log(f"  lead check: no face found in the reference {refs}")
+    who = clip.parent / "face_pass" / clip.stem / "who.jpg"
+    who_sheet(frames, t["rows"], who, f"{clip.stem}  sim {info['sim']}" if info["sim"] is not None else clip.stem)
+    if info["sim"] is not None:
+        if info["sim"] < LEAD_MIN and not any_face:
+            raise SystemExit(f"{clip.name}: lead check - the tracked face is not {info['refs'][0]} (similarity "
+                             f"{info['sim']} < {LEAD_MIN}; sheet {who}). Give --hint x y on the right face or --ref "
+                             f"with the person the pass is for; nothing rendered")
+        log(f"  lead check: tracked face vs {info['refs'][0]}: {info['sim']} ({who.name})")
+    elif t["faces_first"] > 1 and hint is None and not any_face:
+        raise SystemExit(f"{clip.name}: lead check - {t['faces_first']} faces in the first frame and no reference to "
+                         f"say which one (sheet {who}). Give --ref <the person's face>, --hint x y, or --any-face for "
+                         f"the face nearest the middle; nothing rendered")
+    elif t["faces_first"] > 1 and hint is None:
+        log(f"  lead check: {t['faces_first']} faces, --any-face: the one nearest the middle ({who.name})")
+    return t, info
+
 
 def identity_check(frames, rows, log=print):
     """Does the track stay on one person? With two people close together (a two-shot, someone leaning in) the tracker
@@ -514,9 +644,31 @@ def workflow(video, img, wav, frames, prompt, neg, seed, prefix, lora_strength=1
     return wf
 
 
-def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print, tracker="mediapipe"):
+def who(clip, hint=None, ref=None, tracker="mediapipe", any_face=False, log=print):
+    """Only the lead check of a clip (CPU, nothing rendered): {"ok", "lead": info, "sheet", "why"} - to run over a
+    whole batch before the passes."""
+    clip = Path(clip)
+    meta = clips.read_meta(clip)
+    frames = read_frames(clip)
+    t = _track(clip, frames, hint, tracker)
+    sheet_p = clip.parent / "face_pass" / clip.stem / "who.jpg"
+    sheet_p.parent.mkdir(parents=True, exist_ok=True)
+    if t is None:
+        return dict(ok=False, lead=None, sheet=None, why="no face found to track")
+    try:
+        _, info = lead_check(clip, frames, t, hint, meta, ref, tracker, any_face, log)
+        return dict(ok=True, lead=info, sheet=str(sheet_p), why="")
+    except SystemExit as e:
+        return dict(ok=False, lead=None, sheet=str(sheet_p), why=str(e))
+
+
+def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print, tracker="mediapipe", ref=None,
+        any_face=False):
     """Run the pass on one clip -> out (default <clip>_g.mp4) + json + sheet. The generated face crop is kept in
-    <clip dir>/face_pass/<clip stem>/pass_<seed>.mp4: a second call only blends again (no GPU) unless redo=True."""
+    <clip dir>/face_pass/<clip stem>/pass_<seed>.mp4: a second call only blends again (no GPU) unless redo=True.
+    Before anything is rendered the lead check (lead_check) makes sure the tracked face is the person the pass is
+    for: ref = reference picture(s) of that face (default: the clip json's lead_ref / Subject 1 of a reference take);
+    any_face=True accepts the face nearest the middle when no reference can decide."""
     import cv2
     clip = Path(clip)
     out = Path(out) if out else clip.with_name(clip.stem + "_g.mp4")
@@ -532,9 +684,8 @@ def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print
     t = _track(clip, frames, hint, tracker)
     if t is None:
         raise SystemExit(f"{clip.name}: no face found to track")
-    if t["faces_first"] > 1 and hint is None:
-        log(f"  {clip.name}: {t['faces_first']} faces in the first frame - took the large one nearest the middle; "
-            f"give --hint x y (shot key face_hint) if that is the wrong one")
+    t, lead = lead_check(clip, frames, t, hint, meta, ref, tracker, any_face, log)
+    (work / "lead.json").write_text(json.dumps(lead), encoding="utf-8")
     (work / "track.json").write_text(json.dumps(t, indent=0), encoding="utf-8")
     ident = identity_check(frames, t["rows"], log)
     (work / "identity.json").write_text(json.dumps(ident), encoding="utf-8")
@@ -570,7 +721,7 @@ def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print
     meta.update(face_fix=dict(method="ltx23 ic-lora upscale x2 + start-face anchor", seed=seed, tracker=tracker, face=t["face"],
                               low=t["low"], frames=n, frames_changed=shown, fade=[SMALL, FADE_TO], gpu_s=gpu,
                               anchor=json.loads((work / "anchor.json").read_text(encoding="utf-8"))
-                              if (work / "anchor.json").exists() else None, identity=ident),
+                              if (work / "anchor.json").exists() else None, identity=ident, lead=lead),
                 face_fix_from=clip.name)
     clips.meta_path(out).write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"  {clip.name} -> {out.name}: face {t['low']:.0f}-{t['face']:.0f} px, {shown} of {n} frames changed, "
@@ -592,15 +743,47 @@ def main():
     f.add_argument("--redo", action="store_true", help="generate the face again (else a kept pass is only re-blended)")
     f.add_argument("--tracker", choices=TRACKERS, default="mediapipe",
                    help="retinaface: CPU PyTorch tracker for tiny faces / profiles / crowds (face_track_retina.py)")
+    f.add_argument("--ref", help="reference picture(s) of the face the pass is for, ';'-separated (lead check)")
+    f.add_argument("--any-face", action="store_true",
+                   help="several faces and no reference: accept the face nearest the middle")
+    w = sub.add_parser("who", help="lead check only (CPU): is the tracked face the person the pass is for?")
+    w.add_argument("clips", nargs="+")
+    w.add_argument("--hint", type=float, nargs=2)
+    w.add_argument("--ref")
+    w.add_argument("--any-face", action="store_true")
+    w.add_argument("--tracker", choices=TRACKERS, default="mediapipe")
+    s = sub.add_parser("still", help="face widths in start images, scaled to the take width (before rendering)")
+    s.add_argument("images", nargs="+")
+    s.add_argument("--width", type=int, default=1344, help="width of the take (H3 dev 1344, prod 1920, prem 2048)")
     a = ap.parse_args()
-    if a.cmd == "measure":
+    if a.cmd == "who":
+        bad = 0
+        for c in a.clips:
+            r = who(c, a.hint, a.ref, a.tracker, a.any_face, log=lambda s: None)
+            bad += not r["ok"]
+            l = r["lead"] or {}
+            v = (f"ok   sim {l.get('sim')}" + ("  (moved to another face)" if l.get("moved") else "")) if r["ok"] \
+                else "STOP " + r["why"].split(" - ", 1)[-1][:90]
+            print(f"{v:60s} {c}")
+        raise SystemExit(1 if bad else 0)
+    if a.cmd == "still":
+        near = STILL_NEAR * a.width / 1344
+        for p in a.images:
+            fs = still_faces(p, a.width)
+            if not fs:
+                print(f"{'no face':38s}{p}")
+                continue
+            note = "" if fs[0][0] >= near else "small: sung take likely soft - closer, or plan the face pass"
+            faces = " ".join(f"{w}px@{cx:.2f},{cy:.2f}" for w, cx, cy in fs[:4])
+            print(f"{faces:38s} {note:60s} {p}")
+    elif a.cmd == "measure":
         for c in a.clips:
             r, used = measure_auto(c, tracker=a.tracker)
             v = "no face" if r["face"] is None else (f"median {r['face']:5.0f} px, small part {r['low']:5.0f} px, "
                                                       f"{r['hits']}/{r.get('frames', '?')} frames, {used} ")
             print(f"{v:38s}{'far' if r['far'] else '':5s}{c}")
     else:
-        fix(a.clip, a.out, a.hint, a.seed, a.redo, tracker=a.tracker)
+        fix(a.clip, a.out, a.hint, a.seed, a.redo, tracker=a.tracker, ref=a.ref, any_face=a.any_face)
 
 
 if __name__ == "__main__":

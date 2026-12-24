@@ -91,6 +91,36 @@ With `--quality` the takes are sampled with Spark Attention (ComfyUI node `Block
 - **2D latent upscaler model**: fails in the loader of ComfyUI 0.48.2 - not testable.
 - **Context windows** (`MiniMaxH3ContextWindows`) for long lines: see above - not needed, and worse.
 
+## Shot size and faces on `dev` - a recommendation, not a rule
+
+At `dev` (1344x768) a sung face comes out clean when it is about 90 px wide or more; far faces come out soft, and a
+take may invent foam, strands or make-up. Measured 2026-12-20/24 on three films with the same model and settings:
+
+| film | shots mostly | face in the start image | raw take |
+|---|---|---|---|
+| "Drück auf Start" | medium shots | 90-120 px | clean, face pass on few takes |
+| "Schrei den Regen an", "Nachtschicht im Spiegel" | medium wide / wide | 33-60 px | soft, face pass on almost every take |
+
+So for sung takes on `dev` a medium shot or closer (face about 1/12 of the picture width, ~110 px at 1344) is the
+safe choice. It is only a recommendation: a wide shot is fine when the story wants it, with the face pass planned
+(`face_pass.py fix`, ~3-4 min GPU per take) or a higher profile (`prod`, `prem`). Before the take:
+
+```
+uv run face_pass.py still start_1344.png [...]     # face widths at take size; "small" = plan the pass or go closer
+```
+
+**Recurring characters: reference mode.** A start image alone does not hold a face through a take: in "Nachtschicht
+im Spiegel" the takes from start images alone measured 0.0-0.38 against Claudia's reference (a stranger), even
+at 110-190 px. Rendered again with `minimax_ref.py` (ref 1 = the start image at 1344, ref 2 = the character's
+close face) they measured up to 0.43, and in "Schrei den Regen an" a wide shot went from 0.16 to 0.45. For a character
+who comes back across a film, use the reference mode (`h3-ref2va.md`) and measure with `face_id.py`.
+
+**The face pass needs to know whose face.** With several people in the picture it used to take the face nearest the
+middle; in "Nachtschicht im Spiegel" about 10 of 33 takes got the pass on an extra or a colleague. `face_pass.py fix`
+now runs a lead check first (`face_pass.py who` runs it alone over a batch, CPU): the tracked face is compared with
+the lead's reference (`--ref`, clip json `lead_ref`, or Subject 1 of a reference-mode take). A better match in the
+first frame is tracked instead, and a wrong face stops the pass before any GPU time is spent.
+
 ## How to prompt
 
 **Since 2026-12-13: write the take in MiniMax's own start-image format.** The prose shapes below still play the

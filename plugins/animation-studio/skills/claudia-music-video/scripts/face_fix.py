@@ -23,7 +23,11 @@ references/lessons.md ("Far faces").
                 faces, crowds; mediapipe / retinaface = always that one (project.json "face_fix": {"tracker": ...})
 Project keys: "face_fix": false = never; shot "face_fix": true / false = always / never for that shot (true also
 fixes a face above the threshold); shot "face_hint": [x, y] (0-1) = which face in the first frame when several are seen
-(default: the large face nearest the middle). Moving B-roll clips (no vocals) are not fixed.
+(default: the large face nearest the middle); shot "face_ref" / project "face_fix": {"ref": ...} = picture(s) of the
+face the pass is for. Before every pass the lead check (ai-video face_pass.lead_check) compares the tracked face with
+that reference (else Subject 1 of a reference-mode take) and stops a take that tracks someone else; with several
+faces and no reference it stops too unless the shot says "face_any": true. Moving B-roll clips (no vocals) are not
+fixed.
 Afterwards: render_shots.py --only <fixed shots> + make_film.py. Look at the sheets: the face can look a little more
 made-up, a streak near the face can widen - in that case set the shot's manual clip back to the original.
 """
@@ -101,7 +105,9 @@ def main():
             ", retinaface" if used == "retinaface" else "")
         rows.append((name, rel, "FAR" if far else "ok", size))
         if far:
-            todo.append((name, clip, lag, hint, used))
+            ref = s.get("face_ref") or (cfg.get("ref") if isinstance(cfg, dict) else None)
+            ref = ";".join(str(P.path(r)) for r in ([ref] if isinstance(ref, str) else ref)) if ref else None
+            todo.append((name, clip, lag, hint, used, ref, bool(s.get("face_any"))))
     for name, rel, state, size in rows:
         print(f"{name:6s} {state:10s} {size:34s} {rel}")
     print(f"{len(todo)} far take(s) (threshold {limit:.0f} px, tracker {tracker}): {', '.join(t[0] for t in todo) or '-'}"
@@ -109,13 +115,23 @@ def main():
     if a.list or not todo:
         return
     done = []
-    for name, clip, lag, hint, used in todo:
+    stopped = []
+    for name, clip, lag, hint, used, ref, any_face in todo:
         out = clip.with_name(clip.stem + "_g.mp4")
         if out.exists() and not (a.redo or a.blend):
             print(f"  {name}: {out.name} exists - kept (--blend blends the kept pass again, --redo renders it again)")
         else:
-            face_pass.fix(clip, out, hint=hint, seed=a.seed, redo=a.redo, tracker=used)
+            try:                                            # the lead check stops a take whose tracked face is
+                face_pass.fix(clip, out, hint=hint, seed=a.seed, redo=a.redo, tracker=used, ref=ref,
+                              any_face=any_face)            # someone else - the other takes go on
+            except SystemExit as e:
+                print(f"  {name}: STOPPED - {e}")
+                stopped.append(name)
+                continue
         done.append((name, out, lag))
+    if stopped:
+        print(f"lead check stopped {', '.join(stopped)}: set the shot's face_hint [x, y] or face_ref (a picture of "
+              f"the face the pass is for), or face_any: true for the face nearest the middle")
     if a.no_select:
         print("selection.json left alone (--no-select)")
     else:
