@@ -1,4 +1,5 @@
-"""ai-video preflight against a fake ComfyUI (a tiny local http.server answering /object_info, /system_stats, /queue -
+"""ai-video preflight against a fake ComfyUI (a tiny local http.server answering only /api/object_info, /api/system_stats, /api/queue,
+as a server without the old unprefixed routes would (ComfyUI 0.50 warns on those) -
 no real ComfyUI, no GPU, no POST is ever answered with success):
   - models.json matches the workflow builders (node classes + model files of every variant), the comfy_models override
     renames a file in the built workflow
@@ -70,11 +71,11 @@ class Fake:
 
             def do_GET(self):
                 fake.requests.append(("GET", self.path))
-                if self.path == "/object_info":
+                if self.path == "/api/object_info":
                     self._send(200, fake.info)
-                elif self.path == "/system_stats":
+                elif self.path == "/api/system_stats":
                     self._send(200, {"system": {"comfyui_version": "fake"}, "devices": []})
-                elif self.path == "/queue":
+                elif self.path == "/api/queue":
                     self._send(200, {"queue_running": [], "queue_pending": []})
                 else:
                     self._send(404, {"error": "fake ComfyUI"})
@@ -295,7 +296,7 @@ def run_night_stop(ctx):
     made = sorted(str(p.relative_to(d)) for p in d.rglob("*") if p.is_file() and p.name not in ("jobs.json", "milestones.log"))
     expect(not made, f"files were created although the run stopped before any job: {made}")
     expect(not any(m == "POST" for m, _ in reqs), f"night_run POSTed to ComfyUI: {reqs}")
-    expect(("GET", "/object_info") in reqs, f"night_run never asked /object_info: {reqs}")
+    expect(("GET", "/api/object_info") in reqs, f"night_run never asked /api/object_info: {reqs}")
     ctx.note("night_run stopped before any job (exit 1, MISSING line + stop message in milestones.log, no files, no POST)")
 
 

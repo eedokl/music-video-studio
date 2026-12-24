@@ -79,7 +79,7 @@ def fetch_object_info(base=None, timeout=60):
     """GET /object_info of the running ComfyUI (read-only). ConnectionError when it does not answer."""
     base = (base or url()).rstrip("/")
     try:
-        with urllib.request.urlopen(base + "/object_info", timeout=timeout) as r:
+        with urllib.request.urlopen(base + "/api/object_info", timeout=timeout) as r:
             return json.loads(r.read())
     except (urllib.error.URLError, OSError, ValueError) as ex:
         raise ConnectionError(f"ComfyUI does not answer at {base} ({ex})") from None

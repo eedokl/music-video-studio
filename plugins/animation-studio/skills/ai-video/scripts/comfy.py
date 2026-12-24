@@ -48,6 +48,8 @@ def url():
 
 def call(path, data=None, timeout=60, raw=None, ctype="application/json"):
     body = raw if raw is not None else (json.dumps(data).encode() if data is not None else None)
+    if not path.startswith("/api/"):            # ComfyUI 0.50 warns on routes without /api (to be removed later);
+        path = "/api" + path                    # /api/... exists since mid-2024, so older servers answer it too
     req = urllib.request.Request(url() + path, data=body, headers={"Content-Type": ctype})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:

@@ -153,7 +153,7 @@ def write(values):
 
 def comfy():
     try:
-        urllib.request.urlopen(config.comfy_url() + "/system_stats", timeout=2)
+        urllib.request.urlopen(config.comfy_url().rstrip("/") + "/api/system_stats", timeout=2)
         return config.comfy_url()
     except Exception:
         return None

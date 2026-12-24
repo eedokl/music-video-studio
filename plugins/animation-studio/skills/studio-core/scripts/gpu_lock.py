@@ -76,7 +76,7 @@ def _read_info():
 def flush_comfy():
     """Unload the ComfyUI models (if the server is running)."""
     try:
-        req = urllib.request.Request(config.comfy_url() + "/free",
+        req = urllib.request.Request(config.comfy_url().rstrip("/") + "/api/free",
                                      data=json.dumps({"unload_models": True, "free_memory": True}).encode(),
                                      headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=10).read()
