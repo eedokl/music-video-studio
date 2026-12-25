@@ -65,6 +65,9 @@ TOOLS = {
                 ["Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"]),
     "face_landmarker": (False, "MediaPipe face_landmarker.task model for measuring mouths (claudia-music-video)",
                         "download face_landmarker.task from Google's MediaPipe model page (ask first)", ["*/mediapipe/face_landmarker.task"]),
+    "pose_landmarker": (False, "MediaPipe pose_landmarker_heavy.task model: does a figure move like its reference video "
+                        "(ai-video pose_match.py)",
+                        "download pose_landmarker_heavy.task from Google's MediaPipe model page (ask first)", ["*/mediapipe/pose_landmarker*.task"]),
     "comfy_start": (False, "script that starts ComfyUI when it is not running", "the ComfyUI start script of this machine", []),
     "claudia_refs": (False, "reference images of Claudia (folder, or a.png;b.png) - REQUIRED by claudia-music-video",
                      "2 images: her face with mic and clip + a close-up with the one streak and the clip; from the "

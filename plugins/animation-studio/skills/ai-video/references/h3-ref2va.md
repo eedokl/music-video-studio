@@ -124,6 +124,8 @@ Six sections as in MiniMax's reference prompt guide (docs/VIDEO_PROMPT_WRITING_G
 - Scene profiles (music video, 3D animation, dance, drama ...) for the writer: prompt-factory
   `references/h3-scene-profiles.md` and `scene_catalog.py`.
 
+Reference VIDEOS (`ref_videos`, a blockout that leads camera and layout): `video-reference.md`.
+
 ## Continuity between shots (nothing starts from a first frame, so nothing is carried over)
 
 For one continuous take instead of separate set-ups, chain the shots: each continues the last 22 frames of the

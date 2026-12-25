@@ -150,6 +150,11 @@ Die vollständige Liste mit Versionen steht in `TOOLS.md`. Kurzfassung:
 - **Ein KI-Modell zur Zeit.** Alle Skills teilen sich eine GPU-Sperre. Auf dem Referenzrechner (16 GB
   Grafikspeicher, 48 GB Arbeitsspeicher) passen zwei große Modelle nicht gleichzeitig hinein. Startet ein zweiter KI-Job, wartet er, bis
   der erste fertig ist. Claude löscht nie die Sperre eines anderen Jobs.
+- **Eine grobe Blender-Szene als Vorlage für ein KI-Video (optional).** Kamerafahrt, Kulisse und Gang einer Figur
+  lassen sich mit einfachen Klötzen und einer Gliederpuppe vorgeben; ein Startbild bestimmt das Aussehen. Sagen Sie
+  zum Beispiel: „Bau die Fahrt als Blockout in Blender und lass H3 danach das Video erzeugen.“ Für Figuren nimmt
+  Claude das H3-ControlNet: Schritte und Arme blieben im Versuch bis zum Schluss richtig (5 Sekunden Video in etwa
+  5 Minuten). Feine Dinge der Kulisse können verloren gehen. Tanz und Handgriffe sind noch nicht erprobt.
 - **Ein Lied auf dem eigenen Rechner (optional).** Haben Sie noch keinen Song, kann Claude ihn mit MiniMax Music 3
   aus Liedtext und Stilbeschreibung erzeugen – Deutsch, Englisch oder gemischt, bis 6 Minuten. Sagen Sie zum
   Beispiel: „Mach aus diesem Text einen Song: deutscher Pop-Rap, 96 BPM, rauchige Frauenstimme.“ Claude singt erst

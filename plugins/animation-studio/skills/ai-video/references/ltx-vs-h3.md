@@ -76,5 +76,7 @@ eye faults come from stage 1, not from the upscaler. ComfyUI lists a new file in
 - Dialogue with several people in one shot: H3 plays the shot; LTX only for a close-up of ONE speaker (start image with a closed mouth, 3 seeds) cut in as a reverse shot, or LTX-2.5 with a cut per speaker. Do not give LTX a two-/four-shot with one mixed dialogue track and expect lips. The audio track H3 gets decides its lips (speech from 1 s, 0.5 s turns, no untexted sounds): `spoken-dialogue.md`.
 - LTX: anything that is published, fast variants, shots with a good frontal start image; for small faces add the
   second stage (whole picture) or the face pass (one figure).
+- A Blender blockout or depth video leads the take: LTX follows outlines closest, H3 keeps the look best -
+  `video-reference.md`.
 - Open: a fair lip test (start image with a closed mouth, three seeds per model), a whole section cut with both
   models, LTX at the same output size as H3.

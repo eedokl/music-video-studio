@@ -119,7 +119,7 @@ from pathlib import Path
 scripts, out = sys.argv[1], sys.argv[2]
 sys.path.insert(0, scripts)
 import numpy as np
-import comfy, comfy_image, comfy_video, ltx, ltx25, s2v, infinitetalk, humo, minimax, minimax_ref, qwen_edit, qwen21, flux3, mic_repair, face_pass, music3, seedvr, yue2, ace_flash, sam3
+import comfy, comfy_image, comfy_video, ltx, ltx25, s2v, infinitetalk, humo, minimax, minimax_ref, qwen_edit, qwen21, flux3, mic_repair, face_pass, music3, seedvr, yue2, ace_flash, sam3, video_ref
 R = {
  "face_pass": [face_pass.workflow("c.mp4", "i.png", "a.wav", 169, "p", "n", 7, "x")],
  "flux": [comfy_image.workflow("p", 1280, 720, 5)],
@@ -154,6 +154,9 @@ R = {
  "seedvr2": [seedvr.workflow("c.mp4"), seedvr.workflow("c.mp4", chunk=True)],
  "ace_flash": [ace_flash.plan_workflow("caption", "[Verse] la", 1), ace_flash.workflow("caption", "[Verse] la", "X:1", "bpm: 100", 1),
                ace_flash.workflow("caption", "", "", "", 1)],
+ "video_ref_h3": [video_ref.h3_workflow("i.png", "s.mp4", "l.mp4", "a.wav", "p", 124, 31, "x")],
+ "video_ref_h3_control": [video_ref.h3_workflow("i.png", "s.mp4", "l.mp4", "a.wav", "p", 124, 31, "x", control=True)],
+ "video_ref_ltx": [video_ref.ltx_workflow("i.png", "s.mp4", "a.wav", "p", 121, 31, "x")],
  "sam3_image": [sam3.image_workflow("i.png", "woman"), sam3.image_workflow("i.png", "woman", union=True)],
  "sam3_video": [sam3.video_workflow("c.mp4", "woman", max_objects=1)],
 }
