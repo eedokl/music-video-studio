@@ -1,0 +1,333 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+# [tool.uv]
+# exclude-newer = "2026-11-14T00:00:00Z"
+# ///
+"""Muse Video 2 takes (Meta) on Higgsfield through the higgsfield CLI: a singer performs a piece of our own vocal,
+starting from a picture. Hosted, PAID per second; picture, prompt and vocal leave the machine.
+Guide with the prompt template: references/muse.md.
+
+  uv run muse.py cost    <work> [take ...]            price of each take + notes on its prompt (nothing is generated)
+  uv run muse.py make    <work> <take>                ONE take: dry run - shows the finished prompt and the price
+  uv run muse.py make    <work> <take> --send --confirm-credits 8       really generates it
+  uv run muse.py fetch   <work> <take> <n>            a paid take whose download failed: get the file again (free)
+  uv run muse.py keep    <work> <take> <n> [--note "why"] [--reject]    mark take n as the kept one / note a reason
+  uv run muse.py upscale <work> <file ...> [--version standard|pro] [--send --confirm-credits N]
+  uv run muse.py list    <work>                       what was made, kept, rejected
+
+Nothing is sent without BOTH --send and --confirm-credits <the price the dry run printed>: the number is the user's
+release for exactly this job. A job the service rejects is reported and never retried or reworded by this script.
+Login, keys and balance stay with the CLI; this script reads and stores none of them.
+
+<work>/muse/takes.json (paths relative to <work>, times in song seconds):
+  {"vocals": "stems/lead.wav", "song": "song.wav", "sheet": "analysis/song_sheet.json", "aspect": "16:9",
+   "pre": 0.4, "reserve": 1.5,
+   "takes": {"07": {"from": 50.3, "to": 56.5, "image": "ai/start/07.png", "prompt": "prompts/07.txt"},
+             "09": {"from": 70.0, "to": 75.0, "image": "ai/start/09.png", "audio": false, "prompt": "..."}}}
+  prompt      text or a .txt path. "[[50.3-53.7]]" (song seconds) becomes "0.3-3.7 s", "[[50.3]]" becomes "0.3 s".
+              The closing lines (no subtitles; the sentence that makes Muse copy the vocal) are added when missing
+  image       the start picture = @Image1;  "refs": [more pictures] = @Image2 ...
+  pick        instead of image: the start picture picked for this key in <work>/selection.json ("start")
+  frame_of    instead of image: {"take": "x.mp4", "at": 3.95}, the frame of another take the cut leaves on
+  audio       false = a silent take, no vocal is sent
+  pre         the piece of the vocal starts this long before "from"
+  reserve     the take runs at least this much longer than "to", for the cut
+  slice       [start, seconds]: own boundaries instead of from / to / pre / reserve
+  sing        only this many seconds of the vocal, then silence up to the end of the take
+A take is 4 to 30 whole seconds. With "sheet" the words the vocal runs on into after "to" are added to the prompt.
+"song" (the full mix) gives a second file <take>_d<n>_song.mp4 with the song under the picture, to judge the lips.
+Results: muse/takes/<take>_d<n>.mp4, the record with every prompt muse/log.json, upscaled files under up/.
+Editing and extending clips (--mode video_edit / video_extend) are not covered: untested here.
+Machine: config key `higgsfield` (as seedance.py).
+"""
+import argparse
+import json
+import math
+import re
+import sys
+import time
+import urllib.request
+
+import _studio  # noqa: E402
+_studio.use()
+import higgsfield as H  # noqa: E402  (same folder: the CLI, the release, the record)
+
+MODEL = "muse_video_2_0"
+SHORTEST, LONGEST, SWEET, MAX_IMAGES = 4, 30, 10, 20
+COPY_LINE = "Copy the audio from @Audio1 exactly without any changes."
+# the sentences Meta's guide lists for taking a soundtrack over unchanged
+COPY = re.compile(r"(copy the audio from @audio1 (exactly without any changes|as is)|(keep|preserve) (the audio from "
+                  r"@audio1 unchanged|@audio1's original audio unchanged)|use @audio1 as the (unaltered|unchanged) "
+                  r"soundtrack)\.", re.I)
+NO_TEXT = "No subtitles, no on-screen text."
+
+
+class Work(H.Work):
+    SUB = "muse"
+
+
+# ------------------------------------------------------------------ the prompt
+def song_marks(text, start):
+    t = lambda x: f"{max(0.0, float(x) - start):.1f}"   # noqa: E731
+    text = re.sub(r"\[\[([0-9.]+)\s*-\s*([0-9.]+)\]\]", lambda m: f"{t(m[1])}-{t(m[2])} s", text)
+    return re.sub(r"\[\[([0-9.]+)\]\]", lambda m: f"{t(m[1])} s", text)
+
+
+def close_prompt(text, with_audio, extra=""):
+    """The prompt with its closing lines; the copy sentence always stands alone at the very end."""
+    if with_audio:
+        text = COPY.sub("", text).rstrip()
+    tail = [extra] if extra else []
+    if "subtitles" not in text.lower():
+        tail.append(NO_TEXT if with_audio else NO_TEXT[:-1] + ", no speech.")
+    out = text.rstrip() + ("\n\n" + "\n".join(tail) if tail else "")
+    return out + ("\n" + COPY_LINE if with_audio else "")
+
+
+def prompt_notes(text, duration, with_audio, images):
+    """Known traps (references/muse.md) as notes; a tag without a file stops."""
+    notes, low = [], text.lower()
+    for kind, n in (("Image", images), ("Audio", int(with_audio)), ("Video", 0)):
+        used = {int(x) for x in re.findall(rf"@{kind}(\d+)", text)}
+        for k in sorted(used):
+            if not 1 <= k <= n:
+                H.stop(f"the prompt names @{kind}{k}, but the take sends {n} {kind.lower()} file(s)")
+        for k in range(1, n + 1):
+            if k not in used:
+                notes.append(f"@{kind}{k} is sent but not named in the prompt")
+    if re.search(r"@(image|audio|video)\d", re.sub(r"@(Image|Audio|Video)\d", "", text)):
+        notes.append("tags are case-sensitive: write @Image1, @Audio1")
+    if not re.search(r"open(s|ing)?\s+(directly\s+)?on\s+@image1", low):
+        notes.append('no "The clip opens directly on @Image1": without it the picture is only a reference, not the first frame')
+    late = [x for x in re.findall(r"(\d+(?:\.\d+)?) s\b", text) if float(x) > duration + 0.05]
+    if late:
+        notes.append(f"seconds after the end of the {duration} s take: {', '.join(late)}")
+    if with_audio:
+        lines = [q.strip().lower() for q in re.findall(r'sings:?\s*"([^"]+)"', text)]
+        if not lines:
+            notes.append('no lyric line in the form: 0.3-3.7 s, <Name> sings: "..." - the words with their seconds hold the lips')
+        for q in sorted({q for q in lines if lines.count(q) > 1}):
+            notes.append(f'the line "{q}" is named twice - once per time it is sung, or she repeats it')
+        if not re.search(r"space between .{1,40} and the camera stays empty|nearest to the camera", low):
+            notes.append("nothing keeps the space in front of the singer empty: others may dance across the face")
+    if re.search(r"past close to the camera|past the (camera|lens)|in front of the (camera|lens)", low):
+        notes.append('"past close to the camera" and the like brought guests in front of the face (twice in 8 s)')
+    if re.search(r"crossed fingers|crosses (her|his|their) fingers", low) and "index" not in low:
+        notes.append("crossed fingers came out as a finger heart in two of four takes: describe each finger")
+    if duration > SWEET:
+        notes.append(f"{duration} s: the model follows a script best up to about {SWEET} s; sung takes over 8 s are untested here")
+    return notes
+
+
+# ------------------------------------------------------------------ one take -> the job
+def start_image(w, tid, s):
+    if "frame_of" in s:
+        return f"{w.SUB}/start/{tid}.png"
+    if s.get("image"):
+        return s["image"]
+    if s.get("pick"):
+        f = w.dir / "selection.json"
+        sel = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        image = {**(sel.get("start") or {}), **((sel.get("manual") or {}).get("start") or {})}.get(s["pick"])
+        if image:
+            return image
+        H.stop(f'take "{tid}": no start image is picked for "{s["pick"]}" yet (selection.json)')
+    H.stop(f'take "{tid}": "image" (the start image), "pick" or "frame_of" is missing')
+
+
+def span(w, tid, s, with_audio):
+    """(start in the song, whole seconds) of the take."""
+    if "slice" in s:
+        start, duration = float(s["slice"][0]), s["slice"][1]
+        if duration != int(duration):
+            H.stop(f'take "{tid}": "slice" needs whole seconds, not {duration}')
+    else:
+        get = lambda k, d: float(s.get(k, w.cfg.get(k, d)))   # noqa: E731
+        if s["to"] <= s["from"]:
+            H.stop(f'take "{tid}": "to" must be later than "from"')
+        start = max(0.0, s["from"] - (get("pre", 0.4) if with_audio else 0.0))
+        duration = max(SHORTEST, math.ceil(s["to"] + get("reserve", 1.5) - start - 1e-6))
+    if not SHORTEST <= duration <= LONGEST:
+        H.stop(f'take "{tid}" would be {duration:g} s long - Muse takes are {SHORTEST} to {LONGEST} s')
+    return start, int(duration)
+
+
+def build(w, tid):
+    """(CLI options, facts for the record, notes, prompt). Writes the prompt file, the piece of the vocal and - for a
+    continuation - the start frame. Costs nothing."""
+    s = w.take(tid)
+    for k in ("prompt",) if "slice" in s else ("from", "to", "prompt"):
+        if k not in s:
+            H.stop(f'take "{tid}": "{k}" is missing')
+    with_audio = s.get("audio", True)
+    vocals = w.dir / w.cfg.get("vocals", "")
+    if with_audio and not vocals.is_file():
+        H.stop(f'take "{tid}" sings, but "vocals" (the lead vocal alone) is missing in muse/takes.json')
+    start, duration = span(w, tid, s, with_audio)
+    end, sing = start + duration, float(s.get("sing", duration))
+    if with_audio and not 0 < sing <= duration:
+        H.stop(f'take "{tid}": "sing" must be between 0 and {duration}')
+    text = s["prompt"]
+    if text.endswith(".txt"):
+        if not (w.dir / text).is_file():
+            H.stop(f'take "{tid}": prompt file {text} not found')
+        text = (w.dir / text).read_text(encoding="utf-8")
+    text, extra, notes = song_marks(text.strip(), start), "", []
+    sheet = w.cfg.get("sheet")
+    if with_audio and sheet and "from" in s and "to" in s:
+        if not (w.dir / sheet).is_file():
+            H.stop(f'"sheet": {sheet} not found')
+        words = json.loads((w.dir / sheet).read_text(encoding="utf-8")).get("words", [])
+        before = [x for x in words if start - 0.05 <= x["t"] < s["from"] - 0.25]
+        after = [x for x in words if s["to"] - 0.05 <= x["t"] < start + sing - 0.15]
+        if before:
+            notes.append(f'the vocal starts inside the line before ("{" ".join(x["word"] for x in before)}"): '
+                         'smaller "pre", or name these words')
+        if after:
+            extra = (f"From {after[0]['t'] - start:.1f} s the same singer keeps singing, while the action simply "
+                     f'continues: "{" ".join(x["word"] for x in after)}"\n')
+    text = close_prompt(text, with_audio, extra)
+    images = [start_image(w, tid, s), *s.get("refs", [])]
+    if len(images) > MAX_IMAGES:
+        H.stop(f'take "{tid}": {len(images)} pictures, Muse takes {MAX_IMAGES}')
+    notes += prompt_notes(text, duration, with_audio, len(images))
+
+    pf, wav = w.sd / "prompts" / f"{tid}.json", w.sd / "audio" / f"{tid}.wav"
+    for d in (pf.parent, wav.parent, w.sd / "start", w.sd / "takes"):
+        d.mkdir(parents=True, exist_ok=True)
+    if "frame_of" in s:
+        src = w.dir / s["frame_of"]["take"]
+        if not src.is_file():
+            H.stop(f'take "{tid}": frame_of take {s["frame_of"]["take"]} not found')
+        H.ffmpeg("-ss", s["frame_of"]["at"], "-i", src, "-frames:v", "1", "-update", "1", w.dir / images[0])
+    for i in images:
+        if not (w.dir / i).is_file():
+            H.stop(f'take "{tid}": picture {i} not found')
+    pf.write_text(json.dumps(text, ensure_ascii=False), encoding="utf-8")     # a JSON string: the CLI reads @file as JSON
+    opts = [MODEL, "--prompt", f"@{w.rel(pf)}", "--duration", str(duration), "--aspect_ratio", w.cfg.get("aspect", "16:9")]
+    for i in images:
+        opts += ["--image-references", i]
+    if with_audio:
+        H.ffmpeg("-ss", f"{start:.3f}", "-t", f"{sing:.3f}", "-i", vocals, "-af",
+                 f"afade=t=in:d=0.02,afade=t=out:st={sing - 0.05:.3f}:d=0.05,apad=whole_dur={duration}", "-t", duration,
+                 "-ar", "48000", "-c:a", "pcm_s16le", wav)
+        opts += ["--audio-references", w.rel(wav)]
+    return opts, {"slice_from": round(start, 3), "slice_to": round(end, 3), "duration": duration,
+                  "audio": bool(with_audio), "image": images[0]}, notes, text
+
+
+def save_take(w, entry, url):
+    """Download into muse/takes and lay the song under it. A failure is recorded, never fatal: the take is paid."""
+    f = w.sd / "takes" / f"{entry['take']}_d{entry['n']}.mp4"
+    part = f.with_name(f.name + ".part")
+    try:
+        urllib.request.urlretrieve(url, part)
+        part.replace(f)
+    except OSError as e:
+        part.unlink(missing_ok=True)
+        entry["error"] = f"download failed: {e}"
+        return None
+    entry.pop("error", None)
+    entry["file"] = w.rel(f)
+    song = w.cfg.get("song")
+    if song and (w.dir / song).is_file():
+        out = f.with_name(f.stem + "_song.mp4")
+        H.ffmpeg("-i", f, "-ss", entry["slice_from"], "-t", entry["duration"], "-i", w.dir / song, "-map", "0:v",
+                 "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out)
+        entry["with_song"] = w.rel(out)
+    return f
+
+
+# ------------------------------------------------------------------ commands
+def cmd_cost(a):
+    w, total, unknown = Work(a.work), 0.0, 0
+    for tid in a.takes or sorted(w.takes):
+        opts, info, notes, _ = build(w, tid)
+        c, out = H.price(w.dir, opts)
+        print(f"{tid:8s} {info['duration']:2d} s  {'%g credits' % c if c is not None else 'no price: ' + out[-120:]}")
+        for n in notes:
+            print(f"         note: {n}")
+        total, unknown = total + (c or 0), unknown + (c is None)
+    print(f"total {total:g} credits" + (f", {unknown} take(s) without a price" if unknown else "") + " (720p; nothing was generated)")
+
+
+def cmd_make(a):
+    w = Work(a.work)
+    opts, info, notes, text = build(w, a.take)
+    c, _ = H.price(w.dir, opts)
+    n = 1 + max((r["n"] for r in w.log() if r.get("take") == a.take and r.get("kind") == "take"), default=0)
+    while (w.sd / "takes" / f"{a.take}_d{n}.mp4").exists():         # never over an older take
+        n += 1
+    print(f"take {a.take} number {n}: {info['duration']} s, song {info['slice_from']:g}-{info['slice_to']:g} s"
+          + ("" if info["audio"] else " (silent, no vocal is sent)"))
+    for x in notes:
+        print(f"   note: {x}")
+    if a.show_prompt or not a.send:
+        print("--- prompt ---\n" + text + "\n--------------")
+    if not H.release(a, c, f"take {a.take}"):
+        return 0
+    t0 = time.time()
+    status, job, url, err = H.create(w, opts, "40m")
+    entry = {"kind": "take", "take": a.take, "n": n, **info, "credits": c, "status": status, "job_id": job,
+             "seconds": round(time.time() - t0), "prompt": text, **({"error": err} if err else {})}
+    f = save_take(w, entry, url) if url else None
+    w.add(entry)
+    if status in H.REJECTED:
+        print(f'REJECTED: take {a.take} ended with status "{status}". The service gives no reason. Not retried and not '
+              "reworded: tell the user and let them decide.")
+        return H.EXIT_REJECTED
+    if url and not f:
+        H.stop(f"take {a.take} was made and paid, but {entry['error']}. Get it with: fetch {a.work} {a.take} {n}", 1)
+    if not f:
+        H.stop(f"take {a.take}: status {status}, no file. {err}\nIt may still be running and be charged: look at the "
+               "jobs on Higgsfield before sending it again.", 1)
+    print(f"{entry['file']}  ({status}, {c:g} credits)" + (f"\n{entry['with_song']}  (with the song)" if "with_song" in entry else ""))
+    print("Look at it before the next take (references/muse.md 'Checking a take'): is the face free, the gesture right, "
+          "the mouth in time (mouth.py), does it move (take_motion.py)? Then `keep`, or `keep --reject --note`.")
+    return 0
+
+
+def cmd_fetch(a):
+    w = Work(a.work)
+    rec = w.log()
+    r = next((r for r in rec if r.get("kind") == "take" and r["take"] == a.take and r["n"] == a.n), None)
+    if not r or not r.get("job_id"):
+        H.stop(f"no take {a.take} number {a.n} with a job id in muse/log.json")
+    if r.get("file") and (w.dir / r["file"]).exists():
+        print(f"{r['file']} is already there")
+        return 0
+    _, out = H.hf(w.dir, "generate", "get", r["job_id"], "--json")
+    status, _, url = H.job_result(out)
+    r["status"] = status or r["status"]
+    f = save_take(w, r, url) if url else None
+    w.save(rec)
+    if not f:
+        H.stop(f"status {status}, " + r.get("error", "no file yet"), 1)
+    print(r["file"])
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def add(name, run, *names):
+        p = sub.add_parser(name)
+        p.set_defaults(run=run)
+        for n in ("work", *names):
+            p.add_argument(n, type=int if n == "n" else str)
+        return p
+
+    add("cost", cmd_cost).add_argument("takes", nargs="*")
+    m = add("make", cmd_make, "take")
+    m.add_argument("--show-prompt", action="store_true")
+    H.paid(m)
+    add("fetch", cmd_fetch, "take", "n")
+    H.record_commands(sub, Work)
+    a = ap.parse_args()
+    return a.run(a) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

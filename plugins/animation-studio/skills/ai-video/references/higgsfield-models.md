@@ -1,7 +1,7 @@
 # Higgsfield: which model for what, media roles, workflows
 
 A lookup page for the hosted models on Higgsfield that this plugin does not drive with its own script yet.
-The sung takes have their own pages: `seedance.md`, `magi2.md`, `sung-takes.md`. Read this page when a film needs
+The sung takes have their own pages: `seedance.md`, `magi2.md`, `muse.md`, `sung-takes.md`. Read this page when a film needs
 something those do not cover: a location still, a character sheet, a sound effect, a 3D prop, a fix inside a
 finished take, another aspect ratio.
 
@@ -50,6 +50,7 @@ Trust `model list` over memory or this page: a model can be renamed or added. Se
 | a 3D prop or figure from pictures | `multi_image_to_3d`, `meshy_v7_1_multi_image_to_3d` | 20 / 39.25 per model | 1-4 views of the object -> GLB. Meshy 7.1: `enable_rigging` with `skeleton_template` `blender_rigify_basic` / `mixamo` / ..., `topology quad`, `target_polycount`, `enable_pbr`. Only for a real mesh; a picture that looks 3D is an image job |
 | a video in another model's look | `cinematic_studio_video_4_0` (Cinema Studio 4.0) | 35 per 5 s at 720p | modes `t2v` / `omni_reference` / `video_edit` / `video_extension`, camera, lens, light, genre and era presets, sound on by default. Not in `model list`, find it with `workflow get` |
 | reference video, edit, extend | `gemini_omni_flash_1_2` | 18 per 8 s at 720p | modes text-to-video / image-to-video / reference-to-video / edit / extend, up to 4k; 16:9 or 9:16 only |
+| a singer who dances and gestures to our vocal | `muse_video_2_0` | 8 per 8 s (720p only, 2026-12-26) | up to 20 images, 5 videos, 5 audio files; recipe: `muse.md` |
 | for comparison | `seedance_2_5` | 56 per 8 s at 720p | details, cashback and lip-sync limits: `seedance.md` |
 
 **Soul Cinema (`soul_cinematic`, 0.12 per image, 2026-12-23) and light:** say positively where the light comes from ("glowing
@@ -72,6 +73,7 @@ job without downloading it. The CLI refuses unknown roles before sending.
 | model | slots |
 |---|---|
 | `seedance_2_5` | `start_image`, `end_image`, `image_references`, `video_references`, `audio_references` (`--mode omni_reference`; `t2v` takes no media) |
+| `muse_video_2_0` | `image_references`, `video_references`, `audio_references`; no start slot, the prompt says "The clip opens directly on @Image1" |
 | `seedance_2_0` | `image`, `start_image`, `end_image`, `video`, `audio` (audio as a media role, no `--generate-audio`) |
 | `cinematic_studio_video_4_0` | `start_image`, `end_image` (omni_reference only), `image_references`, `video_references`, `audio_references` |
 | `gemini_omni_flash_1_2` | `start_image`, `end_image`, `image_references`, `video_references`; do not mix frame slots with reference slots |

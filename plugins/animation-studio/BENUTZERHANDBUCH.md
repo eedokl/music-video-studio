@@ -1272,6 +1272,9 @@ kennen sollten (jeweils nur nach Rückfrage):
   Zugangsdaten noch Kontostand. Startbild, Liedzeile und ein Stück der Gesangsspur verlassen den Rechner. Jeder
   Take ist zunächst ein Probelauf mit Preisangabe und wird erst nach Ihrer Freigabe erzeugt – immer einzeln.
   Lehnt der Dienst einen Take ab, meldet Claude das und fragt Sie, statt den Text selbst umzuformulieren.
+  Für gesungene Tanzszenen (Drehung, Schritte, eine Geste auf ein Wort) kommt dort auch **Muse Video 2** von Meta
+  infrage: 720p, im Dezember 2026 rund 1 Credit pro Sekunde. Claude schreibt den Prompt, zeigt ihn mit dem Preis und
+  erzeugt nach Ihrem Ja einen Take. Bisher ist das an einer einzigen Einstellung erprobt.
 - **ElevenLabs** (Stimmen, Musik, Geräusche) und **MiniMax Hailuo** (Cloud-Video) sind optional. Der Schlüssel kommt
   nur aus einer Umgebungsvariable, wird nie gespeichert oder angezeigt; Texte bzw. Bilder verlassen dann den
   Rechner, und es kostet Geld. MiniMax läuft standardmäßig nur als Probelauf.

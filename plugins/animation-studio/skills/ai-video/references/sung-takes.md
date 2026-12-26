@@ -15,9 +15,11 @@ model behaviour are of 2026-12 and change; run `generate cost` before a batch.
 | one sung line, calm, close | **Wan 3.0** | best picture and camera, natural mouth, copies our vocal 1:1 |
 | two sung lines, or the person moves | **Happy Wan** | steady offset over both lines; the mouth is a little overdone |
 | held notes, legato, chorus with choir | **Seedance 2.5 with the black-video trick** | the entry is always right; 480p, dearer |
+| dance, a full turn, a gesture while singing, living surroundings | **Muse Video 2** (pilot only: one shot, four takes) | in time over two lines, cheapest per second, 720p: `muse.md` |
 | walking, entrances, exits, the ending, no singing | **MAGI-2**, silent | it sings a given vocal again and early: never for lip sync |
 
-This split is the user's choice after three A/B tests on real shots; it is one film, not a benchmark.
+This split is the user's choice after three A/B tests on real shots; it is one film, not a benchmark. The Muse row
+came later (2026-12-26) from another film and was not compared with Wan, Happy Wan or Seedance on the same shot.
 
 - **Wan 3.0** ran away in the second line of two-line takes (0.6-0.7 s early, twice) and was even on one line.
   A fixed offset does not repair that. Give it one line.

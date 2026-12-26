@@ -19,13 +19,16 @@ with open(os.environ["FAKE_HF_LOG"], "a", encoding="utf-8") as f:
 model = a[2]
 opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
 if a[:2] == ["generate", "cost"]:
-    n = {"seedance_2_5": 3 * int(opt("--duration", 0)), "seedance_2_0_mini": 2}.get(model, 1.2)
+    n = {"seedance_2_5": 3 * int(opt("--duration", 0)), "seedance_2_0_mini": 2,
+         "muse_video_2_0": int(opt("--duration", 0))}.get(model, 1.2)
     print(f"Estimated cost: {n:g} credits")
+elif a[:2] == ["generate", "get"]:
+    print(json.dumps({"id": a[2], "status": "completed", "result_url": Path(os.environ["FAKE_HF_CLIP"]).resolve().as_uri()}))
 elif a[:2] == ["generate", "create"]:
     status = os.environ.get("FAKE_HF_STATUS", "completed")
     job = {"id": f"job-{sum(1 for _ in open(os.environ['FAKE_HF_LOG'], encoding='utf-8'))}", "status": status}
     if status == "completed":
-        job["result_url"] = Path(os.environ["FAKE_HF_CLIP"]).resolve().as_uri()
+        job["result_url"] = os.environ.get("FAKE_HF_URL") or Path(os.environ["FAKE_HF_CLIP"]).resolve().as_uri()
     print(json.dumps([job], indent=1))
 else:
     sys.exit(2)

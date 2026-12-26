@@ -127,6 +127,9 @@ come 0.2-0.6 s early or late, and long held words and pauses are sung too fast.
   slow-downs, seam reports) instead of `render_shots.py`; upscale only the takes the cut uses
   (`seedance.py upscale`, again with a release).
 - Read ai-video `references/seedance.md` before the first take: costs, lip-sync limits, prompt traps.
+- For a sung shot that lives from dance (a full turn, steps, a gesture on a word) offer Muse Video 2 as well: paid,
+  same release per take, `"${CLAUDE_PLUGIN_ROOT}/skills/ai-video/scripts/muse.py"`, prompt template and limits in ai-video
+  `references/muse.md`. It is no `"engine"` of this skill: write `muse/takes.json` by hand.
 
 Why S2V by default for held notes: in the Europe 2031 studio film (same rule) V3 kept S2V in 5 of 6 such shots
 (lip scores 0.63 / 0.53 / 0.40 / 0.39; one with ~0 was still chosen for its expression, one switched to LTX); in the

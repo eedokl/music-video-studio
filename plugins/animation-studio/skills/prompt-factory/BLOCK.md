@@ -69,6 +69,8 @@ Prompts by hand - a free Seedance scene, a multi-shot sequence without singing, 
 references (STAGE/SHOT template, reference tags, `() <> {} []` audio notation, checklist):
 `references/seedance-prompting.md`. Seedance 2.6 by hand (plain prose with time anchors, two example prompts):
 `references/seedance-2-6-prose.md`. For sung takes in a film the `seedance` dialect above wins.
+Muse Video 2 has no dialect here: write its prompt by hand with the template in ai-video `references/muse.md`
+(`muse.py cost` notes the known traps).
 
 ## Libraries
 
