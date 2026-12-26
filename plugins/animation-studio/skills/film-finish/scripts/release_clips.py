@@ -39,7 +39,9 @@ Spec (paths relative to the spec file; times in film seconds):
 }
 Per clip also: "hook_seconds" (vertical, default 3.2), "hook_y" (px of a 1920 frame, default 170 - set it lower when
 a head stands high), "end" (lines; default vertical ["Full music video:", "*<film title>*"] with "title" from the
-spec, square ["Full video:", "*link in the comments*"]), "end_seconds" (default 2.6).
+spec, square ["Full video:", "*link in the comments*"]), "end_seconds" (default 2.6), "card_y" (vertical: px of a 1920 frame for the cards, default 150 / 420 under the
+hook - set it to about 1000 when close-ups put the eyes where the card would sit; a tall card is lifted to stay above
+the sung line).
 
 Output: <out_dir>/short_<name>.mp4 (1080x1920) or square_<name>.mp4 (1080x1080), H.264 CRF 18 + AAC 192k; an
 existing file is kept and the new one gets _v2, _v3 ...; --sheet writes a contact sheet beside each clip. Notes are
@@ -222,7 +224,7 @@ def build(name, c, spec, base, out_dir, layers, accent, heavy, sheet):
             if hook_im is not None and rel < hook_s:
                 im.alpha_composite(RT.with_alpha(hook_im, min(1.0, (hook_s - rel) / 0.3)), (0, int(c.get("hook_y", 170))))
             if card is not None:
-                im.alpha_composite(RT.with_alpha(card, al_c), ((OW - card.width) // 2, 150 if rel >= hook_s else 420))
+                im.alpha_composite(RT.with_alpha(card, al_c), ((OW - card.width) // 2, min(int(c["card_y"]), 1370 - card.height) if "card_y" in c else 150 if rel >= hook_s else 420))
             if ly is not None and not ending:
                 im.alpha_composite(RT.with_alpha(ly, al_l), (0, 1390))
             if ending:
