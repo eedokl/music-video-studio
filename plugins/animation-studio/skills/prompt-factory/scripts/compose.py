@@ -160,6 +160,9 @@ def named_shot(c):
     if not sid:
         return None
     shot = camera_shots.shots().get(sid)
+    if sid in camera_shots.edits():
+        raise SystemExit(f"shot {c['sid']}: {sid} is made in the edit from several takes - plan each take as its own shot "
+                         f"(camera_shots.py show {sid})")
     if not shot:
         raise SystemExit(f"shot {c['sid']}: no camera shot {sid!r} (camera_shots.py list)")
     if shot["result"] == "fails":

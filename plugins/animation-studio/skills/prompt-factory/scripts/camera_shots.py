@@ -11,6 +11,8 @@
 
 In a shot plan: "camera_shot": "<id>" (+ "camera_slots": {"NAME": "..."} for the shots that ask for them); compose.py
 then writes the framing and the camera of the H3 prompt. Which one to choose: references/camera-toolbox.md.
+"edits" in the same file = effects cut together from several takes (split screens): listed and shown here, never a
+"camera_shot" of one take.
 Example clips: config key camera_examples = folder with <id>.mp4 or <id>_*.mp4 (optional).
 """
 import argparse
@@ -33,6 +35,10 @@ def load():
 
 def shots():
     return {s["id"]: s for s in load()["shots"]}
+
+
+def edits():
+    return {e["id"]: e for e in load().get("edits", [])}
 
 
 def pick(value, size):
@@ -74,10 +80,18 @@ def main():
     p.add_argument("id")
     a = ap.parse_args()
     data, all_shots = load(), shots()
+    if a.cmd == "show" and a.id in edits():
+        e = edits()[a.id]
+        print(f"{e['id']} - {e['name']}: {e['what']}\nmade in the edit from {e['takes']} takes; use: {e['level']} "
+              f"({data['levels'][e['level']]}); {e['seconds']:g} s\n")
+        for i, step in enumerate(e["how"], 1):
+            print(f"{i}. {step}")
+        print(f"\nnote: {e['note']}")
+        return
     if a.cmd == "show":
         s = all_shots.get(a.id)
         if not s:
-            sys.exit(f"no camera shot {a.id!r}; known: {', '.join(all_shots)}")
+            sys.exit(f"no camera shot {a.id!r}; known: {', '.join([*all_shots, *edits()])}")
         print(f"{s['id']} - {s['name']}: {s['what']}\nresult: {s['result']} ({data['results'][s['result']]})\n"
               f"use: {s['level']} ({data['levels'][s['level']]}); sung: {data['sung'][s['sung']]}; {s['seconds']:g} s")
         for k in ("framing", "text"):
@@ -99,6 +113,11 @@ def main():
         print(f"\n{need} - {label}")
         for s in rows:
             print(f"  {s['id']:17s} {s['result']:11s} {s['level']:9s} {s['seconds']:g} s  {s['what']}")
+    rows = [e for e in edits().values() if not a.need or a.need in e["needs"]]
+    if rows and not a.sung:
+        print("\nmade in the edit from several takes (no camera_shot)")
+        for e in rows:
+            print(f"  {e['id']:24s} {e['takes']} takes  {e['level']:9s} {e['seconds']:g} s  {e['what']}")
     bad = [s["id"] for s in all_shots.values() if s["result"] == "fails"]
     print(f"\nnot usable: {', '.join(bad)}\n'works' = one take each, silent. show <id> for the wording and the limits.")
 

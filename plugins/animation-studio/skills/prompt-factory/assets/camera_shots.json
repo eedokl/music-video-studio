@@ -596,5 +596,47 @@
    "text": "",
    "note": "DO NOT USE: she shrank to half her size while the towers grew, it reads as a plain pull-back. One take, original wording, not refined. Take dolly-zoom."
   }
+ ],
+ "edits": [
+  {
+   "id": "split-panels-stop",
+   "name": "sliding split screen, everybody stops (Ocean's Eleven)",
+   "needs": [
+    "shock",
+    "change"
+   ],
+   "level": "rare",
+   "takes": 3,
+   "seconds": 5.1,
+   "what": "a full picture shrinks into a tall panel, two more slide in, then all action stops at one moment",
+   "how": [
+    "Three silent takes: the main action (she walks at the camera, dancers behind her) and two reactions (laughing couples). In each take the action stops part-way: the dance halts, the laughter drops.",
+    "Start with the main take full frame for about 1.3 s, long enough to read it.",
+    "On a beat it narrows to a tall panel on the left (742 of 1920 px) while panel 2 slides in from the right; panel 3 rises from below 0.23 s later. Slide 0.34 s, fast then easing out; 14 px black gaps.",
+    "Find the moment of the stop in every take and shift the takes so that all stops fall on the same film time, here about 0.7 s after the last panel starts to move.",
+    "Hold the stillness for the rest of the line, then a hard cut. The takes keep running: people stand still, the picture is not frozen."
+   ],
+   "note": "Taken into 'One More Minute' at 2:12 on the line 'You all went quiet'. Crop the tall panel around the figure, not around the picture centre. Reactions need faces large enough for a panel of about 1160 x 530 px."
+  },
+  {
+   "id": "two-windows-same-moment",
+   "name": "two windows, front and behind",
+   "needs": [
+    "reveal",
+    "funny"
+   ],
+   "level": "rare",
+   "takes": 2,
+   "seconds": 2.9,
+   "what": "left what she shows, right what she hides, at the same instant",
+   "how": [
+    "Two takes of the same moment, place, light and clothes: from the front (hand on the heart) and from behind (crossed fingers, the other person in view). Here both were sung takes on the same vocal window, so the lips agree.",
+    "Both windows stand from the first frame: a short shot has no time for windows opening one by one.",
+    "One third for the front, two thirds for the view from behind that carries the joke (628 and 1268 of 1920 px, 8 px gap and edge).",
+    "Same take second in both windows at every frame. The lyric line goes smaller under the singing window, not across the gap.",
+    "Pay it off with a full-frame shot, here a grin over the shoulder."
+   ],
+   "note": "Taken into 'One More Minute' at 1:57. Equal halves were tried and lost to 1/3 + 2/3; a third window with another place was dropped."
+  }
  ]
 }

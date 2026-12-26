@@ -38,6 +38,19 @@ uv run camera_shots.py show snorricam        # wording, slots, limits
 
 `dolly-zoom-telephoto` (background comes closer) failed: do not use.
 
+## Made in the edit from several takes
+
+Not a camera of one take: plan every window as its own shot, put them together in the cut (`camera_shots.py show <id>`
+has the steps and sizes). Never a `"camera_shot"`; `compose.py` stops on it. Each at most once in a film.
+
+| Effect | The moment needs | Takes | What it does |
+|---|---|---|---|
+| `split-panels-stop` | a shock that hits everybody | 3 | the full picture shrinks to a tall panel on a beat, two reactions slide in, then the action in all three stops at the same moment (as in "Ocean's Eleven") |
+| `two-windows-same-moment` | a secret, a joke | 2 | left what she shows (hand on the heart), right what she hides (crossed fingers), both from the first frame, 1/3 + 2/3 |
+
+Both were taken into a finished film (2026-12-26). `split-screen` above is the other way: H3 draws three panels in one
+take, without control over the sync. When the moment counts, use separate takes.
+
 ## How sure we are
 
 - **"Works" means one take**, silent, on Claudia, PRISM build at 1344x768. A new place or figure needs a pilot.

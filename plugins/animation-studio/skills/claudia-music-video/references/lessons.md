@@ -646,3 +646,33 @@ final without the standard look (user choice). What the user sent back and what 
 - A probe the user liked but did not cut in (the world falling apart behind her) made the best Short and a thumbnail: `release_clips.py` `"source"`, `"frame": "full"` (the face window cut the edges away).
 - The end of the song stopped dead under the end card: `film-finish/scripts/ring_out.py` (first try had a second attack - hand over inside the held chord).
 - The most frequent comment is "what tools?" - answer with the method (vocal stem as audio input, longer takes cut from the middle, chained long shots, frame checks), not model names.
+
+## A follow-up film, reviewed and rebuilt ("One More Minute", 2026-12-26: 3:56)
+
+The answer film to "After the Wedding": local H3 takes, lyrics, cards and split screens in code, final without the
+standard look (user choice). The upscaled version was reviewed critically, five findings were settled with the user, and
+the final was built once.
+
+- **Settle review findings one at a time, with samples, before touching the film.** Per finding: now | proposal side by
+  side, only the seconds concerned. The user kept what worked, refused several proposals and had the better idea
+  twice (two windows instead of three; "+ 1 human" on the sign). Then one left/right reel of all accepted changes,
+  his go, one build.
+- **Compare the new version with the last one frame by frame** (PSNR per frame, without the lyric strip). Differences
+  may only appear at the planned times. It also found a fault nobody had seen: next line.
+- **Overlays follow frame numbers, not time stamps.** The lyric layer is rendered in parallel pieces; in one piece the
+  beat pulse of the line ran one frame off, because picture and text were matched by time stamp after a seek. Set both
+  inputs to `settb=1/24,setpts=N`, seek to `(frame - 0.1) / 24`, and check one beat jump in every piece.
+- **Fact cards: few words, small source line stays.** Long cards were not read; the source line may stay on every card,
+  it is small and does not compete. A card that feels rushed may run on into the next shot.
+- **One idea per board.** A game board with ring, kisses and jealousy was on screen too briefly to be understood; only the
+  jealousy bar stayed. A set-up like this needs its pay-off: the bar comes back and empties a minute later
+  ("No longer forgotten").
+- **Say the premise in the first ten seconds.** Newcomers did not know who marries whom; one sign under the title
+  ("A wedding of 17 AI agents + 1 human") was enough, name tags on the figures were refused.
+- **A cut closer to the same face needs a reason.** Jump-ins inside a sung take only "for the rhythm" were questioned and
+  dropped; a slow push-in plus one view from another side was taken.
+- **Unused silent moments of old takes** (a turn, a lean back) make good inserts. Takes sung to another version of the
+  song fit only where the mouth is closed, small or turned away.
+- **"Never waves" made him wave**: naming the gesture calls it. "Like a stone statue" fixed it (same trap as rule `negated-prop`).
+- **Split screens:** steps and sizes in the camera toolbox (`split-panels-stop`, `two-windows-same-moment`).
+- Checked by stills, strips and measurements, not watched running, and said so at delivery.

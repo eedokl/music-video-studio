@@ -121,6 +121,9 @@ def run_cameras(ctx):
     page = (CAMERAS.parent.parent / "references" / "camera-toolbox.md").read_text(encoding="utf-8")
     gone = [s["id"] for s in data["shots"] if s["id"] not in page]
     expect(not gone, f"camera-toolbox.md leaves out {gone}")
+    for e in data["edits"]:
+        expect(e["id"] in r.stdout and e["id"] in page, f"{e['id']} is missing in list or camera-toolbox.md")
+        expect("made in the edit" in ctx.uv(CAMERAS, "show", e["id"], env=env).stdout, f"show {e['id']}")
     base = {"name": "camera test", "language": "en", "lead": "ann", "takes": "long", "characters": {
         "ann": {"pronoun": "she", "full": "a tall woman with short red hair", "far": "a tall woman", "wardrobe": "a blue coat",
                 "refs": ["refs/ann.png"]},
@@ -152,7 +155,7 @@ def run_cameras(ctx):
     expect("head and shoulders stay pinned" in r.stdout and "shoes-outside-the-frame" in r.stdout,
            f"close dolly zoom with boots:\n{r.stdout}")
     for name, kw, word in (("gap", {"sid": "dolly-zoom"}, "BACKGROUND"), ("fail", {"sid": "dolly-zoom-telephoto"}, "DO NOT USE"),
-                           ("typo", {"sid": "dolly-zom"}, "no camera shot"), ("solo", {"sid": "rack-focus",
+                           ("typo", {"sid": "dolly-zom"}, "no camera shot"), ("edit", {"sid": "split-panels-stop"}, "made in the edit"), ("solo", {"sid": "rack-focus",
                             "camera_slots": {"FAR_ACTION": "reads"}}, "2 people")):
         write_json(ctx.dir / name / "project.json", {**base, "sections": [shot(1, **kw)]})
         r = ctx.uv(COMPOSE, ctx.dir / name / "project.json", env=env, check=False)
@@ -165,7 +168,7 @@ def run_cameras(ctx):
     r = ctx.uv(FACTORY, "lint", ctx.dir / "much" / "project.json", env=env, check=False)
     for word in ("snorricam 3 times", "4 of 7 shots have a striking camera", "waist-up", "not tested with singing"):
         expect(word in r.stdout, f"lint must report {word!r}:\n{r.stdout}")
-    ctx.note("camera toolbox: 29 recipes compose without a gap, 4 bad plans stop, overuse / singing / size are reported")
+    ctx.note("camera toolbox: 29 recipes compose without a gap, 5 bad plans stop, overuse / singing / size are reported")
 
 
 TESTS = [Test("prompt-factory-cameras", run_cameras, about="camera_shots.py, \"camera_shot\" in compose.py, camera rules"),
