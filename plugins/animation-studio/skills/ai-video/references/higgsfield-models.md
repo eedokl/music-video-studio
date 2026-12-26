@@ -52,6 +52,10 @@ Trust `model list` over memory or this page: a model can be renamed or added. Se
 | reference video, edit, extend | `gemini_omni_flash_1_2` | 18 per 8 s at 720p | modes text-to-video / image-to-video / reference-to-video / edit / extend, up to 4k; 16:9 or 9:16 only |
 | for comparison | `seedance_2_5` | 56 per 8 s at 720p | details, cashback and lip-sync limits: `seedance.md` |
 
+**Soul Cinema (`soul_cinematic`, 0.12 per image, 2026-12-23) and light:** say positively where the light comes from ("glowing
+in warm gold light") and ask for symmetry where the place has it. Long lists of what stays dark made the picture black
+(one concert hall).
+
 Other ids in the list, not profiled here: `kling3_0`, `kling3_0_motion_control`, `veo3_1`, `minimax_h3`,
 `minimax_h3_max`, `happy_horse_video`, `happy_wan_prime`, `wan3_0_prime`, `grok_video_v15_lite`, `seedance_2_0`
 (the only Seedance with 4K), `minimax_h3_image`, `image_decompose`. Run `model get` before the first job with one.

@@ -678,3 +678,24 @@ the final was built once.
   stayed where they were from the air, from above and from the floor (ai-video `references/blender-set.md`).
 - **Split screens:** steps and sizes in the camera toolbox (`split-panels-stop`, `two-windows-same-moment`).
 - Checked by stills, strips and measurements, not watched running, and said so at delivery.
+
+## One song, two films: an orchestra and a cartoon ("Stundenblume", 2026-12-23: 3:17, 42 and 47 shots)
+
+The same song first as a concert film with orchestra, then as a funny 3D-look animated film. Start images Soul Cinema +
+Seedream, all takes local H3 PRISM dev at 1344x768. State: orchestra rough cut v2 with the user's notes worked in; the
+cartoon rough cut v1 was left as it is. One film each, so read these as findings, not as measured rules. The H3 findings
+(dark places, microphone, late gags, animal groups, lips of cartoon figures) are in ai-video
+`references/h3-start-image.md`, "What goes wrong".
+
+- **Settle who sings, line by line, before casting.** The first table gave the woman a whole verse that a man sings;
+  four shots were recast. The pitch of the lead stem finds such a verse, but with two voices an octave apart it was
+  wrong or undecided: **the user's ear decides**. Show the table with times and ask about the doubtful lines.
+- **Who plays large in the picture must be heard.** Measure the instrument stems for the window of every instrument shot
+  first. A piano close-up stood where no piano plays; the user heard it at once, violins replaced it.
+- **A listening singer does not stand at the microphone beside the one who sings.** Her lips stayed open in two seeds,
+  even from a start image with a closed mouth. The shot was made with the singer alone.
+- **Check the state of a key prop across all start images** in one row, in film order: colour, open or closed, glowing or
+  not. The stolen flower was grey in one scene and golden again in the next; found only in the finished cut.
+- **Make several views of a place before the start images.** More than 20 scenes had the same look at the clock tower;
+  three more views (gate, row of houses, square with fountain) and 13 new start images came afterwards and cost credits.
+- Not checked: neither film was watched running with sound by the assistant; robot and hamster lips only on strips.

@@ -389,6 +389,17 @@ measurement was run on these takes.
   description now says what the ears can never do, and the take says "his hanging ears swinging with the movement"
   (rule `ears-move`). The same start image gave a small short-haired dog on a table until the image prompt said how
   big he is and where he stands.
+- **Reference mode rebuilds a dark place.** With a dark or narrow background in the start image, reference mode kept the
+  face slightly better but invented another concert hall (6 of 42 shots, 2026-12). Start-image mode held hall, light and
+  microphone, and the lips followed as well. Dark set: start-image mode; reference mode where the face matters more.
+- **A microphone that is not in the prompt disappears** (two takes). If the start image shows one and it should stay,
+  name it and its place in the take prompt.
+- **The point of a silent take often comes only after second 4.** Render silent takes about 2 s longer than their place
+  and move the window in the edit. Sung takes are never moved.
+- **Several different animals in the foreground merge** into mixed creatures (rabbit ears plus a beak). Name few animals,
+  each with its own place, and check a strip.
+- **Cartoon figures, a robot and a hamster can sing in start-image mode** (47-shot animated film, 2026-12). `mouth.py`
+  finds no face on them: judge the lips on a strip with a frame every 0.2 s against the words, and say that it was by eye.
 - A later part repeats the action (above).
 - Small bright coloured things bleach during the take: an orange hair clip turned white from about 3 s on, a mug
   likewise (2026-12-15). Cut before it, or keep such a detail out of the light.
