@@ -674,5 +674,7 @@ the final was built once.
 - **Unused silent moments of old takes** (a turn, a lean back) make good inserts. Takes sung to another version of the
   song fit only where the mouth is closed, small or turned away.
 - **"Never waves" made him wave**: naming the gesture calls it. "Like a stone statue" fixed it (same trap as rule `negated-prop`).
+- **The wedding place was built once in Blender** and every view turned into a photograph: columns, stair and lanterns
+  stayed where they were from the air, from above and from the floor (ai-video `references/blender-set.md`).
 - **Split screens:** steps and sizes in the camera toolbox (`split-panels-stop`, `two-windows-same-moment`).
 - Checked by stills, strips and measurements, not watched running, and said so at delivery.

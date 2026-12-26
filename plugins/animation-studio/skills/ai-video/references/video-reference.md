@@ -52,6 +52,7 @@ it. Not tried: a dance, hands on objects, steps on the beat of a song.
    Qwen-Image-Edit 2511 turn it into a photo ("keep the pose, the camera and every column exactly where they are").
    About 20 s; pose and columns stayed almost exactly in place, 4 of 4 variants could be used. A finished render works
    just as well. Lay it over the clay frame before the take: what is off here is off in the whole take.
+   For a place that carries many shots, model it once and take all start images from it: `blender-set.md`.
 4. **Prompt** (below), then `video_ref.py <folder> --start start.png --prompt p.txt -o take.mp4 --dry-run`, then for real.
 5. **Check**: `take_check.py`, `take_motion.py`; with a figure `pose_match.py take.mp4 --ref clay.mp4`.
 

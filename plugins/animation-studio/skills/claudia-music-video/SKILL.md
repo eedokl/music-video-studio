@@ -50,6 +50,8 @@ line on the beat, techniques `lipsync` / `broll` / `claudia_moving`, framings an
 
 **Cameras:** read `${CLAUDE_PLUGIN_ROOT}/skills/prompt-factory/references/camera-toolbox.md` before you write the brief - 30 named shots sorted by what a moment needs, with how sure each one is. Choose the few striking ones with a reason, everyday moves for the rest, and show the user moment, camera, reason. Tested wording exists for `h3` shots (`"camera_shot"`); none was tested with singing.
 
+**One place in many shots:** when the film stays in one place and shows it from several sides, model it once in Blender before the first start image - `${CLAUDE_PLUGIN_ROOT}/skills/ai-video/references/blender-set.md` says when it pays and how the renders become photographs.
+
 **A second language on the finished film** (the same picture, the song in another language): read `${CLAUDE_PLUGIN_ROOT}/skills/film-finish/references/second-language.md` first - lyrics written for the mouths, drift measured before anything is built, spoken shots and written text handled separately, the result built as a patch of the finished film.
 
 **Another lead or a second character** (the film stays in Claudia's photographic style, with someone else in it):
