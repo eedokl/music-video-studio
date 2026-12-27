@@ -115,6 +115,12 @@ at 110-190 px. Rendered again with `minimax_ref.py` (ref 1 = the start image at 
 close face) they measured up to 0.43, and in "Schrei den Regen an" a wide shot went from 0.16 to 0.45. For a character
 who comes back across a film, use the reference mode (`h3-ref2va.md`) and measure with `face_id.py`.
 
+**Small face in the start image: go to reference mode straight away.** In a film with real people (52 shots, 2026-12)
+two sung shots had faces of 44 and 48 px at 1344 in the start image. The camera came closer during the take, and both
+start-image takes showed a stranger (at most 0.33 and 0.29 against the figure's reference). The same shots with
+`minimax_ref.py` (ref 1 = the start image, then close pictures of the face) reached 0.65 and 0.79 once the face was
+near; while it is tiny it stays vague in both modes. A second seed in start-image mode is not worth the time there.
+
 **The face pass needs to know whose face.** With several people in the picture it used to take the face nearest the
 middle; in "Nachtschicht im Spiegel" about 10 of 33 takes got the pass on an extra or a colleague. `face_pass.py fix`
 now runs a lead check first (`face_pass.py who` runs it alone over a batch, CPU): the tracked face is compared with
@@ -371,6 +377,23 @@ measurement was run on these takes.
 
 ## What goes wrong
 
+- **A head turned into profile gets an invented nose.** Real people whose references show only the front and
+  three-quarter view came out with a nose far too big as soon as the head turned (two shots of one film, 2026-12;
+  start-image and reference mode). "Only her eyes glance to the side" made the whole head turn. The take that held had
+  no side glance in its text at all and said that the face stays frontal and the nose points straight at the camera;
+  its seed was new as well, so how much the sentence alone does is not known. If the story needs the turn, give the
+  real profile as a reference and look at that second enlarged. A quick look down is less risky than a turn.
+- **Five sample pictures miss a turn of half a second.** The face measurement on five frames looked fine and the take was
+  passed on with the big nose in it. Check every take that shows a face with
+  `take_check.py <take> --head --strip <folder> --from <s> --to <s>` over the part the cut uses: 16 pictures and the
+  turn of the head 8 times per second.
+- **What the start image does not show is invented.** A figure in long gloves reached into the picture with a hand that
+  was outside the start image - it came bare. Everything that enters later (hand, sleeve, glove, shoes, a second
+  person's face) needs its own sentence: what it wears, or that the person stays seen from behind.
+- **Levelling the brightness of a take can break it.** H3 takes often begin with a jump in brightness, and a curve that
+  pulls the first second to the rest repairs that. Used on every take of a film it spoiled five of them: a burnt-out
+  face, reddish skin, a black dog turned violet. Compare raw and levelled side by side for every take, keep the raw one
+  when in doubt, and leave it off where the light is meant to change (a lamp comes on, someone steps into the light).
 - The mouth opens very wide on stressed syllables in close shots, as H3 does.
 - Fine details are weaker than the hosted take's (small props, hands, a display's content).
 - One ending drew things the start image does not have: a tripod at the roof edge and a stranger in a doorway. One

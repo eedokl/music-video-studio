@@ -9,6 +9,12 @@ soft stretches, blown or sunk exposure, silence and clipped sound.
 
   uv run take_check.py <take.mp4 | folder> [...] [--cuts-ok] [--json out.json]
   uv run take_check.py film.mp4 --film            a finished film: cuts are wanted, black may open and close it
+  uv run take_check.py <take.mp4> --head --strip strips [--from 0.5 --to 4.2]     every take that shows a face
+
+--head    where the head turns away or the face is lost (head_turn.py, MediaPipe on the CPU, own uv environment;
+          needs the config key face_landmarker). Notes only: a turn can be wanted.
+--strip   a folder: <take>_strip.jpg with 16 pictures spread over the whole length, for the eye
+--from/--to   the part the cut uses, for --head and --strip; the other checks always read the whole take
 
 take_motion.py asks "does it move enough?", this script asks "is something broken?". Both run on the pilot take.
 
@@ -33,12 +39,14 @@ Verdict: FAULT (freeze inside the take, black, cut) -> exit code 2; "note" (ever
 (a title card that stands on purpose is still listed - the list is for reading, the exit code stays 0 for notes).
 
 The numbers are thresholds on measured values, no model looks at the picture: a take can pass here and still show
-a sixth finger. The strip (sheets.py --frames 6) stays the last word.
+a sixth finger. The dense strip (--strip) stays the last word: five or six
+pictures are too few, a head turned into profile (with an invented nose) lay between them and was missed.
 """
 import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -247,29 +255,67 @@ def check(path, film=False, cuts_ok=False):
     return r
 
 
+def strip(path, folder, start, end):
+    """16 pictures from start to end, evenly spread, 4 x 4, read from left to right -> the file."""
+    out = Path(folder) / f"{Path(path).stem}_strip.jpg"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([ffmpeg(), "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(path),
+                    "-vf", f"fps={16 / (end - start):.5f}:round=up,scale=560:-2,tile=4x4", "-frames:v", "1", "-q:v", "3", str(out)], check=True)
+    return out
+
+
+def heads(files, start, end):
+    """{file: {"notes", "yaw_max", ...}} from head_turn.py, which needs MediaPipe and so runs in its own environment."""
+    with tempfile.TemporaryDirectory() as d:
+        js = Path(d) / "head.json"
+        cmd = ["uv", "run", str(Path(__file__).resolve().parent / "head_turn.py"), *map(str, files), "--from", str(start), "--json", str(js)]
+        r = subprocess.run(cmd + (["--to", str(end)] if end is not None else []), capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode or not js.exists():
+            sys.exit("head_turn.py failed:\n" + (r.stderr or r.stdout)[-1500:])
+        return json.loads(js.read_text(encoding="utf-8"))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("inputs", nargs="+")
     ap.add_argument("--film", action="store_true", help="a finished film instead of single takes")
     ap.add_argument("--cuts-ok", action="store_true", help="multi-shot takes: a cut is a note, not a fault")
+    ap.add_argument("--head", action="store_true", help="also report where the head turns away (MediaPipe)")
+    ap.add_argument("--strip", metavar="FOLDER", help="also write a strip of 16 pictures per take")
+    ap.add_argument("--from", dest="start", type=float, default=0.0, help="--head / --strip: first second the cut uses")
+    ap.add_argument("--to", dest="end", type=float, help="--head / --strip: last second the cut uses")
     ap.add_argument("--json")
     a = ap.parse_args()
+    if a.end is not None and a.end <= a.start:
+        ap.error("--to must lie after --from")
     files = []
     for x in a.inputs:
         p = Path(x)
         files += sorted(q for q in p.iterdir() if q.suffix.lower() in VIDEO) if p.is_dir() else [p]
     out, bad = {}, 0
+    real = [f for f in files if f.exists()]
+    turned = heads(real, a.start, a.end) if a.head and real else {}
     for f in files:
         r = check(f, a.film, a.cuts_ok) if f.exists() else None
         if r is None:
             print(f"{f.name:<28} unreadable")
             continue
         out[str(f)] = r
+        if str(f) in turned:
+            h = r["head"] = {k: v for k, v in turned[str(f)].items() if k not in ("notes", "readings")}
+            h["notes"] = turned[str(f)]["notes"]
+            r["notes"] += h["notes"]
+            r["verdict"] = "note" if r["verdict"] == "ok" and r["notes"] else r["verdict"]
         bad += r["verdict"] == "FAULT"
         snd = f"sound {r['sound']['level_db']} dB" if r["sound"] else "no sound"
         print(f"{f.name:<28} {r['verdict']:<5} {r['seconds']:>6} s  sharp {r['sharpness']:>6}  level {r['level']:>5}  {snd}")
         for x in r["faults"] + r["notes"]:
             print(f"{'':<28}   {x}")
+        if a.strip:
+            end = min(a.end or r["seconds"], r["seconds"])
+            if end > a.start:
+                r["strip"] = str(strip(f, a.strip, a.start, end))
+                print(f"{'':<28}   strip: {r['strip']}")
     if a.json:
         Path(a.json).write_text(json.dumps(out, indent=1), encoding="utf-8")
     if bad:

@@ -214,6 +214,8 @@ The plan script of that film, as a worked example: `scenes/too_much_video/pipeli
 
 ## What goes wrong
 
+- Reference mode does not protect against an invented profile: a "glance to the side" turned the head and the nose grew.
+  Details, the wording that held and the dense check (`take_check.py --head --strip`): `h3-start-image.md` "What goes wrong".
 - Wide rows lose small canon details: three of four copies had the headset boom on the wrong or on both cheeks and
   the hair streak faded. Close-ups hold them. Check every take with a face strip; plan canon-critical lines as solos.
 - A reference picture carries its own details into the shot (a clip drawn too far forward stays there).
