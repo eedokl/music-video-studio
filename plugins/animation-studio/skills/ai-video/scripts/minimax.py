@@ -275,8 +275,9 @@ def upscaler(choice=None):
 
 
 def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=None, suffix=None, sound=False,
-             spark=None, native_upscaler=None, sol_vae=None, lock=False):
-    """lock: the given vocal is locked into the audio half of the latent in both passes (nodes 90, 91).
+             spark=None, native_upscaler=None, sol_vae=None, lock=False, end=None):
+    """end: name of a picture in ComfyUI's input folder that the take ends on (last_frame, both passes).
+    lock: the given vocal is locked into the audio half of the latent in both passes (nodes 90, 91).
     quality: a two-pass profile of minimax_ref.QUALITY on the PRISM build (w, h, steps from the profile).
     sound: add the nodes that save the model's own sound (node 72).
     spark: per cent of the attention blocks Spark Attention keeps (20 = the measured setting); None / 0 = dense.
@@ -317,6 +318,9 @@ def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=
         "40": {"class_type": "VAEDecode", "inputs": {"samples": ["34", 0], "vae": ["4", 0]}},
         "60": {"class_type": "SaveImage", "inputs": {"images": ["40", 0], "filename_prefix": prefix}},
     }
+    if end:                                                     # before node 20 is copied for the second pass
+        wf["11"] = {"class_type": "LoadImage", "inputs": {"image": end}}
+        wf["20"]["inputs"]["last_frame"] = ["11", 0]
     _decode_with(wf, sol_vae)
     if not q:
         if spark:
@@ -438,8 +442,9 @@ def spark_usable(spark):
 
 
 def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta=None, quality=None, suffix=None,
-           sound=True, spark="default", upscaler_choice=None, vae=None, lock="default"):
+           sound=True, spark="default", upscaler_choice=None, vae=None, lock="default", end_image=None):
     """Local H3: start image + vocals (>= frames/24 s) -> out.mp4 (24 fps, no sound) + out.json.
+    end_image: a picture the take ends on exactly (h3-start-image.md, "A fixed end image").
     quality: PRISM build in two passes (dev 1344x768, prod 1920x1088, prem 2048x1152).
     sound (default): also write the model's own sound as <out stem>_model.flac - what its mouths follow - and
     measure it against the given vocal (out.json "sound_match", sound_match() above; "sound_extra" = where it
@@ -474,11 +479,13 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
     tag = f"{out.parent.name}_{out.stem}"
     img = comfy.upload(image, f"h3_{tag}{Path(image).suffix}")
     wav = comfy.upload(audio, f"h3_{tag}{Path(audio).suffix}")
+    end = comfy.upload(end_image, f"h3_{tag}_end{Path(end_image).suffix}") if end_image else None
 
     def take(locked):
         t0 = time.time()
         wf = workflow(img, wav, prompt, frames, seed, f"animation-studio/minimax_h3/{tag}", w, h, quality=quality,
-                      suffix=suffix, sound=sound, spark=spark, native_upscaler=native, sol_vae=sol, lock=locked)
+                      suffix=suffix, sound=sound, spark=spark, native_upscaler=native, sol_vae=sol, lock=locked,
+                      end=end)
         hist = comfy.run(wf, timeout=4 * 3600)
         fdir = out.with_suffix("")
         n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
@@ -488,6 +495,8 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
                  prompt=prompt, delay_frames=0, quality=quality, spark=spark, seconds=round(time.time() - t0, 1))
         m["vae"] = "sol" if sol else "std"
         m["audio_lock"], m["lock_mode"] = locked, mode
+        if end_image:
+            m["end_image"] = str(end_image)
         if quality:
             m["upscaler"] = "native" if native else "own"
         if sound:
@@ -609,6 +618,8 @@ def main():
     ap.add_argument("audio", help="vocals (local H3); '-' for the cloud backend")
     ap.add_argument("prompt", help="prompt text or a text file")
     ap.add_argument("-o", "--out", required=True)
+    ap.add_argument("--end-image", metavar="PNG", help="local: picture the take ends on (same size as the start image); "
+                    "holds camera and light, see references/h3-start-image.md \"A fixed end image\"")
     ap.add_argument("--backend", choices=["comfy", "cloud"], default="comfy")
     ap.add_argument("--frames", type=int, default=MIN_FRAMES)
     ap.add_argument("--seed", type=int, default=31)
@@ -642,7 +653,11 @@ def main():
     p = Path(a.prompt)
     if len(a.prompt) < 260 and p.is_file():
         a.prompt = p.read_text(encoding="utf-8")
+    if a.end_image and not Path(a.end_image).is_file():
+        raise SystemExit(f"--end-image not found: {a.end_image}")
     if a.backend == "cloud":
+        if a.end_image:
+            raise SystemExit("--end-image is for the local backend")
         if a.send and a.dry_run:
             raise SystemExit("--send and --dry-run exclude each other")
         r = cloud_render(a.image, a.prompt, a.out, a.cloud_model, a.duration, a.resolution, send=a.send)
@@ -655,7 +670,8 @@ def main():
     spark = None if a.no_spark else a.spark if a.spark is not None else spark_default(a.quality)
     if a.dry_run:
         wf = workflow(Path(a.image).name, Path(a.audio).name, a.prompt, a.frames, a.seed, "dry", a.width, a.height,
-                      quality=a.quality, sound=a.sound, spark=spark, lock=a.lock == "on")
+                      quality=a.quality, sound=a.sound, spark=spark, lock=a.lock == "on",
+                      end=Path(a.end_image).name if a.end_image else None)
         size = (wf["50"] if a.quality else wf["20"])["inputs"]
         print(json.dumps({"backend": "comfy", "frames": a.frames, "seconds": round(a.frames / FPS, 2),
                           "quality": a.quality, "spark": spark, "lock": a.lock or lock_default(a.quality), "size": f"{size['width']}x{size['height']}",
@@ -664,7 +680,7 @@ def main():
         return
     print("->", render(a.image, a.audio, a.prompt, a.out, a.frames, a.seed, a.width, a.height,
                        meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark,
-                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock or "default"))
+                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock or "default", end_image=a.end_image))
 
 
 if __name__ == "__main__":

@@ -126,6 +126,19 @@ There is no cut to hide behind, so what a cut normally covers has to be planned:
 - Seen from behind or far away, the small canon details (streak, hair clip) are not drawn; they come back in the
   close-up. Put the close-up at the end, where the figure turns to the camera.
 
+## A fixed end image on a link (since 0.97.0)
+
+`minimax_ref.py --context prev.mp4 --end-image end.png --ref face.jpg --ref end.png`, or `"end_image"` on a shot of the
+chain: the last 22 frames of the shot before are anchored at the front and the picture on the last frame. The picture is
+also given as a reference (the chain does that itself). One 25 s take of a singing woman whose costume changes piece by
+piece was made like this (first link: start image + end image, two links with context + end image): the mouth ran through
+both seams (sound match r 0.99), and the next link started from a known state. Used so far with `--context` only.
+
+- Put the seam into a calm moment between two changes, and describe the state already reached in full in every prompt.
+- "Every changed piece stays for the rest of the shot", then one time per piece. Name order and place of the growth
+  ("begins at her neck on both sides and runs down"). Keep moving edges such as fur cuffs out of the frame.
+- A small jump in tone at a seam: film-finish `match_take.py` with the end of the shot before as the reference.
+
 ## Pilot (2026-12-20, scenes/h3_multishot)
 
 Claudia v2 (face sheet + close-up as `<Picture 1/2>`, outfit in text: white racer-back tank top, bottle-green satin

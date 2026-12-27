@@ -107,8 +107,10 @@ def _lock(wf, lock, mode):
 
 
 def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None, sound=False,
-             spark=None, native_upscaler=None, sol_vae=None, lock=False, context=None):
-    """context: name of a video in ComfyUI's input folder whose LAST CONTEXT_FRAMES frames are anchored at frame 0
+             spark=None, native_upscaler=None, sol_vae=None, lock=False, context=None,
+             end=None):
+    """end: name of a picture in ComfyUI's input folder that is anchored on the LAST frame (frame_idx -1, both passes).
+    context: name of a video in ComfyUI's input folder whose LAST CONTEXT_FRAMES frames are anchored at frame 0
     (MiniMaxH3AddGuide, both passes) - the take continues that shot seamlessly (multi-shot "context" mode).
     refs / wav = names in ComfyUI's input folder (comfy.upload). mode / quality: see the module text.
     With a quality profile w, h and steps are taken from the profile.
@@ -166,6 +168,11 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
         wf["23"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {
             "positive": cond, "vae": ["4", 0], "latent": ["20", 1], "image": ["26", 0], "frame_idx": 0}}
         cond = ["23", 0]
+    if end:
+        wf["11"] = {"class_type": "LoadImage", "inputs": {"image": end}}
+        wf["13"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {
+            "positive": cond, "vae": ["4", 0], "latent": ["20", 1], "image": ["11", 0], "frame_idx": -1}}
+        cond = ["13", 0]
     wf["30"] = {"class_type": "BasicGuider", "inputs": {"model": ["1", 0], "conditioning": cond}}
     if sol_vae:
         import minimax
@@ -189,6 +196,10 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
         wf["58"] = json.loads(json.dumps(wf["23"]))
         wf["58"]["inputs"].update(positive=cond2, latent=["50", 1])
         cond2 = ["58", 0]
+    if "13" in wf:
+        wf["14"] = json.loads(json.dumps(wf["13"]))
+        wf["14"]["inputs"].update(positive=cond2, latent=["50", 1])
+        cond2 = ["14", 0]
     import minimax
     minimax._upscale(wf, fw, fh, native_upscaler)
     wf["53"] = {"class_type": "BasicGuider", "inputs": {"model": ["1", 0], "conditioning": cond2}}
@@ -247,8 +258,10 @@ def silence(path, seconds):
 
 
 def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31, w=W, h=H, steps=20, meta=None,
-           quality=None, sound=True, spark="default", upscaler_choice=None, vae=None, lock="off", context=None):
+           quality=None, sound=True, spark="default", upscaler_choice=None, vae=None, lock="off", context=None,
+           end_image=None):
     """Reference pictures (+ vocals) -> out.mp4 (24 fps, no sound) + out.json.
+    end_image: a picture the take ends on (h3-context-chain.md, "A fixed end image on a link").
     sound (default): also write the model's own sound as <out stem>_model.flac and, with a vocal, measure it against
     the vocal (out.json "sound_match", minimax.sound_match; "sound_extra" = its sound in the vocal's silences).
     spark: Spark Attention, per cent of the attention blocks kept. "default" = minimax.spark_default() (config
@@ -281,6 +294,7 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     comfy.lock("minimax_h3_ref", "comfy:minimax_h3_prism" if quality else "comfy:minimax_h3_ref2va")
     names = [comfy.upload(r, f"h3ref_{tag}_{i}{Path(r).suffix}") for i, r in enumerate(refs)]
     up = comfy.upload(wav, f"h3ref_{tag}{wav.suffix}")
+    end = comfy.upload(end_image, f"h3ref_{tag}_end{Path(end_image).suffix}") if end_image else None
     ctx = None
     if context:                                       # prefer the lossless tail the previous take left
         c = Path(context)
@@ -290,7 +304,7 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     def take(locked):
         t0 = time.time()
         wf = workflow(names, up, prompt, frames, seed, f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode,
-                      quality, sound, spark, native, sol, lock=locked, context=ctx)
+                      quality, sound, spark, native, sol, lock=locked, context=ctx, end=end)
         hist = comfy.run(wf, timeout=6 * 3600)
         fdir = out.with_suffix("")
         n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
@@ -303,6 +317,8 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
                  size=list(QUALITY[quality]["final"]) if quality else [w, h],
                  refs=[str(r) for r in refs], prompt=prompt, context=str(context) if context else None,
                  context_frames=CONTEXT_FRAMES if context else 0, delay_frames=0, seconds=round(time.time() - t0, 1))
+        if end_image:
+            m["end_image"] = str(end_image)
         if sound:
             items = comfy.outputs(hist, "72", kind="audio")
             if items:
@@ -383,11 +399,16 @@ def main():
     ap.add_argument("--context", metavar="PREV.mp4",
                     help="continue this earlier take seamlessly: its last 22 frames (~0.9 s) are anchored at frame 0 "
                          "of this one; cut them off when joining (multi-shot 'context' mode, h3-ref2va.md)")
+    ap.add_argument("--end-image", metavar="PNG",
+                    help="picture the take ends on, anchored on its last frame; give the same picture as a --ref too "
+                         "(measured with --context, h3-context-chain.md)")
     ap.add_argument("--dry-run", action="store_true", help="print the workflow summary only")
     a = ap.parse_args()
     p = Path(a.prompt)
     prompt = p.read_text(encoding="utf-8") if len(a.prompt) < 260 and p.is_file() else a.prompt
     mode = OLD_MODES.get(a.audio_mode, a.audio_mode) or ("ref" if a.audio else "silence")
+    if a.end_image and not Path(a.end_image).is_file():
+        raise SystemExit(f"--end-image not found: {a.end_image}")
     if a.no_spark and a.spark:
         raise SystemExit("--spark and --no-spark exclude each other")
     import minimax
@@ -395,7 +416,8 @@ def main():
     if a.dry_run:
         wf = workflow([Path(r).name for r in a.ref], Path(a.audio).name if a.audio else "silence.wav", prompt,
                       a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality, a.sound, spark,
-                      lock=a.lock == "on", context="prev.mp4" if a.context else None)
+                      lock=a.lock == "on", context="prev.mp4" if a.context else None,
+                      end=Path(a.end_image).name if a.end_image else None)
         size = QUALITY[a.quality]["final"] if a.quality else (a.width, a.height)
         print(json.dumps({"frames": align(a.frames), "seconds": round(align(a.frames) / FPS, 2), "audio_mode": mode,
                           "quality": a.quality, "spark": spark, "lock": a.lock, "size": f"{size[0]}x{size[1]}",
@@ -404,7 +426,7 @@ def main():
         return
     print("->", render(a.ref, prompt, a.out, a.audio, mode, a.frames, a.seed, a.width, a.height, a.steps,
                        meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark,
-                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock, context=a.context))
+                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock, context=a.context, end_image=a.end_image))
 
 
 if __name__ == "__main__":

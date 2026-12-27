@@ -250,6 +250,37 @@ Handles: `@Image1` -> `image 1`, `@Audio1` -> `audio 1`; a hosted work-around su
 (a black video that only carries her vocals ...)" -> `the given audio track`. A sentence about an `image 2` that is
 not given did no visible harm in the film, but leave it out.
 
+## A fixed end image (`--end-image`, since 0.97.0)
+
+`minimax.py start.png vocal.wav prompt.txt -o take.mp4 --end-image end.png --quality dev` fixes the last frame as well
+(the node's `last_frame`, both passes). Measured on one film of 52 shots (2026-12), about 20 of them made this way at
+124 frames: the camera and the light stayed where they belonged, and things that open, light up in rows, tear or form a
+shape arrived where they should. Without an end image H3 overexposed such shots or drove the camera into the face.
+About 15 % more time (210 instead of 182 s per take).
+
+| Shot | End image |
+|---|---|
+| stands still, a close shot whose camera drifts away | the start image itself |
+| rows of light, an opening box, a paper that tears, smoke that forms a sign | the finished state, made as an edit of the start image or of a reference frame |
+| a figure that begins in profile and turns to the front | the front view with the right face - otherwise H3 invents it |
+| a camera that swings round a vehicle | the last view; "one single slow even arc, always at the same distance, the whole sleigh visible in every frame" |
+
+- **Making it:** same size and framing as the start image, the face from a close-up. When much changes between start and
+  end, do not give the start image to the image model as a reference: it pulls the first state back in.
+- **Let the end state arrive before the cut**, then close with "from then on the picture is already exactly the last frame".
+- **H3 spreads one movement over the whole take.** A door or an orbit then runs too slowly, however the times are written.
+  Render it silent and play it faster with `step_check.py --speed 1.2..2.5`, never slower; a sung take is never retimed.
+- **A light at an exact moment, or one that goes out again, does not come from H3** - it comes late (1 s measured) or
+  stays on. Render without it and draw it: film-finish `light_points.py` (lamps, glints), `light_sweep.py` (bands),
+  `sparkle_swarm.py` (star dust), `screen_wall.py` (screens).
+- **What stays off is not named at all**, not even in the costume text: "the fairy lights stay off" switched them on.
+  "Glow" paints thick strokes of light; "nothing lights up" with a plain description of the change held.
+- **A tiny singing figure in a wide shot:** vocal and face description pull H3 into a portrait, even with an end image.
+  Silent track, and only "the one tiny figure in the long red dress ... stays tiny and far away for the whole shot".
+- **A distorted mouth** in a shot where nobody has to sing: silent track and "her lips stay closed". A smile after the
+  last word needs the vocal muted from the end of that word, or the mouth already forms the next line.
+- A continued take: `h3-context-chain.md`, "A fixed end image on a link".
+
 ## Takes longer than 8 s
 
 Made in parts of 8 s every 7.5 s: part k gets the vocal from 7.5 k s on, and its start image is the frame at 7.5 s

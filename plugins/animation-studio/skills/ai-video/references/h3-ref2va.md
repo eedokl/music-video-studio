@@ -174,6 +174,7 @@ More continuity findings from the full dev run of that film (51 takes, 2026-11-3
   two hands as a reflection in front of the figure. Without the tripod the reflection stayed, because the place text
   said "a glass wall between her and the camera, with faint reflections". Described as "perfectly clean, clear
   glass" with no camera in the sentence, the tripod went; a faint pair of hands remained.
+- **Small lamps, glints, star dust are drawn in code as well**: film-finish `light_points.py`, `sparkle_swarm.py`.
 - **A moving light is drawn in code, not generated.** "A column of light glides across the picture" came out as a
   hard, opaque white neon tube that hid the figure and crossed twice as fast as asked. The reference's light is
   half-transparent and lights what it passes. Generated the shot without the light and laid a soft band over it in the

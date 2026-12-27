@@ -19,7 +19,8 @@ The chain is one JSON file (paths relative to it):
              {"name": "s3", "prompt": "prompts/s3.txt", "mode": "shot"},       a hard cut to a new set-up
              ...]}
   per shot also: "frames", "seed", "refs" (instead of the shared ones), "places" (pictures of the place, appended
-  after the refs: a shot that changes the place gets TWO, the place it starts in and the place it arrives at).
+  after the refs: a shot that changes the place gets TWO, the place it starts in and the place it arrives at),
+  "end_image" (a picture the take ends on; it is also appended to the refs - h3-context-chain.md).
 
 A sung chain (optional keys of the chain):
   "vocal": "vocals.wav"     the vocal stem of the whole song. Every shot gets its own slice, cut where the shot really
@@ -98,6 +99,12 @@ def load(path):
             raise SystemExit(f"{path}: shot {s['name']} has no reference pictures")
         s["places"] = [str(base / r) for r in s.get("places", [])]
         s["refs"] += s["places"]
+        if s.get("end_image"):
+            s["end_image"] = str(base / s["end_image"])
+            if not Path(s["end_image"]).is_file():
+                raise SystemExit(f"{path}: shot {s['name']}: end_image {s['end_image']} not found")
+            if s["end_image"] not in s["refs"]:
+                s["refs"].append(s["end_image"])
         if len(s["refs"]) > 9:
             raise SystemExit(f"{path}: shot {s['name']} has {len(s['refs'])} pictures, H3 takes 9")
         s["frames"] = minimax_ref.align(s.get("frames", c.get("frames", 156)))
@@ -250,7 +257,7 @@ def render_one(c, s, prev):
         minimax_ref.render(s["refs"], s["prompt_text"], mp4, quality=c.get("quality", "dev"), frames=s["frames"],
                            seed=seed, context=prev if s["mode"] == "context" else None, audio=audio,
                            mode=c.get("audio_mode", "ref") if audio else None,
-                           lock=c.get("lock", "on") if audio else "off",
+                           lock=c.get("lock", "on") if audio else "off", end_image=s.get("end_image"),
                            meta={"chain_mode": s["mode"], "chain_shot": s["name"], "song_start": round(s["start"], 4)})
         r = measure(c, s, prev)
         faults = chain_check.faults(r, lim["cut"], lim["motion"]) if lim else []
@@ -346,7 +353,7 @@ def main():
                 break
             todo.add(s["name"])
     plan = [{"name": s["name"], "mode": s["mode"], "frames": s["frames"], "seed": s["seed"],
-             "song_start": round(s["start"], 3), "sung": s["sung_now"],
+             "song_start": round(s["start"], 3), "sung": s["sung_now"], "end_image": s.get("end_image"),
              "render": s["name"] in todo or not take_path(c, s).exists()} for s in c["shots"]]
     est = sum(minimax_ref.estimate(p["frames"], quality=c.get("quality", "dev"), spark=20) for p in plan if p["render"])
     film = sum(p["frames"] - (C if p["mode"] == "context" else 0) for p in plan) / minimax_ref.FPS
