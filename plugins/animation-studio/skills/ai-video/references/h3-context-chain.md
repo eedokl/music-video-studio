@@ -202,6 +202,23 @@ the new take's song start to `cut - 22/24`. Its first 22 frames are then the las
 in the cut. Checked: frame 0 of the new take matched frame N-22 of the cut earlier take. The new take is rendered for
 the rounded H3 length (17k+5) - write its timeline for that length, or the events slide later (177 asked -> 192 made).
 
+## Enlarging a finished chain to 1080p (pilot 2026-12-28, one sung seam, 2 x 226 frames)
+
+Compared on the same two finished `dev` takes (1344x768), all at 1920x1080. "Same picture" = PSNR against the source
+after alignment, whole picture / face; the time is GPU time per take on the 16 GB card.
+
+| way | same picture | time | what the eye sees |
+|---|---|---|---|
+| FlashVSR+ | 28.8 / 26.2 dB | 260-325 s | closest to the take, a little soft; one eye nearly shut in one checked frame |
+| latent upscale + redraw from 63 % noise (their method, rebuilt) | 24.2 / 22.2 dB | 850-900 s | crisper eyes and hair, but harder creases at the mouth and an invented strand on the cheek |
+| our second pass from 92 % noise (`prod-h` setting) | 19.0 / 17.6 dB | 870-890 s | another performance: mouth shape and smile change |
+
+- **Enlarge finished takes with FlashVSR+.** The 92 % pass is made for small drafts, never run it over a finished sung take.
+- The cut itself is as smooth as any other frame step in all three (difference to the neighbours at most 0.1 dB).
+- The rebuild used stock nodes, without their tiles, shared noise and lead-in decode: it rates the method, not their node.
+- FlashVSR+ crops slightly to 16:9: align before measuring, unaligned it wrongly came out at 19.4 dB.
+- Sharpening: their RCAS gives nothing that `cas` 0-0.1 does not (same edge gain, same grain); strong `cas` is cleaner.
+
 ## Not tried yet
 
 `prod`; a `shot` (hard cut) inside a chain; reference sizes `max`.
