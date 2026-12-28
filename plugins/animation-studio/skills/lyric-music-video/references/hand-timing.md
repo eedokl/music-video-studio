@@ -6,6 +6,9 @@ of `analyze_song.py` (silence fix, repeat fix) have no reliable word to start fr
 electro song: 39 lines, three voices (flat male voice, speech synthesis, vocoder); none of the automatic passes was
 usable for the vocoder hook. The hand timing took less time than the attempts to repair the automatic one.
 
+**First try `align_words.py`** (song-analysis) when the voice is a normal voice and the text is known: forced alignment needs no
+recognition. By hand only what it lists as fitting badly.
+
 ## 1. Fix the beat grid first
 Everything else is placed against the bars. `analyze_song.py` prints where the grid comes from; "grid fitted to N
 bass drum attacks" is trustworthy. A flux grid on machine music can be a few tenths of a BPM off (119.7 instead of

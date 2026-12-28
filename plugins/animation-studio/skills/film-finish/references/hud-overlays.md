@@ -33,6 +33,30 @@ You judged these on stills and measured frames, not in motion and not with sound
   piece with a still part (a title above a pulsing form) keep a line above which nothing moves.
 - **Small meters may pulse harder** than pictures: the five reception bars took 9 % in height.
 
+## A lyric line that hops
+
+Taken to "perfect" by the user on "Let Me Do That for You" (2026-12-28) after four refused versions. What was refused:
+
+| version | why it felt wrong |
+|---|---|
+| hop on the grid and on the first sung word | two sources at once, twice as fast as the ear counts |
+| drum breaks filled with hops | nothing is heard there |
+| only beats 2+4 | right places, too rare: people nod along to the second strongest beat too |
+| all beats equally strong | no main beat |
+
+- **Orient on the main beat of each scene and measure it in the finished sound**: song-analysis `main_beats.py` (main beat 0.8,
+  second strongest 0.48, all four alike where the bass is alike). Quiet scenes and drum breaks stand still.
+- One source only: no extra hop on the first word of a line, and the hop is not multiplied with the line's fade-in.
+- After any change of the music (bars repeated, cut) cut the drum stem the same way and measure again.
+- Show a short piece with sound before the whole film is built; compare the new film with the last one frame by frame.
+
+## An overlay on an event in the picture
+
+A label, slider or stamp that belongs to something in the picture follows the PICTURE, not the beat: find the frame (finger
+snap, lever, sunrise) and put the change on it; let a slider follow the measured angle of the lever. Small and at the edge, never
+the words that are sung at that moment, and gone with its scene. Better on a real surface (table, sign, board) than over
+the picture. Even a board that seems to stand still can sway by a few pixels: track it, or the print floats.
+
 ## Every layer counts frames the same way
 
 ffmpeg shows frame k of an overlay sequence that starts at t0 on film frame `floor(t0 * fps) + k`. A layer that

@@ -59,6 +59,8 @@ The take's sound is copied; encoding through studio-core `encoding.h264` (crf 14
 
 ## Lessons
 
+- **A sign that seems to stand still still needs tracking.** Two signs beside a printer swung by up to 6 px; the print stood
+  still and the user saw it at once.
 - **Look at the whole path of the sign, also when it falls or leaves the picture.** In "Schrei den Regen" a corner
   slid out at the bottom while the board fell: the "corner" found there was the edge point, the text squeezed and
   jumped for four frames. Nobody saw it on the stills of the calm part. Check `--sheet` over the full text range, run

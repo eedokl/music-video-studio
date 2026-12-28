@@ -7,6 +7,8 @@ A hosted model on the same CLI as Seedance (`seedance.md` "The CLI": binary, pro
 
 - **[ours]** seen in our pilot of 2026-12-26: ONE sung shot of 8 s, four prompts, one take each (32 credits). A
   singer in a white dress dances with a partner among wedding guests, two lyric lines in English. One shot, no benchmark.
+- **[film]** one whole film made with it, 2026-12-27/28 ("Let Me Do That for You": 5:12, 720p takes enlarged to 1080p, most
+  shots sung in English, up to ten people). One or a few takes per finding, no controlled test: strong hints, not laws.
 - **[Meta]** Meta's documentation and prompting guide, read 2026-12-26 (dev.meta.ai/docs/muse-video and
   dev.meta.ai/docs/skills/muse-video-2-guide.md).
 - **[skills]** two German prompt skills by other users ("muse-prompts", "musikvideo-skill" of 2026-12-23), retold in
@@ -24,8 +26,8 @@ A rejected job is reported, never reworded to get past the filter.
   reference: about 2, `sung-takes.md`; ask `generate cost`). A take came back in about a minute.
 - **Not for**: the last bit of sharpness (720p is all there is [Meta]); a detail that must come out the same in every take.
   Against the local H3 take of the same shot the Muse picture was softer and darker, its gestures were clearer.
-- **Open**: German singing, more than two lines, two singers, takes over 8 s, night scenes, several shots in one take.
-  Make a pilot before planning a film on it.
+- **Carries a whole film** [film]: walking, dancing groups of nine, camera moves, whispering, faceless figures, night and rain.
+- **Open**: German singing, two singers, sung takes over 8 s. Make a pilot before planning a film on it.
 
 ## Limits
 
@@ -78,7 +80,7 @@ Plain English sentences, lyric lines with their seconds. The user's verdict afte
 how to prompt it" about the second one, only with nothing happening in front of the singer. That is this template:
 
 ```
-The clip opens directly on @Image1 and is one continuous shot, no cuts. <light: source and side>, <what glows behind>, shot on 35 mm film with fine grain, natural skin, her face bright in the warm light.
+The clip opens directly on @Image1 and is one continuous shot, no cuts. <light: source and side>, <what glows behind>, looks like a modern feature film, natural skin, soft contrast, her face bright in the warm light. The scene reaches right up to all four straight edges of the picture.
 
 <Name> is the woman with <hair> from @Image1. Her face, <marks> and <clothes> stay exactly as in @Image1. <Who else is in the picture, one sentence each.> <The others> dance around them with closed lips. <Name> is the only one who sings, in <language>, with the voice from @Audio1. Her lips form exactly the words that are heard. After the turn her face stays turned to the camera and sharp.
 
@@ -93,7 +95,8 @@ No subtitles, no on-screen text.
 Copy the audio from @Audio1 exactly without any changes.
 ```
 
-The turn, the steps and the costume are one example. Invent the movement for each shot from its line; what carries
+(The liked take still said "shot on 35 mm film with fine grain". That wording is replaced here because of the black frame, see
+"The picture" below.) The turn, the steps and the costume are one example. Invent the movement for each shot from its line; what carries
 over is the shape: **body part, side, path, result**, one after the other.
 
 ## What the four takes taught [ours]
@@ -113,6 +116,85 @@ over is the shape: **body part, side, path, result**, one after the other.
 - **A turn hides the mouth** for about half a second. Put it on a word that may be lost, or before the first word.
 - With a big dance the camera went back until the face was small for about 2 s: fine for a dance shot, wrong for a line
   that must be read from the lips.
+
+## What a whole film taught [film]
+
+**Seconds.** While she sings or dances, put seconds only in front of lyric lines: at actions Muse reads them as a list of poses
+or cuts and the dance stops between them. For a camera move, a silent action or separate solos, two to four clear windows
+("0.0-2.4 s it glides ... 2.4-2.7 s ...") are kept to about 0.1-0.3 s.
+
+**One shot without a hidden cut**
+- `One continuous shot, no cuts, one camera: it starts ..., moves ..., ends ...` - four of four takes without a cut.
+- One action per 5-6 s, one more only when it is small. Four actions in 6 s, a turn during a line, or props that must be got rid
+  of brought a cut in spite of "no cuts".
+- One picture of the place per direction the camera looks. Two pictures of the same place from different angles gave a cut, a
+  jump of the background, or two blackboards. Two storyboard pictures for one take must show the same windows, blinds, houses.
+- Check every take with `take_check.py --one-shot`: the hard-cut measure alone missed cuts between similar pictures.
+
+**Pictures beat text**
+- A face, hand or arrangement that is wrong in a picture is taken over, even against the character sheet. Look at each picture
+  enlarged first. For an action give a picture from just BEFORE it, or none: a finished hand position spoils the grip.
+- The character sheet goes first (@Image1) when another picture shows her face large.
+- A prop cut off by the edge of the start image is replaced by a new, whole one. Things that must make way (a monitor in front
+  of a chair that rolls in) vanish: leave them out from the start. The light of an end picture is taken over too.
+- A person who stands elsewhere in a picture than in the text is pulled there in the middle of the take.
+- Things out of view must be said when they come into view: what stands behind the person, what is outside the window.
+
+**Repeating a take.** Give stills from the good take ("the shot begins exactly as in @Image4") and change only the faulty
+sentence. A new prompt for one fault lost the pose and the acting the user liked.
+
+**Lips**
+- The mouth opens 0.2-0.5 s before the word although prompt, vocal and sound agree: let the shot before run on and cut later,
+  close to the first word. Do not shift the take.
+- Word times decide. A choir that leaks into the lead made a line "start" 2 s too early, and Muse sang along with the choir:
+  song-analysis `align_words.py`; `muse.py` compares every line of the prompt with the sheet.
+- Write pauses out ("between the lines her lips are closed"), but not where the song has none.
+- No smile, shrug or blow right on the last word: it is pulled into the word and swallows it.
+- "Only <Name> sings, <the other> says nothing, lips and jaw still", also for someone seen from behind.
+- Whispering: "she does not sing, she whispers, her lips move only a little".
+- The face is most like the sheet when it is large and one slow thing happens. A broad laugh changes it most: give her the small
+  closed smile and let the others laugh. Sing near, pull the camera back after the line.
+
+**Dance**
+- Short prompt, number of people ("always exactly nine people, wide gaps between them"), low sun behind them, water or dust that
+  flies up. Hips, knees and feet move, the arms stay calm. A pose per beat gave "mad robots".
+- "Already in the middle of the dance in the first picture", "nobody stands still, nobody ends in a pose".
+- A group must be visible side by side from the start: people who hide each other in a doorway disappear.
+- A Blender dance as `--video-references` was judged much worse than a plain prompt.
+- Four solos in 8 s worked with one good still and four windows.
+- Short dress and fast turns: ask for white dance shorts under it.
+- She enjoys what she does ("dances with joy while she does it, playful look"): the user wanted this in every take that is not grave.
+
+**Hands and props**
+- Crossed fingers: a film still of a correctly crossed hand as a reference, plus the movement (stretch, then one over the other).
+- Pulling on something: the object stands BETWEEN camera and person; from the side the hand reached past it. Write intention and
+  obstacle ("she wants to pull it out, it does not move, her fingers slip off"); the strain stays in the face to the last frame.
+- Describe a grip as a person does it: which hand, where it goes. Nothing behind the back while she looks into the camera.
+- Count fingers and arms on an enlarged cut-out.
+
+**Standing still and time**
+- Frozen people: "life-size wax figures, natural skin, bright clothes, rigid from the first to the last moment", ONE living person
+  with a clear action, only the voice as audio (drums make them dance). "Statues" turns them grey. "Suddenly everything freezes" in
+  the middle of a sung move gave a cut: make it a take of its own.
+- Time lapse (sunset, years): calm camera and person, start and end picture from the same position, "stays at exactly the same spot".
+- A flash rebuilds the picture: things in the background may be missing afterwards. Compare the frames before and after; say "the
+  same towers still stand after the flash".
+
+**The picture**
+- "35 mm film" probably brought a black frame with round corners (three bright indoor takes); forbidding it did not help. Without
+  the words: four of four takes clean, same look. Measure the edge of every take, crop if needed.
+- Naming earrings called them: "her ear lobes are bare" instead. One mark only: "exactly one star clip; the back of her head is
+  plain black hair", "the orange strand is only in her fringe".
+- No big flight in under 3 s: rushed, small figures, smeared at 720p. Short shots stay near.
+- Places that come back are described in words every time (leaning, collapsed, broken panels), with the state of the costume at
+  the end of the take before.
+
+Camera moves that worked: prompt-factory `references/camera-toolbox.md`, "With Muse Video 2".
+
+**Working in blocks of four.** Four takes in film order, price first, the user's yes, all four checked, a list of finds, the
+user's verdict - and the lessons go into the prompts of all later takes before the next block. No repeat before the user has said
+that the fault shows. A login that ran out while four jobs were sent cost nothing: look for the paid job (`fetch`) before
+sending again.
 
 ## From Meta's guide and the two skills
 
@@ -139,10 +221,11 @@ over is the shape: **body part, side, path, result**, one after the other.
 
 - *Look.* "muse-prompts" bans film words (cinematic, 8K, photorealistic) and starts every prompt with "Authentic" plus a
   real recording format (smartphone video, doorbell camera). "musikvideo-skill" writes "shot like a feature film". Meta calls the
-  model trained for cinematic scenes. Ours: light and film stock in plain words ("shot on 35 mm film with fine grain")
-  gave a natural picture, without any of the banned words. For a scene that shall look like found footage, take the
+  model trained for cinematic scenes. Ours: light in plain words and "looks like a modern feature film" gave a natural
+  picture; naming the film stock brought the black frame. For a scene that shall look like found footage, take the
   "Authentic <format> filmed by <whom>" opening, with that format's own faults and sounds (untested here).
-- *Start image.* "musikvideo-skill" advises against it. Meta describes it, and it held for us.
+- *Start image.* "musikvideo-skill" advises against it. Meta describes it, and it held for us; sheets plus one picture of the
+  empty place worked as well and gave the best likeness for a new angle [film].
 - *Character sheet.* "musikvideo-skill" wants the front view without a head, so that the face comes from the large
   portrait; Meta recommends several views plus a face close-up. Untested here.
 - *Prompt language.* "musikvideo-skill" writes German with the English copy line, "muse-prompts" English. Ours were English.

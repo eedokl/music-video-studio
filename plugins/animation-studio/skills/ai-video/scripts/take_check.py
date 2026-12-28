@@ -10,9 +10,12 @@ soft stretches, blown or sunk exposure, silence and clipped sound.
   uv run take_check.py <take.mp4 | folder> [...] [--cuts-ok] [--json out.json]
   uv run take_check.py film.mp4 --film            a finished film: cuts are wanted, black may open and close it
   uv run take_check.py <take.mp4> --head --strip strips [--from 0.5 --to 4.2]     every take that shows a face
+  uv run take_check.py <take.mp4> --one-shot       a take ordered as one continuous shot
 
 --head    where the head turns away or the face is lost (head_turn.py, MediaPipe on the CPU, own uv environment;
           needs the config key face_landmarker). Notes only: a turn can be wanted.
+--one-shot  also look for hidden cuts between two similar pictures (hidden_cuts.py, OpenCV, own uv environment). Notes only:
+          a crash zoom that was ordered reads as a cut too.
 --strip   a folder: <take>_strip.jpg with 16 pictures spread over the whole length, for the eye
 --from/--to   the part the cut uses, for --head and --strip; the other checks always read the whole take
 
@@ -275,12 +278,24 @@ def heads(files, start, end):
         return json.loads(js.read_text(encoding="utf-8"))
 
 
+def hidden(files):
+    """{file: [{"t", "by"}]} from hidden_cuts.py, which needs OpenCV and so runs in its own environment."""
+    with tempfile.TemporaryDirectory() as d:
+        js = Path(d) / "cuts.json"
+        r = subprocess.run(["uv", "run", str(Path(__file__).resolve().parent / "hidden_cuts.py"), *map(str, files), "--json", str(js)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode or not js.exists():
+            sys.exit("hidden_cuts.py failed:\n" + (r.stderr or r.stdout)[-1500:])
+        return json.loads(js.read_text(encoding="utf-8"))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("inputs", nargs="+")
     ap.add_argument("--film", action="store_true", help="a finished film instead of single takes")
     ap.add_argument("--cuts-ok", action="store_true", help="multi-shot takes: a cut is a note, not a fault")
     ap.add_argument("--head", action="store_true", help="also report where the head turns away (MediaPipe)")
+    ap.add_argument("--one-shot", action="store_true", help="also look for hidden cuts between similar pictures (OpenCV)")
     ap.add_argument("--strip", metavar="FOLDER", help="also write a strip of 16 pictures per take")
     ap.add_argument("--from", dest="start", type=float, default=0.0, help="--head / --strip: first second the cut uses")
     ap.add_argument("--to", dest="end", type=float, help="--head / --strip: last second the cut uses")
@@ -295,6 +310,7 @@ def main():
     out, bad = {}, 0
     real = [f for f in files if f.exists()]
     turned = heads(real, a.start, a.end) if a.head and real else {}
+    jumps = hidden(real) if a.one_shot and real else {}
     for f in files:
         r = check(f, a.film, a.cuts_ok) if f.exists() else None
         if r is None:
@@ -306,6 +322,10 @@ def main():
             h["notes"] = turned[str(f)]["notes"]
             r["notes"] += h["notes"]
             r["verdict"] = "note" if r["verdict"] == "ok" and r["notes"] else r["verdict"]
+        r["hidden_cuts"] = [x["t"] for x in jumps.get(str(f), []) if not any(abs(x["t"] - c) < .1 for c in r["cuts"])]
+        if r["hidden_cuts"]:
+            r["notes"].append("hidden cut? at " + some(f"{t} s" for t in r["hidden_cuts"]) + " - look at the frames before and after")
+            r["verdict"] = "note" if r["verdict"] == "ok" else r["verdict"]
         bad += r["verdict"] == "FAULT"
         snd = f"sound {r['sound']['level_db']} dB" if r["sound"] else "no sound"
         print(f"{f.name:<28} {r['verdict']:<5} {r['seconds']:>6} s  sharp {r['sharpness']:>6}  level {r['level']:>5}  {snd}")

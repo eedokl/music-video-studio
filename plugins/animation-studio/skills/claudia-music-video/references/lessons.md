@@ -699,3 +699,28 @@ cartoon rough cut v1 was left as it is. One film each, so read these as findings
 - **Make several views of a place before the start images.** More than 20 scenes had the same look at the clock tower;
   three more views (gate, row of houses, square with fountain) and 13 new start images came afterwards and cost credits.
 - Not checked: neither film was watched running with sound by the assistant; robot and hamster lips only on strips.
+
+## A film made with a hosted model, block by block ("Let Me Do That for You", 2026-12-28: 5:12, 1080p)
+
+Part 3 after "After the Wedding" and "One More Minute"; almost all takes Muse Video 2 on Higgsfield. What the model taught:
+ai-video `references/muse.md`, "What a whole film taught"; its cameras: camera toolbox, "With Muse Video 2". The hopping lyric line and
+overlays on events: film-finish `references/hud-overlays.md`. The rest:
+
+- **The hook first.** Whole lyrics written before the hook was agreed were refused twice; two or three choruses to choose from,
+  then the song. No stage directions in the lyrics for the music model: thunder and spoken lines became breaks nobody wanted.
+- **A sequel answers the open pictures of its predecessors.** Look at the real frames of the earlier films (crossed fingers,
+  the blade behind her back) and list them before writing. The user tests the logic of every action: who does it, why, how do they know?
+- **Fewer, longer shots.** The plan went from 80 shots to 56 at the user's wish. A detail (crossed fingers) belongs into the
+  camera's way around the person, not into an extra short shot.
+- **One place, one plan.** Before several takes in one place: who stands where, what each camera sees behind them, what lies in
+  which direction. The measure is the FIRST time the film shows the place. Scale and place of the main prop stay the same.
+- **Direction and meaning of a repeated action** (lever down = on) are compared with its first time.
+- **Eyes only.** The face pass drew hard freckles onto hosted takes; taking over just the eye area kept the skin. It
+  was left out of blurred and turned frames.
+- **Colour after enlarging.** FlashVSR+ changed contrast in dark shots: take the soft large-scale part (blur of a 320x180 copy)
+  of brightness and colour back from the original, keep the new sharpness.
+- **A replaced or joined take:** compare the number of frames of the whole film with the last version. One piece that is too short
+  moves all lips behind it.
+- **Review in small steps.** The user judged single seams, single overlays and before / after pairs, not whole films; sixteen
+  versions in the end, each one kept, each compared with the last frame by frame so that only the wanted places differ.
+- Not checked: whether another singer, language or place behaves the same with this model.

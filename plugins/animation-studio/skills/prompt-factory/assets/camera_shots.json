@@ -637,6 +637,44 @@
     "Pay it off with a full-frame shot, here a grin over the shoulder."
    ],
    "note": "Taken into 'One More Minute' at 1:57. Equal halves were tried and lost to 1/3 + 2/3; a third window with another place was dropped."
+  },
+  {
+   "id": "crash-zoom-join",
+   "name": "crash zoom from a wide take into a close one",
+   "needs": [
+    "shock",
+    "energy",
+    "funny"
+   ],
+   "level": "strong",
+   "takes": 2,
+   "seconds": 0.4,
+   "what": "a wide and a close take of the same line become one shot with a violent zoom onto the face",
+   "how": [
+    "Make the line twice, wide (hips in the picture) and close, same place, clothes and light, both with the same piece of the vocal.",
+    "Measure the face (middle, width) in the wide take at the first and last frame of the zoom and in the close take at the change.",
+    "film-finish join_takes.py crash: 7 frames, faster and faster; the takes change between two blurred frames, never blended (a blend is a ghost face).",
+    "Let the zoom run on a little in the close take (--tighter 1.2, 3 frames), then stand still."
+   ],
+   "note": "Built for 'Let Me Do That for You' at 2:16; in the end Muse Video 2 made the same zoom in one take and that take is in the film. Lips stay in time, both takes have the same sound."
+  },
+  {
+   "id": "whip-pan-bridge",
+   "name": "whip pan between two places",
+   "needs": [
+    "change",
+    "energy"
+   ],
+   "level": "strong",
+   "takes": 2,
+   "seconds": 0.7,
+   "what": "the camera whips sideways out of one room and stops in the next",
+   "how": [
+    "Put it into a pause of the voice.",
+    "Same direction and speed as the other whip pans of the film (Muse's own ran at 200-260 px per frame at 1280 wide).",
+    "film-finish join_takes.py whip: 17 frames, a bridge of the mirrored edge of the second picture, blur by speed. Both takes keep their length."
+   ],
+   "note": "In 'Let Me Do That for You' at 1:25, bank -> doctor, right after a whip pan the model had made itself."
   }
  ]
 }

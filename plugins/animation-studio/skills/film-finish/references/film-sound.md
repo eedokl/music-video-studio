@@ -39,6 +39,15 @@ not sound cut."
 - A scene may stay without music on purpose (the joke with the smoke alarm) - but then say that it is on
   purpose; the user asked twice whether the silence was a mistake.
 
+## A song made longer for the picture
+
+- Repeat only bars in which the whole band plays through and the chords are the same; measure where drums and bass play first. A
+  drum hit, a pause, a dip and a rise at the seam were each refused by ear.
+- Keep everything at its normal level: no ducking and no lift to hide the seam.
+- Play the new seam as a short piece of its own before it goes into the film. Stems, word times, cuts and text layers behind it
+  move by exactly the added length.
+- A cut after a musical pause sits on the return of the band: measure the level, not only the beat grid.
+
 ## Accents
 
 - **Measure the frame, then place the sound.** A fire crackle 7 s before the spell that lights the fire was the

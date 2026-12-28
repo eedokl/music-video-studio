@@ -51,6 +51,16 @@ has the steps and sizes). Never a `"camera_shot"`; `compose.py` stops on it. Eac
 Both were taken into a finished film (2026-12-26). `split-screen` above is the other way: H3 draws three panels in one
 take, without control over the sync. When the moment counts, use separate takes.
 
+Two more joins hide a cut inside a camera move; the film's timing stays, so sung takes keep their lips. Both are made by
+film-finish `join_takes.py`:
+
+| Join | The moment needs | Takes | What it does |
+|---|---|---|---|
+| `crash-zoom-join` | a punch line, a realization | 2 of the same song time | the wide take rushes onto the face, the close take goes on at the fastest point |
+| `whip-pan-bridge` | another place in the same breath | 2 | the camera whips from one room into the next, across a bridge made from the edge of the second picture |
+
+`join_takes.py iris` closes the last picture in a circle that follows a detail (a hand, a grin), rests, then goes black.
+
 ## How sure we are
 
 - **"Works" means one take**, silent, on Claudia, PRISM build at 1344x768. A new place or figure needs a pilot.
@@ -60,14 +70,38 @@ take, without control over the sync. When the moment counts, use separate takes.
 - **Weak or mild:** rack-focus is easy to miss, time-lapse blurs mainly the near people.
 - **Two people:** whip-pan and rack-focus.
 - **She must be moving:** snorricam, handheld, crane-rise.
-- **Hosted engines, LTX:** the wording is untested there; use it as an idea and write the camera in their own style.
-- Bullet time does not exist in H3: hold a frame of an orbit-360 in the edit.
+- **Hosted engines, LTX:** the wording is untested there; use it as an idea and write the camera in their own style. Muse has
+  its own table below.
+- Bullet time does not exist in H3: hold a frame of an orbit-360 in the edit, or take Muse.
 
 ## With singing
 
-None of them was tested with singing. For a sung line choose a camera that keeps the face large and visible, and make
+None of them was tested with singing on H3. For a sung line choose a camera that keeps the face large and visible, and make
 a pilot: snorricam, low-angle-hero, dutch-angle, handheld, crane-down (`list --sung`). Put the big moves on the silent
 shots between the lines.
+
+## With Muse Video 2
+
+From one film (2026-12-27/28), one to three takes each. Write the camera as ONE sentence with start, way and end, and give it
+its own windows of seconds; general rules: ai-video `references/muse.md`.
+
+| Camera | Result | Wording that worked |
+|---|---|---|
+| crash zoom in | yes, also sung, time met to about 0.1 s | "0.0-2.4 s it glides backward in front of her. 2.4-2.7 s a violent crash zoom in: the lens zooms in a fraction of a second straight onto her face, the city behind her streaks with motion blur. 2.7-5.0 s it holds perfectly still on the close-up" |
+| crash zoom out | yes | the same with "zooms back to the very wide view from @Image4"; "after it he is small and alone" |
+| eyes in | once as ordered, once a hard jump | check frame by frame; else enlarge the frames before the jump yourself |
+| half circle, quarter circle | yes | "moves slowly and at an even speed in a quarter circle around her, keeping her in the center, and ends beside her" |
+| full circle | yes, after two tries | one picture of the place per direction, different backgrounds at start and end, "always onward in the same direction, never back" |
+| bullet time | yes, first try | wax figures, voice only as audio, camera in a quarter circle (`muse.md`, "Standing still") |
+| whip pan to a second place | yes, exactly in the pause | split the lyric line into two windows; "it whips once quickly to the side and stops on her again" |
+| time lapse | yes | camera and person calm, start and end from the same position |
+| rise with something that flies up | yes, from close to straight above | the rise gets its own window near the end; hard cut into the running rise |
+| down to a puddle, up along the dress | yes | start and end picture given |
+| steep flight up in 2-3 s | **no**: rushed, smeared, hidden cut | stay near, or give it 5 s |
+
+A crash zoom reads as a cut in `hidden_cuts.py` (`--allow 2.3-2.8`). At a cut between two views of the same place compare light
+on the FACE, not the mean of the picture (42 against 56 was seen at once), and where people and furniture stand against the
+first shot of that place in the film.
 
 ## On a shot
 

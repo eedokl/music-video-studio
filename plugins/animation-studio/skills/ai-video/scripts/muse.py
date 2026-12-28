@@ -35,7 +35,8 @@ Login, keys and balance stay with the CLI; this script reads and stores none of 
   reserve     the take runs at least this much longer than "to", for the cut
   slice       [start, seconds]: own boundaries instead of from / to / pre / reserve
   sing        only this many seconds of the vocal, then silence up to the end of the take
-A take is 4 to 30 whole seconds. With "sheet" the words the vocal runs on into after "to" are added to the prompt.
+A take is 4 to 30 whole seconds. With "sheet" the words the vocal runs on into after "to" are added to the prompt, and every
+lyric line of the prompt is compared with the measured words: other words, or a start more than 0.12 s off, give a note.
 "song" (the full mix) gives a second file <take>_d<n>_song.mp4 with the song under the picture, to judge the lips.
 Results: muse/takes/<take>_d<n>.mp4, the record with every prompt muse/log.json, upscaled files under up/.
 Editing and extending clips (--mode video_edit / video_extend) are not covered: untested here.
@@ -115,8 +116,29 @@ def prompt_notes(text, duration, with_audio, images):
         notes.append('"past close to the camera" and the like brought guests in front of the face (twice in 8 s)')
     if re.search(r"crossed fingers|crosses (her|his|their) fingers", low) and "index" not in low:
         notes.append("crossed fingers came out as a finger heart in two of four takes: describe each finger")
+    if re.search(r"35\s?mm film", low):
+        notes.append('"35 mm film" probably brought a black frame with round corners (3 bright indoor takes): say "looks like a modern feature film"')
+    if re.search(r"\b(earrings?|border|rounded corners)\b", low):
+        notes.append('naming earrings or a border calls them: "her ear lobes are bare", "the scene reaches right up to all four edges"')
     if duration > SWEET:
         notes.append(f"{duration} s: the model follows a script best up to about {SWEET} s; sung takes over 8 s are untested here")
+    return notes
+
+
+def plain(text):
+    return re.findall(r"\w+", re.sub(r"['’]", "", text.lower()))
+
+
+def line_notes(text, start, words):
+    """Lyric lines with their seconds in the prompt against the measured words of the sheet."""
+    notes = []
+    for a, b, line in re.findall(r'([\d.]+)\s*[-–]\s*([\d.]+) s, [^":\n]{1,60} sings:?\s*"([^"]+)"', text):
+        a, b = float(a), float(b)
+        heard = [w for w in words if a - .15 <= w["t"] - start <= b - .04]
+        if [x for w in heard for x in plain(w["word"])] != plain(line):
+            notes.append(f'{a}-{b} s: the prompt has "{line}", the vocal has "{" ".join(w["word"] for w in heard) or "nothing"}" there')
+        elif abs(heard[0]["t"] - start - a) > .12:
+            notes.append(f'"{line}" starts at {heard[0]["t"] - start:.2f} s in the vocal, the prompt says {a} s')
     return notes
 
 
@@ -179,6 +201,7 @@ def build(w, tid):
         if not (w.dir / sheet).is_file():
             H.stop(f'"sheet": {sheet} not found')
         words = json.loads((w.dir / sheet).read_text(encoding="utf-8")).get("words", [])
+        notes += line_notes(text, start, words)
         before = [x for x in words if start - 0.05 <= x["t"] < s["from"] - 0.25]
         after = [x for x in words if s["to"] - 0.05 <= x["t"] < start + sing - 0.15]
         if before:
