@@ -22,6 +22,13 @@ The chain is one JSON file (paths relative to it):
   after the refs: a shot that changes the place gets TWO, the place it starts in and the place it arrives at),
   "end_image" (a picture the take ends on; it is also appended to the refs - h3-context-chain.md).
 
+  "handover": "latent"      (chain key) hand the held frames over as the locked latent of the shot before instead of as
+                            pictures ("guide", minimax_ref.py --handover); every take then keeps its latents
+  "drop": 17                with it: the last 17 frames of a shot that is continued are left out and drawn again (not
+                            after a shot with an end_image: the film would never show that picture)
+  Without "handover" a new chain uses latent + drop 17; a chain that already has takes goes on as those were made
+  (takes from before this default: guide).
+
 A sung chain (optional keys of the chain):
   "vocal": "vocals.wav"     the vocal stem of the whole song. Every shot gets its own slice, cut where the shot really
                             starts: a context shot 22 frames before the end of the shot before, so the held frames hear
@@ -122,8 +129,45 @@ def load(path):
         raise SystemExit(f"{path}: check.tries must be 1 or more")
     if c.get("approve") is not None and (c["approve"] is True or int(c["approve"]) < 1):
         raise SystemExit(f"{path}: approve = how many takes may wait for a look, 1 or more")
+    if "handover" not in c:
+        c["handover"], drop = default_handover(c)
+        c.setdefault("drop", drop)
+    c["drop"] = int(c.get("drop", 0))
+    if c["handover"] not in minimax_ref.HANDOVERS or c["drop"] not in minimax_ref.DROPS:
+        raise SystemExit(f"{path}: handover {c['handover']!r} / drop {c['drop']}: one of {minimax_ref.HANDOVERS} / "
+                         f"{minimax_ref.DROPS}")
+    if c["drop"] and c["handover"] != "latent":
+        raise SystemExit(f"{path}: drop needs \"handover\": \"latent\"")
+    for i, s in enumerate(shots):           # frames of the shot before that are left out and drawn again by this one
+        s["drop"] = c["drop"] if s["mode"] == "context" and not shots[i - 1].get("end_image") else 0
     schedule(c)
     return c
+
+
+def default_handover(c):
+    """(handover, drop) of a chain that does not say: the new default, or what its takes (set-aside ones too) used."""
+    takes, seen = c["base"] / "takes", False
+    for s in c["shots"]:
+        n = s["name"]
+        for mp4 in [takes / f"{n}.mp4", *(takes / "alt").glob(f"{n}_v*.mp4")]:
+            if not mp4.exists():
+                continue
+            seen = True
+            meta = minimax_ref.clips.read_meta(mp4) if mp4.with_suffix(".json").exists() else {}
+            if meta.get("chain_handover"):
+                return meta["chain_handover"], int(meta.get("chain_drop", 0))
+    return ("guide", 0) if seen else ("latent", 17)
+
+
+def back(s):
+    """Frames a context shot starts before the end of the take before it."""
+    return C + s["drop"] if s["mode"] == "context" else 0
+
+
+def used(shots, k, n):
+    """(first frame, end frame) of shot k in the film: without the held frames, without the dropped end."""
+    nxt = shots[k + 1] if k + 1 < len(shots) else None
+    return C if shots[k]["mode"] == "context" else 0, n - (nxt["drop"] if nxt else 0)
 
 
 def frames_of(c, s):
@@ -142,7 +186,7 @@ def schedule(c):
         n = len(a) // 320
         c["voice"] = (a[:n * 320].reshape(n, 320).astype("float64") ** 2).mean(1) ** 0.5 > VOICE
     for s in c["shots"]:
-        s["start"] = t - (C / minimax_ref.FPS if s["mode"] == "context" else 0.0)
+        s["start"] = t - back(s) / minimax_ref.FPS
         end = s["start"] + s["frames"] / minimax_ref.FPS
         if "voice" in c:
             heard = c["voice"][int(max(0.0, s["start"]) * 50):int(end * 50)].sum() / 50
@@ -195,7 +239,7 @@ def check(c):
                         f"{Path(s['places'][0]).name} - give the starting place first, then the new one (with the new "
                         "one alone H3 cuts straight to it)")
         if s["mode"] == "context" and s["frames"] < 124:
-            warn.append(f"{n}: {s['frames']} frames - a context shot spends {C} of them on the hold")
+            warn.append(f"{n}: {s['frames']} frames - a context shot adds only {s['frames'] - back(s)} of them to the film")
     if len(shots) > 4 and not c.get("approve"):
         warn.append(f"chain: {len(shots)} shots without \"approve\" - a fault nobody looked at is built into every "
                     "later take")
@@ -258,7 +302,10 @@ def render_one(c, s, prev):
                            seed=seed, context=prev if s["mode"] == "context" else None, audio=audio,
                            mode=c.get("audio_mode", "ref") if audio else None,
                            lock=c.get("lock", "on") if audio else "off", end_image=s.get("end_image"),
-                           meta={"chain_mode": s["mode"], "chain_shot": s["name"], "song_start": round(s["start"], 4)})
+                           handover=c["handover"], drop=s["drop"],
+                           keep_latent=c["handover"] == "latent",
+                           meta={"chain_mode": s["mode"], "chain_shot": s["name"], "song_start": round(s["start"], 4),
+                                 "chain_handover": c["handover"], "chain_drop": c["drop"]})
         r = measure(c, s, prev)
         faults = chain_check.faults(r, lim["cut"], lim["motion"]) if lim else []
         print(f"{s['name']} seed {seed}: {chain_check.line(r)} - {'; '.join(faults) or 'ok'}", flush=True)
@@ -300,11 +347,11 @@ def join(c, shots=None, out=None):
         mp4 = take_path(c, s)
         n = frames_of(c, s)
         ins += ["-i", str(mp4)]
-        cut = C if s["mode"] == "context" else 0
-        parts.append(f"[{k}:v]trim=start_frame={cut},setpts=PTS-STARTPTS[v{k}]")
+        a, b = used(shots, k, n)
+        parts.append(f"[{k}:v]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS[v{k}]")
         if k:
             seams.append({"at": round(t, 3), "into": s["name"], "mode": s["mode"]})
-        t += (n - cut) / minimax_ref.FPS
+        t += (b - a) / minimax_ref.FPS
     f = ";".join(parts) + ";" + "".join(f"[v{k}]" for k in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0[o]"
     tmp = out.with_name(out.stem + ".encoding" + out.suffix)
     snd = []
@@ -352,12 +399,12 @@ def main():
             if s["mode"] != "context":
                 break
             todo.add(s["name"])
-    plan = [{"name": s["name"], "mode": s["mode"], "frames": s["frames"], "seed": s["seed"],
+    plan = [{"name": s["name"], "mode": s["mode"], "frames": s["frames"], "seed": s["seed"], "drop": s["drop"],
              "song_start": round(s["start"], 3), "sung": s["sung_now"], "end_image": s.get("end_image"),
              "render": s["name"] in todo or not take_path(c, s).exists()} for s in c["shots"]]
     est = sum(minimax_ref.estimate(p["frames"], quality=c.get("quality", "dev"), spark=20) for p in plan if p["render"])
-    film = sum(p["frames"] - (C if p["mode"] == "context" else 0) for p in plan) / minimax_ref.FPS
-    print(json.dumps({"shots": plan, "film_seconds": round(film, 2), "estimate_s": est}, indent=1), flush=True)
+    film = sum(b - a for a, b in (used(plan, k, p["frames"]) for k, p in enumerate(plan))) / minimax_ref.FPS
+    print(json.dumps({"handover": c["handover"], "drop": c["drop"], "shots": plan, "film_seconds": round(film, 2), "estimate_s": est}, indent=1), flush=True)
     if a.dry_run:
         return
     for r in a.approve:

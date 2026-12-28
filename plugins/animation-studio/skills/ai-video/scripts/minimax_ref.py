@@ -49,6 +49,14 @@ and the model file, else by the plugin's node as before (--upscaler auto|native|
 The take is decoded with the Sol-H3 video VAE when ComfyUI has the file (faster decode), else with the standard VAE
 (--vae auto|sol|std, config h3_vae); the reference pictures are always encoded with the standard VAE.
 
+Handover of --context (--handover):
+  guide    (default) the last 22 frames go in as pictures (MiniMaxH3AddGuide). The model redraws them: the repeated
+           frames are only about 25-32 dB like the original.
+  latent   the previous take's own latent is written into the first 22 frames of this one and locked (noise mask 0)
+           in both passes, no picture round trip. Needs --keep-latent on the previous take, the same --quality and
+           ComfyUI's stock nodes only. --drop 17 also leaves out the previous take's last 17 frames: this take
+           starts before them and draws them again. The sound is not handed over.
+
 Every take also saves the sound the model wrote (<out>_model.flac - what its mouths follow) and, with a vocal, how
 far that is the given vocal (out.json "sound_match", as in minimax.py: envelope r ~0.9 = spoke/sang the given vocal,
 ~0.2 = on its own). --no-sound leaves both out.
@@ -80,6 +88,10 @@ FPS = 24
 W, H = 1024, 576
 MIN_FRAMES = 124
 CONTEXT_FRAMES = 22                                 # tail of the previous take anchored by --context (17k+5)
+CONTEXT_STEPS = 7                                   # the same 22 frames in latent steps (1, 4, 4, 4, 4 | 1, 4)
+HANDOVERS = ("guide", "latent")
+DROPS = (0, 17)                                     # 17 frames = one whole cycle of 5 latent steps
+LATENTS = {"first": "_first.latent", "final": "_final.latent"}      # side files of a take (--keep-latent)
 MODES = ("ref", "guide", "silence")
 OLD_MODES = {"lock": "guide"}                       # name until 0.72: it never locked, it guides
 QUALITY = {   # first size, final size, steps pass 1 / pass 2, scheduler beta57, denoise of pass 2, seconds per 124 frames
@@ -98,6 +110,51 @@ def align(frames):
     return n
 
 
+def latent_steps(frames):
+    """Latent steps of a take of 17k+5 frames: 5 per 17 frames, 2 for the last 5."""
+    if frames % 17 != 5:
+        raise ValueError(f"{frames} frames: H3 takes have 17k+5")
+    return frames // 17 * 5 + 2
+
+
+def _keep(wf, prefix):
+    """Save the video latent of every pass (nodes 93 first / 95 final) with stock nodes."""
+    passes = [("final", "94", "95", ["56", 0] if "56" in wf else ["34", 0])]
+    if "56" in wf:
+        passes.append(("first", "92", "93", ["34", 1]))
+    for what, sep, save, src in passes:
+        wf[sep] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": src}}
+        wf[save] = {"class_type": "SaveLatent", "inputs": {"samples": [sep, 0], "filename_prefix": f"{prefix}_{what}"}}
+    return wf
+
+
+def _hold(wf, hold, frames):
+    """The previous take's latent steps written into the first CONTEXT_STEPS of this one and locked with noise mask 0,
+    in front of every sampler. hold: {"first": file, "final": file, "start": first step to take} (first only with two
+    passes). The audio half stays as it is; the vocal lock comes after this."""
+    total = latent_steps(align(frames))
+    n = CONTEXT_STEPS
+    wf["110"] = {"class_type": "SolidMask", "inputs": {"value": 0.0, "width": 16, "height": 16}}
+    wf["111"] = {"class_type": "SolidMask", "inputs": {"value": 1.0, "width": 16, "height": 16}}
+    for k, (src, count) in enumerate((("110", n), ("111", total - n))):
+        wf[f"11{2 + k}"] = {"class_type": "MaskToImage", "inputs": {"mask": [src, 0]}}
+        wf[f"11{4 + k}"] = {"class_type": "RepeatImageBatch", "inputs": {"image": [f"11{2 + k}", 0], "amount": count}}
+    wf["116"] = {"class_type": "ImageBatch", "inputs": {"image1": ["114", 0], "image2": ["115", 0]}}
+    wf["117"] = {"class_type": "ImageToMask", "inputs": {"image": ["116", 0], "channel": "red"}}
+    passes = [("34", "first" if "56" in wf else "final", 120)] + ([("56", "final", 130)] if "56" in wf else [])
+    for sampler, what, i in passes:
+        a, b, c, d, e, f, g = (str(i + j) for j in range(7))
+        wf[a] = {"class_type": "LoadLatent", "inputs": {"latent": hold[what]}}
+        wf[b] = {"class_type": "LatentCut", "inputs": {"samples": [a, 0], "dim": "t", "index": hold["start"], "amount": n}}
+        wf[c] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": wf[sampler]["inputs"]["latent_image"]}}
+        wf[d] = {"class_type": "LatentCut", "inputs": {"samples": [c, 0], "dim": "t", "index": n, "amount": total - n}}
+        wf[e] = {"class_type": "LatentConcat", "inputs": {"samples1": [b, 0], "samples2": [d, 0], "dim": "t"}}
+        wf[f] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": [e, 0], "mask": ["117", 0]}}
+        wf[g] = {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": [f, 0], "audio_latent": [c, 1]}}
+        wf[sampler]["inputs"]["latent_image"] = [g, 0]
+    return wf
+
+
 def _lock(wf, lock, mode):
     """The given vocal locked into the audio latent in front of every sampler (minimax._lock); never for b-roll."""
     if lock and mode != "silence":
@@ -108,8 +165,9 @@ def _lock(wf, lock, mode):
 
 def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None, sound=False,
              spark=None, native_upscaler=None, sol_vae=None, lock=False, context=None,
-             end=None):
-    """end: name of a picture in ComfyUI's input folder that is anchored on the LAST frame (frame_idx -1, both passes).
+             end=None, hold=None, keep=False):
+    """hold: locked latent handover instead of context (_hold). keep: also save the latents of this take (_keep).
+    end: name of a picture in ComfyUI's input folder that is anchored on the LAST frame (frame_idx -1, both passes).
     context: name of a video in ComfyUI's input folder whose LAST CONTEXT_FRAMES frames are anchored at frame 0
     (MiniMaxH3AddGuide, both passes) - the take continues that shot seamlessly (multi-shot "context" mode).
     refs / wav = names in ComfyUI's input folder (comfy.upload). mode / quality: see the module text.
@@ -178,6 +236,10 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
         import minimax
         minimax._decode_with(wf, sol_vae)
     if not q:
+        if hold:
+            _hold(wf, hold, frames)
+        if keep:
+            _keep(wf, prefix)
         _lock(wf, lock, mode)
         return _sound(_spark(wf, spark), "34", prefix) if sound else _spark(wf, spark)
     if q["beta57"]:                                   # beta schedule with alpha 0.5 / beta 0.7, a stock node
@@ -210,6 +272,10 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
                 "sampler": ["31", 0], "sigmas": ["54", 0], "latent_image": ["52", 0]}}
     wf["40"]["inputs"]["samples"] = ["56", 0]
     _spark(wf, spark)
+    if hold:
+        _hold(wf, hold, frames)
+    if keep:
+        _keep(wf, prefix)
     _lock(wf, lock, mode)
     return _sound(wf, "56", prefix) if sound else wf
 
@@ -224,6 +290,27 @@ def _tail(fdir, n, dst):
                     "-i", str(Path(fdir) / "f.%04d.png"), "-frames:v", str(CONTEXT_FRAMES), "-c:v", "libx264rgb",
                     "-qp", "0", str(dst)], check=True)
     return dst
+
+
+def held_latents(context, quality, w, h, drop=0):
+    """The latent files of the take to continue and the first step to hold -> ({"first", "final": Path}, start).
+    Stops with a clear message when they are missing or belong to another size."""
+    c = Path(context)
+    if drop not in DROPS:
+        raise SystemExit(f"--drop {drop}: one of {', '.join(map(str, DROPS))}")
+    files = {k: c.with_name(c.stem + LATENTS[k]) for k in (("first", "final") if quality else ("final",))}
+    gone = [f.name for f in files.values() if not f.exists()]
+    if gone:
+        raise SystemExit(f"--handover latent: {c.name} has no {', '.join(gone)} - render it with --keep-latent first")
+    m = clips.read_meta(c)
+    size = list(QUALITY[quality]["final"]) if quality else [w, h]
+    if m.get("quality") != quality or list(m.get("size", [])) != size:
+        raise SystemExit(f"--handover latent: {c.name} is {m.get('quality')} {m.get('size')}, this take {quality} {size}"
+                         " - a latent cannot be resized")
+    start = latent_steps(m["frames"]) - CONTEXT_STEPS - drop // 17 * 5
+    if start < 0:
+        raise SystemExit(f"--handover latent: {c.name} is too short ({m['frames']} frames)")
+    return files, start
 
 
 def _spark(wf, spark):
@@ -259,9 +346,11 @@ def silence(path, seconds):
 
 def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31, w=W, h=H, steps=20, meta=None,
            quality=None, sound=True, spark="default", upscaler_choice=None, vae=None, lock="off", context=None,
-           end_image=None):
+           end_image=None, handover="guide", drop=0, keep_latent=False):
     """Reference pictures (+ vocals) -> out.mp4 (24 fps, no sound) + out.json.
     end_image: a picture the take ends on (h3-context-chain.md, "A fixed end image on a link").
+    handover, drop: how --context is handed over (module text). keep_latent: also write <out stem>_first.latent and
+    _final.latent, which a following take with handover "latent" needs.
     sound (default): also write the model's own sound as <out stem>_model.flac and, with a vocal, measure it against
     the vocal (out.json "sound_match", minimax.sound_match; "sound_extra" = its sound in the vocal's silences).
     spark: Spark Attention, per cent of the attention blocks kept. "default" = minimax.spark_default() (config
@@ -279,6 +368,11 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     if lmode not in minimax.LOCKS:
         raise ValueError(f"lock {lock!r}: one of {', '.join(minimax.LOCKS)}")
     frames = align(frames)
+    if handover not in HANDOVERS:
+        raise ValueError(f"handover {handover!r}: one of {', '.join(HANDOVERS)}")
+    if drop and (handover != "latent" or not context):
+        raise SystemExit("--drop needs --context and --handover latent")
+    held = held_latents(context, quality, w, h, drop) if context and handover == "latent" else None
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tag = f"{out.parent.name}_{out.stem}"
@@ -295,8 +389,11 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     names = [comfy.upload(r, f"h3ref_{tag}_{i}{Path(r).suffix}") for i, r in enumerate(refs)]
     up = comfy.upload(wav, f"h3ref_{tag}{wav.suffix}")
     end = comfy.upload(end_image, f"h3ref_{tag}_end{Path(end_image).suffix}") if end_image else None
-    ctx = None
-    if context:                                       # prefer the lossless tail the previous take left
+    ctx = hold = None
+    if held:
+        hold = {k: comfy.upload(f, f"h3ref_{tag}_{k}.latent") for k, f in held[0].items()}
+        hold["start"] = held[1]
+    elif context:                                       # prefer the lossless tail the previous take left
         c = Path(context)
         tail = c.with_name(c.stem + "_tail.mkv")
         ctx = comfy.upload(tail if tail.exists() else c, f"h3ref_{tag}_context{(tail if tail.exists() else c).suffix}")
@@ -304,12 +401,16 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     def take(locked):
         t0 = time.time()
         wf = workflow(names, up, prompt, frames, seed, f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode,
-                      quality, sound, spark, native, sol, lock=locked, context=ctx, end=end)
+                      quality, sound, spark, native, sol, lock=locked, context=ctx, end=end, hold=hold, keep=keep_latent)
         hist = comfy.run(wf, timeout=6 * 3600)
         fdir = out.with_suffix("")
         n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
         comfy.frames_to_mp4(fdir, out, FPS)
         _tail(fdir, n, out.with_name(out.stem + "_tail.mkv"))
+        if keep_latent:
+            for node, what in (("93", "first"), ("95", "final")):
+                for item in comfy.outputs(hist, node, kind="latents"):
+                    comfy.fetch(item, out.with_name(out.stem + LATENTS[what]))
         shutil.rmtree(fdir, ignore_errors=True)
         m = dict(kind="minimax_h3_ref2va", fps=FPS, frames=n, seed=seed, steps=steps, audio_mode=mode, quality=quality,
                  spark=spark, upscaler=("native" if native else "own") if quality else None,
@@ -317,6 +418,8 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
                  size=list(QUALITY[quality]["final"]) if quality else [w, h],
                  refs=[str(r) for r in refs], prompt=prompt, context=str(context) if context else None,
                  context_frames=CONTEXT_FRAMES if context else 0, delay_frames=0, seconds=round(time.time() - t0, 1))
+        if context:
+            m.update(handover=handover, context_drop=drop)
         if end_image:
             m["end_image"] = str(end_image)
         if sound:
@@ -399,6 +502,14 @@ def main():
     ap.add_argument("--context", metavar="PREV.mp4",
                     help="continue this earlier take seamlessly: its last 22 frames (~0.9 s) are anchored at frame 0 "
                          "of this one; cut them off when joining (multi-shot 'context' mode, h3-ref2va.md)")
+    ap.add_argument("--handover", choices=HANDOVERS, default="guide",
+                    help="with --context: guide (default) = the frames as pictures, redrawn by the model; latent = the "
+                         "previous take's own latent, locked (needs --keep-latent on that take)")
+    ap.add_argument("--drop", type=int, choices=DROPS, default=0,
+                    help="with --handover latent: leave out the previous take's last 17 frames; cut them off it when "
+                         "joining, and start the vocal slice 39 instead of 22 frames before its end")
+    ap.add_argument("--keep-latent", action="store_true",
+                    help="also save the take's latents (<out>_first.latent, _final.latent) for --handover latent")
     ap.add_argument("--end-image", metavar="PNG",
                     help="picture the take ends on, anchored on its last frame; give the same picture as a --ref too "
                          "(measured with --context, h3-context-chain.md)")
@@ -416,7 +527,9 @@ def main():
     if a.dry_run:
         wf = workflow([Path(r).name for r in a.ref], Path(a.audio).name if a.audio else "silence.wav", prompt,
                       a.frames, a.seed, "dry", a.width, a.height, a.steps, mode, a.quality, a.sound, spark,
-                      lock=a.lock == "on", context="prev.mp4" if a.context else None,
+                      lock=a.lock == "on", context="prev.mp4" if a.context and a.handover == "guide" else None,
+                      hold={"first": "first.latent", "final": "final.latent", "start": 0}
+                      if a.context and a.handover == "latent" else None, keep=a.keep_latent,
                       end=Path(a.end_image).name if a.end_image else None)
         size = QUALITY[a.quality]["final"] if a.quality else (a.width, a.height)
         print(json.dumps({"frames": align(a.frames), "seconds": round(align(a.frames) / FPS, 2), "audio_mode": mode,
@@ -426,7 +539,8 @@ def main():
         return
     print("->", render(a.ref, prompt, a.out, a.audio, mode, a.frames, a.seed, a.width, a.height, a.steps,
                        meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark,
-                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock, context=a.context, end_image=a.end_image))
+                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock, context=a.context, end_image=a.end_image,
+                       handover=a.handover, drop=a.drop, keep_latent=a.keep_latent))
 
 
 if __name__ == "__main__":

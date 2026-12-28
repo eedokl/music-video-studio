@@ -39,7 +39,7 @@ uv run chain_check.py takes/s3.mp4 --prev takes/s2.mp4 --sheet check/s3_sheet.jp
 ```
 
 The first shot is `shot`, every later one `context` unless it says `shot` (a hard cut). Shot length: 156 frames
-(-> 158, 6.6 s) worked; 22 of them are the hold, so each context shot adds ~5.7 s of film. The join drops those 22
+(-> 158, 6.6 s) worked; 22 of them are the hold and 17 are drawn again by the next shot (see Handover), so each context shot adds ~5 s of film. The join drops those 22
 frames and writes `<out>.seams.json` (where the seams are). A frame sheet of every take lands in `check/` - look at
 it before the next shot is rendered on top of it. Approve the chain in `dev`, then render it in `prod` (a new profile is
 a new take: every shot of the chain again, in order).
@@ -47,6 +47,45 @@ a new take: every shot of the chain again, in order).
 Redoing one shot changes the frames the next shot started from: `--redo` therefore redoes the following context shots
 as well. `--keep-next` keeps them, and the seam after the redone shot then jumps - only for the last shot or when the
 next shot is a hard cut anyway.
+
+## Handover: pictures or the locked latent (since 0.98.0)
+
+**Default for new chains: the locked latent and 17 frames drawn again.** A chain file without `"handover"` whose takes
+exist already goes on the way they were made (takes from before this default, also set-aside ones in `takes/alt`:
+`guide`), so an old chain does not change. `--dry-run` prints which one is used; write `"handover": "guide"` to get the
+pictures. `minimax_ref.py` by itself still defaults to `guide`.
+
+`"handover": "latent"` (`minimax_ref.py --handover latent`) writes the latent of the shot before into the
+first 22 frames of the next one and locks it (noise mask 0) in both passes, instead of handing the frames over as
+pictures. `"drop": 17` also leaves out the last 17 frames of every continued shot; the next shot starts before them and
+draws them again. Plan, vocal slices and join follow by themselves. Stock ComfyUI nodes only. Every take must keep its
+latents (the chain does that; by hand `--keep-latent`, ~23 MB per 158 frames in dev), and quality and size must stay the
+same along the chain. After a shot with an `end_image` nothing is dropped, or the film would never show that picture. After ComfyUI-H3-Motion-Context and the Geiru Context Suite (not needed).
+
+Measured on one seam (2026-12-28, scenes/h3_multishot/latent_pilot; same prompt and seed 31, PRISM dev, Spark 20 %, silent):
+
+| | guide | latent | latent + drop 17 |
+|---|---|---|---|
+| repeated frames against the original | 25.9 dB | 39.1 dB | 38.4 dB |
+| brightness, frames 17-21 (grey levels) | +2.6 | +1.1 | 0.0 |
+| sharpness, frames 17-21 | x1.32 | x1.09 | x0.99 |
+| picture change at the join (11 frames before) | 12.5 (3-8) | 7.6 (3-8) | 8.1 (4-8) |
+| time | 315 s | 257 s | 268 s |
+
+A sung seam (2026-12-28, scenes/erkenn_dich_selbst_nahtlos/latent_pilot; c12 -> c13, 226 frames, seed 31, vocal locked):
+
+| | guide (the film's take) | latent | latent + drop 17 |
+|---|---|---|---|
+| repeated frames against the original | 25.1 dB | 39.2 dB | 39.6 dB |
+| brightness, frames 17-21 | +6.6 | +1.4 | 0.0 |
+| sharpness, frames 17-21 | x1.51 | x1.07 | x1.01 |
+| picture change at the join (11 frames before) | 24.9 (13-16) | 16.2 (12-19) | 14.6 (13-21) |
+| mouth against the vocal, 5.4 s across the seam | r 0.41 | r 0.53 | r 0.49 |
+
+The mouth lag was -0.04 s in all three; the r differences are too small to rank them. The guide take has a slightly older
+prompt (wording of <Subject 2> and one rule) and so another c12 before it; its numbers are typical of the 31 seams of that
+film (median +4.4, x1.46). Two seams, one seed each: no `prod`, no chain of several latent links yet. The sound is not
+handed over (a sung chain gets its vocal slice anyway). A cross-dissolve inside a shot is a matter of the prompt and stayed one in all three.
 
 ## A sung chain
 
@@ -57,7 +96,7 @@ next shot is a hard cut anyway.
            {"name": "s2", "prompt": "prompts/s2.txt", "places": ["places/hall.png", "places/roof.png"]}]}
 ```
 
-`h3_chain.py` cuts the vocal slice of every shot itself: a context shot's slice starts 22 frames **before** the end of
+`h3_chain.py` cuts the vocal slice of every shot itself: a context shot's slice starts 22 frames (39 with the 17 dropped ones) **before** the end of
 the shot before, so the held frames hear the same words the shot before sang over them. The start comes from the real
 length of the finished takes. A slice without a voice is rendered silent; `"sung": true|false` on a shot decides by hand
 (needed when the stem carries a choir or bleed). The vocal is locked (`"lock": "on"`), and the join lays `song` under
