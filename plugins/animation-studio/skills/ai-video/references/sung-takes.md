@@ -23,6 +23,10 @@ came later (2026-12-26) from another film and was not compared with Wan, Happy W
 
 - **Wan 3.0** ran away in the second line of two-line takes (0.6-0.7 s early, twice) and was even on one line.
   A fixed offset does not repair that. Give it one line.
+  *Note, 2026-12-28:* a later measurement with SyncNet did not find this drift. Mouth against vocal, line 1 / line 2
+  (minus = mouth early): T24a -0.24 / -0.24 s, T30a -0.12 / -0.12 s, T30b -0.08 / -0.12 s, T35a -0.04 / -0.08 s.
+  The 0.6-0.7 s came from the mouth-opening curve; on T30a the user compared both by eye and SyncNet's offset fitted.
+  Four takes of 5-9 s, one film, one singer: the user keeps the one-line rule.
 - **Happy Wan** stayed at a constant offset over two lines (0.25 s early in one test, none in another). It sings
   short lines again in its own rhythm, and a second person tends to make large arm movements: write "his
   movements are small and slow, no waving, no raised arms".
