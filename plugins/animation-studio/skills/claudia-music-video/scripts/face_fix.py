@@ -20,7 +20,7 @@ references/lessons.md ("Far faces").
   --max-face N  threshold in px (default 85; project.json "face_fix": {"max_face": N})
   --tracker     auto (default): MediaPipe; RetinaFace (CPU PyTorch, own uv env, ~350 MB once) only where MediaPipe
                 finds no face or loses it (< 90 % of the frames) while the face is under 110 px - profiles, tiny
-                faces, crowds; mediapipe / retinaface = always that one (project.json "face_fix": {"tracker": ...})
+                faces, crowds; mediapipe / retinaface / solo (one dancer) = always that one (project.json "face_fix": {"tracker": ...})
 Project keys: "face_fix": false = never; shot "face_fix": true / false = always / never for that shot (true also
 fixes a face above the threshold); shot "face_hint": [x, y] (0-1) = which face in the first frame when several are seen
 (default: the large face nearest the middle); shot "face_ref" / project "face_fix": {"ref": ...} = picture(s) of the

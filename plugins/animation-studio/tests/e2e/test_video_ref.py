@@ -94,16 +94,21 @@ def run_plan(ctx):
         r = ctx.uv(REF, src, "--start", start, "--prompt", prompt, "-o", d / out, "--engine", engine, "--dry-run",
                    *more, check=ok)
         return json.loads(r.stdout[r.stdout.index("{"):]) if ok else r
+    m = go("She dances.", "h3-motion", "--face", start)
+    expect(m["frames"] == 124 and "LoraLoaderModelOnly" in m["nodes"], f"{m}")
     a, b, c = go(h3, "h3"), go(h3.replace("<Video 1> is a grey depth map.\n", ""), "h3-control"), go("A walk.", "ltx")
     expect(a["frames"] == b["frames"] == 124 and c["frames"] == 121, f"{a} {b} {c}")
     expect("MiniMaxH3FunControlNetApply" in b["nodes"] and "MiniMaxH3FunControlNetApply" not in a["nodes"], "control node")
     (d / "old.mp4").write_bytes(b"x")
     for what, r in (("h3 without Video 1", go("A walk.", "h3", ok=False)), ("control with Video 1", go(h3, "h3-control", ok=False)),
+                    ("motion with sections", go(h3, "h3-motion", ok=False)),
+                    ("--face with h3", go(h3, "h3", "--face", start, ok=False)),
+                    ("missing face", go("A dance.", "h3-motion", "--face", d / "no.jpg", ok=False)),
                     ("ltx with sections", go(h3, "ltx", ok=False)), ("odd size", go(h3, "h3", "--size", "1280x720", ok=False)),
                     ("short reference", go(h3, "h3", src=short, ok=False)), ("existing take", go(h3, "h3", out="old.mp4", ok=False))):
         expect(r.returncode != 0 and "Traceback" not in r.stdout, f"{what} must stop with a message:\n{r.stdout[-600:]}")
     expect((d / "old.mp4").read_bytes() == b"x", "existing take untouched")
-    ctx.note("three engines planned, six wrong calls refused")
+    ctx.note("four engines planned, nine wrong calls refused")
 
 
 def run_pose(ctx):
@@ -121,7 +126,7 @@ def run_pose(ctx):
 TESTS = [
     Test("video-ref-blockout", run_blockout, about="ai-video blockout_ref.py: Blender scene -> depth frames with one "
          "scale, red / blue limbs, scene untouched (CPU)"),
-    Test("video-ref-plan", run_plan, about="ai-video video_ref.py: plan of the three engines, wrong prompt / size / "
+    Test("video-ref-plan", run_plan, about="ai-video video_ref.py: plan of the four engines, wrong prompt / size / "
          "length / existing take refused (no GPU)"),
     Test("video-ref-pose", run_pose, about="ai-video pose_match.py: follows / swaps / drifts on synthetic joints"),
 ]

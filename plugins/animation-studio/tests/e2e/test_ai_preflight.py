@@ -156,6 +156,7 @@ R = {
                ace_flash.workflow("caption", "", "", "", 1)],
  "video_ref_h3": [video_ref.h3_workflow("i.png", "s.mp4", "l.mp4", "a.wav", "p", 124, 31, "x")],
  "video_ref_h3_control": [video_ref.h3_workflow("i.png", "s.mp4", "l.mp4", "a.wav", "p", 124, 31, "x", control=True)],
+ "video_ref_h3_motion": [video_ref.motion_workflow(["i.png", "f.png"], "s.mp4", "l.mp4", "a.wav", "p", 124, 31, "x")],
  "video_ref_ltx": [video_ref.ltx_workflow("i.png", "s.mp4", "a.wav", "p", 121, 31, "x")],
  "sam3_image": [sam3.image_workflow("i.png", "woman"), sam3.image_workflow("i.png", "woman", union=True)],
  "sam3_video": [sam3.video_workflow("c.mp4", "woman", max_objects=1)],

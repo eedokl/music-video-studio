@@ -32,10 +32,43 @@ face. Face, hair and clothes stayed the same woman in the other three takes (loo
 
 **So:** a rough blockout directs camera, set and the place of a body in every engine. The timing of the limbs is only an
 idea to H3 reference-to-video (right for about two seconds, then on its own); the ControlNet with the depth video holds
-it. Not tried: a dance, hands on objects, steps on the beat of a song.
+it. A dance: next section. Not tried: hands on objects, steps on the beat of a song.
+
+## A dance: the Motion Transfer LoRA (`--engine h3-motion`)
+
+Measured 2026-12-29 on one 5.2 s dance (stamps, a hand to the heart, a jump into a full turn, a wide landing), a lit
+plain mannequin from Blender as reference, seed 31, one take each. Legs and arms: correlation with the TRUE joints from
+Blender. Face: `face_id.py` median over 11 pictures and how many reach 0.40; the face is about 62 px wide.
+
+| take | legs / arms | delay | face | time |
+|---|---|---|---|---|
+| `h3` | -0.22 / -0.14 (same moves, own order) | - | 0.25, 0 | 666 s |
+| `h3-motion`, start image only | 0.99 / 0.93 | 0 frames | 0.09, 0: another woman, mouth moving | 605 s |
+| **`h3-motion --face`** | **1.00 / 0.94** | 0 frames | 0.25, 0; mouth mostly closed | 648 s |
+| `h3-motion`, then the face pass | as above | | 0.44, 7 | + 202 s |
+| **`h3-motion --face`, then the face pass** | as above | | **0.62, 9** | + 177 s |
+
+`h3-control` was not tried on this dance. The way:
+
+```
+uv run video_ref.py dance.mp4 --start start.png --face face.jpg --engine h3-motion --prompt "The woman dances alone ..." -o take.mp4
+uv run face_pass.py anchor take.mp4 --ref face.jpg          # paints the face onto the first crop; look at the picture
+uv run face_pass.py fix take.mp4 --tracker solo --anchor face_pass/take/anchor_v2.png --person "a woman with a black bob, blue eyes"
+```
+
+- The reference is a LIT video of the movement, not a depth video (only that was tried). The start image gives person,
+  clothes and place; it is not pinned, its pose need not be frame 0.
+- `--face`: ONE large front picture of the face, not a sheet with many small ones.
+- Both face-pass options are needed: the normal trackers lost the jumping face, and the start image does not show the
+  pose of frame 0 (r 0.58), so the pass would have taken the take's wrong face as its anchor.
+- Left over: 2-4 smeared pictures at the fastest moments, a short one-eyed blink near the start. Look at every frame there.
+- `pose_match.py` mixes up left and right on a faceless mannequin (it reported r -0.97 for a take that followed). Compare
+  with the joints exported from Blender, or look at the strip.
+- Not tried: other seeds, a phone video of a real person, two dancers, singing.
 
 ## Which one to take
 
+- **A dance or a gesture that must be exact: `h3-motion --face` + face pass.** About 14 min for 5 s.
 - **A figure whose movement counts: `h3-control` with the depth video.** Also the fastest H3 way (~5 min).
 - **A set or an object with rich detail that must keep its look, or a figure that simply passes by: `h3`.**
 - Never feed a drawn skeleton: the depth of a capsule mannequin does the same job and leaves no lines.
@@ -105,5 +138,5 @@ video, RTX 5090, one seed per case), which arrived at the same wiring:
 
 ## Open
 
-Several seeds per case, strengths below 1.0, extra pinned pictures in the middle of a take, fast movement, two figures, singing
+Several seeds per case, strengths below 1.0, extra pinned pictures in the middle of a take, two figures, singing
 under a reference video (the takes here are silent).

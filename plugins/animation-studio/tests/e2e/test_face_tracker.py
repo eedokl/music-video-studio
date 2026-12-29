@@ -63,6 +63,69 @@ try:
     out["bogus"] = "accepted"
 except SystemExit as e:
     out["bogus"] = str(e)
+# solo: one person jumping 300 px within three frames - the normal track loses the face, solo keeps it
+J = [[[300 + (300 if i >= 15 else 0), 200 - (90 if 14 < i < 18 else 0), 60, .99]] if i != 7 else [] for i in range(N)]
+s = fp.solo_track(frames, J)
+out["solo"] = dict(hits=s["hits"], normal=fp.track(frames, dets=J)["hits"], x=s["rows"][25]["x0"] + s["rows"][25]["side"] / 2)
+try:
+    fp.solo_track(frames, dets)
+    out["two"] = "accepted"
+except SystemExit as e:
+    out["two"] = str(e)
+# the pass covers every frame: the crop clip is padded to LTX's 8k+1
+out["length"] = [fp.pass_length(n) for n in (30, 97, 121, 124, 129)]
+fp.write_crop(frames, s["rows"], d / "crop.mp4", 24)
+out["crop"] = len(fp.read_frames(d / "crop.mp4"))
+# anchors: best fit among those with the right face; a given anchor that does not fit stops
+out["best"] = [fp.best_anchor([("a", .96, .94), ("b", .98, .88), ("c", .99, .2)]), fp.best_anchor([("a", .5, .9)]),
+               fp.best_anchor([("a", .8, None)])]
+rng = np.random.default_rng(1)
+f0 = cv2.resize(rng.integers(0, 255, (18, 32, 3), np.uint8), (W, H))
+cv2.imwrite(str(d / "good.png"), fp.first_crop(f0, s["rows"]))
+cv2.imwrite(str(d / "bad.png"), 255 - fp.first_crop(f0, s["rows"]))
+out["anchor"] = fp.given_anchor(d / "good.png", f0, s["rows"], d / "a.png", log=lambda x: None)["r"]
+try:
+    fp.given_anchor(d / "bad.png", f0, s["rows"], d / "b.png")
+    out["bad"] = "accepted"
+except SystemExit as e:
+    out["bad"] = str(e)
+# fix() end to end with a stubbed GPU: a silent video_ref take, all 30 frames changed, an old pass kept aside
+import comfy
+fp.identity_check = lambda *a, **k: dict(switch=None, min=None, skipped="test")
+fp.retina_faces = lambda c: J
+sent = {}
+comfy.ensure = comfy.lock = lambda *a, **k: None
+comfy.upload = lambda p, name=None: name or Path(p).name
+comfy.outputs = lambda *a, **k: []
+comfy.fetch_frames = lambda *a, **k: 0
+def run(wf, timeout=0):
+    sent["n"] = sent.get("n", 0) + 1
+    sent["length"], sent["text"] = wf["30"]["inputs"]["length"], wf["20"]["inputs"]["text"]
+    return {}
+comfy.run = run
+comfy.frames_to_mp4 = lambda src, dst, fps, crf=10: shutil.copy(d / "crop.mp4", dst)
+tk = d / "take.mp4"
+vw = cv2.VideoWriter(str(tk), cv2.VideoWriter_fourcc(*"mp4v"), 24, (W, H))
+for _ in range(N):
+    vw.write(f0)
+vw.release()
+f0r = fp.read_frames(tk)[0]
+cv2.imwrite(str(d / "good.png"), fp.first_crop(f0r, s["rows"]))
+(d / "take.json").write_text(json.dumps(dict(kind="video_ref", fps=24, prompt="x")))
+wk = d / "face_pass" / "take"
+wk.mkdir(parents=True)
+shutil.copy(d / "crop.mp4", wk / "pass_7.mp4")
+kw = dict(tracker="solo", anchor=d / "good.png", person="a man with a hat", log=lambda x: None)
+r1 = fp.fix(tk, **kw)
+r2 = fp.fix(tk, **kw)
+out["fix"] = dict(sent, changed=r1["face_fix"]["frames_changed"], again=r2["face_fix"]["frames_changed"],
+                  old=(wk / "pass_7_old1.mp4").exists())
+(d / "take.json").write_text(json.dumps(dict(kind="lipsync", fps=24, prompt="x")))
+try:
+    fp.fix(tk, **kw)
+    out["sung"] = "accepted"
+except SystemExit as e:
+    out["sung"] = str(e)
 print("RESULT " + json.dumps(out))
 '''
 
@@ -85,6 +148,14 @@ def run_face_tracker(ctx):
     a = o["auto"]
     expect(a["lost_near_line"] == ["retinaface", 28] and a["lost_near_face"][0] == "mediapipe" and
            a["found"][0] == "mediapipe", f"auto tracker rule: {a}")
+    expect(o["solo"]["hits"] == 29 and o["solo"]["normal"] < 20 and abs(o["solo"]["x"] - 600) < 3, f"solo track: {o['solo']}")
+    expect("second face" in o["two"], f"solo refuses two people: {o['two']}")
+    expect(o["length"] == [33, 97, 121, 129, 129] and o["crop"] == 33, f"padded length: {o['length']} {o['crop']}")
+    expect(o["best"] == ["b", None, "a"] and o["anchor"] > .99 and "does not fit" in o["bad"], f"anchors: {o}")
+    f = o["fix"]
+    expect(f["n"] == 1 and f["length"] == 33 and f["changed"] == f["again"] == 30 and f["old"] and "a man with a hat" in f["text"],
+           f"fix on a silent dance take: one render, every frame, second call reuses it: {f}")
+    expect("'audio'" in o["sung"], f"a sung take without its vocals still stops: {o['sung']}")
     ctx.note(f"retinaface dets: lead {lead['hits']}/30 frames, face {lead['low']:.0f}-{lead['face']:.0f} px, hint -> "
             f"left face; own cache; unknown tracker refused")
 

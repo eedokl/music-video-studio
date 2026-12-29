@@ -9,8 +9,8 @@ a pose video leads the camera and the layout of a new take; the start image give
 what it does not, prompt template, measured numbers: references/video-reference.md.
 
   uv run video_ref.py <reference: video or folder of f.%04d.png> --start start.png --prompt prompt.txt -o take.mp4
-         [--engine h3|h3-control|ltx] [--seed 31] [--size 1344x768] [--frames 124] [--strength 1.0] [--neg "..."]
-         [--dry-run]
+         [--engine h3|h3-control|h3-motion|ltx] [--face face.jpg] [--seed 31] [--size 1344x768] [--frames 124]
+         [--strength 1.0] [--neg "..."] [--dry-run]
 
 --engine
   h3          (default) MiniMax H3 reference-to-video on the PRISM build, standard `dev` profile of minimax_ref.py: the
@@ -19,11 +19,16 @@ what it does not, prompt template, measured numbers: references/video-reference.
   h3-control  the same start image and profile, the video through the H3 Fun ControlNet instead of <Video 1>. TAKE
               THIS FOR FIGURES: steps and arms stayed right to the end. Fine detail of a set can get lost. Feed depth,
               never a drawn skeleton (its lines appear in the picture). The prompt must not mention <Video 1>.
+  h3-motion   the Motion Transfer LoRA (Alissonerdx v1.0) on the same profile: TAKE THIS FOR A DANCE. A lit video of the
+              movement (a plain mannequin was tested) is copied pose for pose, without delay. The start image gives
+              person, clothes and place, it is NOT pinned and need not be frame 0. The face suffers: give a large
+              face picture with --face and run face_pass.py (--tracker solo) on the take afterwards.
+              --prompt: only the scene in plain prose, the wrapper the LoRA wants is put around it.
   ltx         LTX-2.3 with the Union-Control IC-LoRA. Closest outlines and fastest, but changes the look most.
               Plain prose prompt, 121 frames, no H3 sections.
 The H3 engines are test engines (licence: references/models.md).
-The start image must be frame 0 of the reference in the final look (same camera, same pose) - the script does not
-check that. The take is silent. The reference is brought to 24 fps, --size and the take's length; one that is too short
+Except for h3-motion the start image must be frame 0 of the reference in the final look (same camera, same pose) - the
+script does not check that. The take is silent. The reference is brought to 24 fps, --size and the take's length; one that is too short
 stops the run (nothing is stretched). --size: both sides multiples of 64 (1344x576 for scope).
 Writes take.mp4 + take.json and never over an existing take. Needs ComfyUI; takes the GPU lock.
 """
@@ -42,22 +47,60 @@ import comfy_models  # noqa: E402
 import minimax_ref as mr  # noqa: E402
 
 FPS = 24
-ENGINES = ("h3", "h3-control", "ltx")
+ENGINES = ("h3", "h3-control", "h3-motion", "ltx")
+MOTION_TAG = "motion_transfer:"          # the trigger the LoRA was trained with
 NEG = "blurry, warped structure, morphing, extra objects, text, watermark, cartoon, cut, camera shake"
+
+
+def motion_prompt(scene, face=False):
+    """The prompt of the h3-motion pilot around a scene in plain prose; face: a face picture is <Picture 2>."""
+    who = ("<Picture 1> is the character in the place. <Picture 2> is a close-up of the face of the same person." if face
+           else "<Picture 1> is the character.")
+    keep = "the facial features, eyes, skin and lips are exactly those of <Picture 2>; " if face else ""
+    return (f"{MOTION_TAG} subject_definitions: {who} summary: The character from <Picture 1> moves exactly as the person "
+            "in the guide video moves. retention_analysis: The face, hair, clothing, the place and the look of <Picture 1> "
+            f"stay exactly as in <Picture 1>; {keep}only the motion and its timing come from the guide video. "
+            f"detailed_description: {scene.strip().rstrip('.')}. overall_soundscape: Silent. non_diegetic_music: None.")
+
+
+def motion_workflow(refs, small, large, wav, prompt, frames, seed, prefix, size=(1344, 768), strength=1.0, spark=None,
+                    native_upscaler=None, sol_vae=None):
+    """minimax_ref's two-pass dev graph with refs = [start image] or [start image, face picture], the Motion Transfer
+    LoRA directly behind the model loader and the reference video as guide from frame 0 in both passes."""
+    wf = _dev_graph(refs, wav, prompt, frames, seed, prefix, size, spark, native_upscaler, sol_vae)
+    for i, (guider, ref, video) in enumerate((("30", "20", small), ("53", "50", large))):
+        g = wf[guider]["inputs"]
+        wf[f"20{i}"] = {"class_type": "LoadVideo", "inputs": {"file": video}}
+        wf[f"21{i}"] = {"class_type": "GetVideoComponents", "inputs": {"video": [f"20{i}", 0]}}
+        wf[f"27{i}"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {
+            "positive": g["conditioning"], "vae": ["4", 0], "latent": [ref, 1], "image": [f"21{i}", 0], "frame_idx": 0}}
+        g["conditioning"] = [f"27{i}", 0]
+    for n in wf.values():
+        for k, v in n["inputs"].items():
+            if v == ["1", 0]:
+                n["inputs"][k] = ["240", 0]
+    wf["240"] = {"class_type": "LoraLoaderModelOnly", "inputs": {
+        "model": ["1", 0], "lora_name": comfy_models.file("minimax_h3_motion_lora"), "strength_model": strength}}
+    return wf
+
+
+def _dev_graph(refs, wav, prompt, frames, seed, prefix, size, spark, native_upscaler, sol_vae):
+    """minimax_ref's silent two-pass dev graph at a free picture size."""
+    w, h = size
+    old = mr.QUALITY["dev"]
+    mr.QUALITY["dev"] = {**old, "first": (w // 2, h // 2), "final": (w, h)}
+    try:
+        return mr.workflow(refs, wav, prompt, frames, seed, prefix, mode="silence", quality="dev", spark=spark,
+                           native_upscaler=native_upscaler, sol_vae=sol_vae)
+    finally:
+        mr.QUALITY["dev"] = old
 
 
 def h3_workflow(start, small, large, wav, prompt, frames, seed, prefix, size=(1344, 768), control=False, strength=1.0,
                 spark=None, native_upscaler=None, sol_vae=None):
     """minimax_ref's two-pass dev graph + the start image pinned on frame 0 + the reference video, small in pass 1 and
     large in pass 2 (names in ComfyUI's input folder)."""
-    w, h = size
-    old = mr.QUALITY["dev"]
-    mr.QUALITY["dev"] = {**old, "first": (w // 2, h // 2), "final": (w, h)}
-    try:
-        wf = mr.workflow([start], wav, prompt, frames, seed, prefix, mode="silence", quality="dev", spark=spark,
-                         native_upscaler=native_upscaler, sol_vae=sol_vae)
-    finally:
-        mr.QUALITY["dev"] = old
+    wf = _dev_graph([start], wav, prompt, frames, seed, prefix, size, spark, native_upscaler, sol_vae)
     if control:
         wf["220"] = {"class_type": "ModelPatchLoader", "inputs": {"name": comfy_models.file("minimax_h3_fun_control")}}
     for i, (guider, ref, video) in enumerate((("30", "20", small), ("53", "50", large))):
@@ -113,12 +156,14 @@ def check_prompt(prompt, engine):
                          "(template: references/video-reference.md)")
     if engine == "h3-control" and has:
         raise SystemExit("engine h3-control has no <Video 1> - remove its lines from the prompt")
+    if engine == "h3-motion" and (has or "subject_definitions:" in prompt or "<Picture" in prompt or MOTION_TAG in prompt):
+        raise SystemExit("engine h3-motion wants only the scene in plain prose - its sections and picture tags are added")
     if engine == "ltx" and ("subject_definitions:" in prompt or "<Picture" in prompt or has):
         raise SystemExit("engine ltx wants plain prose, not the H3 sections and tags")
 
 
 def render(ref, start, prompt, out, engine="h3", seed=31, size=(1344, 768), frames=None, strength=1.0, neg=NEG,
-           dry_run=False):
+           dry_run=False, face=None):
     if engine not in ENGINES:
         raise ValueError(f"engine {engine!r}: one of {ENGINES}")
     if any(v % 64 or v <= 0 for v in size):
@@ -126,11 +171,21 @@ def render(ref, start, prompt, out, engine="h3", seed=31, size=(1344, 768), fram
     ltx = engine == "ltx"
     frames = ((frames or 121) - 1 + 7) // 8 * 8 + 1 if ltx else mr.align(max(frames or mr.MIN_FRAMES, mr.MIN_FRAMES))
     check_prompt(prompt, engine)
+    motion = engine == "h3-motion"
+    if face and not motion:
+        raise SystemExit("--face belongs to engine h3-motion (h3 / h3-control: a second picture turned the set white "
+                         "elsewhere, see references/video-reference.md)")
+    if motion:
+        prompt = motion_prompt(prompt, bool(face))
+        if not face:
+            print("  no --face: with the start image alone the face became another person's in the pilot")
     out = Path(out)
     if out.exists():
         raise SystemExit(f"{out} exists - takes are never overwritten, choose another name")
     if not Path(start).is_file():
         raise SystemExit(f"no start image {start}")
+    if face and not Path(face).is_file():
+        raise SystemExit(f"no face picture {face}")
     role = "comfy:ltx23" if ltx else "comfy:minimax_h3_prism"
     with tempfile.TemporaryDirectory() as tmp:
         small = conform(ref, Path(tmp) / "small.mp4", (size[0] // 2, size[1] // 2), frames)
@@ -138,6 +193,8 @@ def render(ref, start, prompt, out, engine="h3", seed=31, size=(1344, 768), fram
         wav = mr.silence(Path(tmp) / "silence.wav", frames / FPS)
         if dry_run:
             wf = (ltx_workflow("start.png", "small.mp4", "s.wav", prompt, frames, seed, "dry", size, strength, neg) if ltx
+                  else motion_workflow(["start.png"] + (["face.png"] if face else []), "small.mp4", "large.mp4", "s.wav",
+                                       prompt, frames, seed, "dry", size, strength) if motion
                   else h3_workflow("start.png", "small.mp4", "large.mp4", "s.wav", prompt, frames, seed, "dry", size,
                                    engine == "h3-control", strength))
             print(json.dumps({"engine": engine, "frames": frames, "seconds": round(frames / FPS, 2),
@@ -155,10 +212,14 @@ def render(ref, start, prompt, out, engine="h3", seed=31, size=(1344, 768), fram
             wf, node = ltx_workflow(up[0], up[1], up[2], prompt, frames, seed, prefix, size, strength, neg), "70"
         else:
             import minimax
-            wf, node = h3_workflow(up[0], up[1], comfy.upload(large, f"{tag}_large.mp4"), up[2], prompt, frames, seed,
-                                   prefix, size, engine == "h3-control", strength,
-                                   minimax.spark_usable(minimax.spark_default("dev")), minimax.upscaler(None),
-                                   minimax.decode_vae(None)), "60"
+            big, node = comfy.upload(large, f"{tag}_large.mp4"), "60"
+            fast = (minimax.spark_usable(minimax.spark_default("dev")), minimax.upscaler(None), minimax.decode_vae(None))
+            if motion:
+                refs = up[:1] + ([comfy.upload(face, f"{tag}_face{Path(face).suffix}")] if face else [])
+                wf = motion_workflow(refs, up[1], big, up[2], prompt, frames, seed, prefix, size, strength, *fast)
+            else:
+                wf = h3_workflow(up[0], up[1], big, up[2], prompt, frames, seed, prefix, size, engine == "h3-control",
+                                 strength, *fast)
         t0 = time.time()
         hist = comfy.run(wf, timeout=3 * 3600)
         fdir = out.with_name(out.stem + "_frames")
@@ -168,28 +229,30 @@ def render(ref, start, prompt, out, engine="h3", seed=31, size=(1344, 768), fram
     import clips
     clips.write_meta(out, kind="video_ref", engine=engine, fps=FPS, frames=n, seed=seed, size=list(size),
                      strength=strength, reference=str(ref), image=str(start), prompt=prompt, delay_frames=0,
-                     seconds=round(time.time() - t0, 1))
+                     seconds=round(time.time() - t0, 1), **({"lead_ref": str(face)} if face else {}))
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ref", help="motion reference: video, or folder of f.%%04d.png (blockout_ref.py)")
-    ap.add_argument("--start", required=True, help="frame 0 of the reference in the final look")
+    ap.add_argument("--start", required=True, help="frame 0 of the reference in the final look "
+                    "(h3-motion: the person in the place)")
+    ap.add_argument("--face", help="h3-motion: one large picture of the face, becomes <Picture 2>")
     ap.add_argument("--prompt", required=True, help="prompt text or a text file")
     ap.add_argument("-o", "--out", required=True)
     ap.add_argument("--engine", choices=ENGINES, default="h3")
     ap.add_argument("--seed", type=int, default=31)
     ap.add_argument("--size", default="1344x768")
     ap.add_argument("--frames", type=int, help="default 124 (H3) / 121 (LTX); rounded up to the engine's grid")
-    ap.add_argument("--strength", type=float, default=1.0, help="h3-control / ltx: only 1.0 was tried here")
+    ap.add_argument("--strength", type=float, default=1.0, help="h3-control / h3-motion / ltx: only 1.0 was tried here")
     ap.add_argument("--neg", default=NEG, help="ltx only")
     ap.add_argument("--dry-run", action="store_true", help="check inputs and print the plan, no GPU")
     a = ap.parse_args()
     p = Path(a.prompt)
     prompt = p.read_text(encoding="utf-8") if len(a.prompt) < 260 and p.is_file() else a.prompt
     out = render(a.ref, a.start, prompt, a.out, a.engine, a.seed, tuple(int(v) for v in a.size.lower().split("x")),
-                 a.frames, a.strength, a.neg, a.dry_run)
+                 a.frames, a.strength, a.neg, a.dry_run, a.face)
     if out:
         print("->", out)
 

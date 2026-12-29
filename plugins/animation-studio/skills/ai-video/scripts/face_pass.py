@@ -32,13 +32,20 @@ models/loras), the clip's json (image = start image, audio = vocals, prompt), co
         the tracked face the person the pass is for? (fix runs the same check first and stops on a wrong face)
   uv run face_pass.py still <start.png> [...] [--width 1344]   face widths in start images before the take is made
   uv run face_pass.py measure <clip.mp4> [...] [--tracker auto|retinaface]   face width (px, scaled to 1024 wide)
-  uv run face_pass.py fix <clip.mp4> [-o out.mp4] [--hint x y] [--seed 7] [--redo] [--tracker retinaface]
+  uv run face_pass.py anchor <clip.mp4> --ref face.jpg [--tracker solo] [--variants 3]   when the start image does not
+        show the pose of frame 0 (h3-motion and reference takes): paints the reference face onto the clip's own first
+        face crop (Qwen-Image 2.1, about 15 s per picture), measures the variants, prints the best -> LOOK at it, then:
+  uv run face_pass.py fix <clip.mp4> [-o out.mp4] [--hint x y] [--seed 7] [--redo] [--tracker retinaface|solo]
+        [--anchor painted.png] [--person "a woman with a black bob, blue eyes"]
         -> <clip>_g.mp4 + json (the clip's json plus "face_fix") + <clip>_g.sheet.jpg (top original, bottom fixed);
            the generated crop is kept in <clip dir>/face_pass/<clip stem>/pass_<seed>.mp4 - a second call only
            blends it in again (no GPU) unless --redo
   from face_pass import measure, fix
+--tracker solo: a dance or a jump with ONE person in the picture. RetinaFace without the "someone else's face" jump
+limit: on a dance take (2026-12-29) the other two kept the face in 56 and 90 of 124 frames, solo in 121.
 """
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -64,7 +71,8 @@ STILL_NEAR = 110       # `still`: largest face in a start image under this (px a
                        # raw; "Schrei den Regen an" / "Nachtschicht im Spiegel" 33-60 px soft, face pass on most takes)
 ANCHOR_R = 0.70        # anchor check: grey correlation (64 px) of the start-image crop with the clip's own first face crop;
                        # measured 2026-12-19 on 51 takes: fitting anchors 0.71-1.00, broken first frames at 0.03-0.66
-TRACKERS = ("mediapipe", "retinaface")
+TRACKERS = ("mediapipe", "retinaface", "solo")
+SOLO_OTHERS = 0.05     # solo: a second face of similar size in more than this share of the frames = not a solo, stop
 AUTO_HITS = 0.9        # "auto": MediaPipe found the face in fewer frames than this share ...
 AUTO_NEAR = 110        # ... and the face's small part is under this (px) - near the "far" line: ask RetinaFace
 MEASURE_V = 2          # bump when the tracking changes: cached <clip>.face.json files are measured again
@@ -235,7 +243,11 @@ def track(frames, hint=None, factor=FACTOR, dets=None):
     hits = sum(b is not None for b in boxes)
     if hits < max(3, len(frames) // 4):
         return None
-    tr = _smooth(boxes, 9)
+    return _rows(_smooth(boxes, 9), factor, W, H, hits, n_first)
+
+
+def _rows(tr, factor, W, H, hits, n_first):
+    """Smoothed face boxes -> the square crop of every frame + the numbers of the track."""
     fw = _smooth([tuple(t) for t in tr], 25)[:, 2]              # face size changes slowly: no zoom pumping
     rows = []
     for (cx, cy, _), w in zip(tr, fw):
@@ -243,13 +255,39 @@ def track(frames, hint=None, factor=FACTOR, dets=None):
         x0 = int(round(min(max(cx - side / 2, 0), W - side)))
         y0 = int(round(min(max(cy - side * 0.45, 0), H - side)))
         rows.append(dict(x0=x0, y0=y0, side=side, face=round(float(w), 1)))
-    return dict(rows=rows, hits=hits, faces_first=n_first, W=W, H=H, frames=len(frames),
+    return dict(rows=rows, hits=hits, faces_first=n_first, W=W, H=H, frames=len(rows),
                 face=round(float(np.median(fw)) * 1024 / W, 1), low=round(float(np.percentile(fw, 10)) * 1024 / W, 1))
+
+
+def solo_track(frames, dets, hint=None, factor=FACTOR):
+    """track() for ONE person who moves fast (dance, jump): every detection counts, however far the face jumped since
+    the frame before, and the smoothing is short (3 frames) so the crop does not lag behind. A second face as large
+    as half the lead's in more than SOLO_OTHERS of the frames stops it."""
+    H, W = frames[0].shape[:2]
+    dets = [dets[i] if i < len(dets) else [] for i in range(len(frames))]
+    others = sum(sum(c[2] >= 0.5 * max(q[2] for q in d) for c in d) > 1 for d in dets if d)
+    if others > SOLO_OTHERS * len(frames):
+        raise SystemExit(f"tracker solo: a second face in {others} of {len(frames)} frames - solo is for one person; use "
+                         "retinaface with --hint")
+    prev, boxes = None, []
+    for d in dets:
+        best = None
+        if d:
+            best = _choose(d, hint, W, H)[0] if prev is None else min(
+                d, key=lambda c: abs(c[0] - prev[0]) + abs(c[1] - prev[1]))
+            prev = best
+        boxes.append(best)
+    hits = sum(b is not None for b in boxes)
+    if hits < max(3, len(frames) // 4):
+        return None
+    return _rows(_smooth(boxes, 3), factor, W, H, hits, len(dets[0]))
 
 
 def _track(clip, frames, hint, tracker):
     if tracker not in TRACKERS:
         raise SystemExit(f"unknown face tracker {tracker!r} - one of {', '.join(TRACKERS)}")
+    if tracker == "solo":
+        return solo_track(frames, retina_faces(clip), hint)
     return track(frames, hint, dets=retina_faces(clip) if tracker == "retinaface" else None)
 
 
@@ -450,8 +488,18 @@ def _writer(out, w, h, fps, audio_from=None):
     return subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
 
+def pass_length(n):
+    """LTX renders 8k+1 frames and cuts every other length down: 124 frames came back as 121 and the last three showed
+    the old face. The pass renders the next length up instead."""
+    return (n - 1 + 7) // 8 * 8 + 1
+
+
 def write_crop(frames, rows, out, fps):
+    """The face crop as a clip of pass_length() frames; the extra ones play the end backwards and are not used."""
     import cv2
+    n = min(len(frames), len(rows))
+    order = list(range(n)) + [max(n - 2 - i, 0) for i in range(pass_length(n) - n)]
+    frames, rows = [frames[i] for i in order], [rows[i] for i in order]
     p = _writer(out, SIZE, SIZE, fps)
     for f, r in zip(frames, rows):
         s = r["side"]
@@ -494,6 +542,86 @@ def anchor_check(frame0, rows, out, log=print):
         return dict(r=round(k, 3), source="clip")
     log(f"  anchor check: ok (r {k:.2f})")
     return dict(r=round(k, 3), source="start image")
+
+
+def first_crop(frame0, rows, size=1024):
+    import cv2
+    r = rows[0]
+    s = r["side"]
+    return cv2.resize(frame0[r["y0"]:r["y0"] + s, r["x0"]:r["x0"] + s], (size, size), interpolation=cv2.INTER_LANCZOS4)
+
+
+ANCHOR_PROMPT = ("Sharp photo of the person of image 2 in the exact pose, framing, head size, head position, clothes, light and "
+                 "background of image 1. Keep the composition of image 1 unchanged. The face is the face of image 2: the "
+                 "same eyes, skin, nose, jaw and lips, lips only slightly parted. Hair and hair accessories exactly where "
+                 "they are in image 1. In focus, natural skin.")
+ANCHOR_SAME = 0.40      # ArcFace similarity a painted anchor must reach (pilot: 0.88-0.94)
+
+
+def best_anchor(rated):
+    """[(path, r, sim or None)] -> the path that lies best on the clip's first crop among those that fit it (ANCHOR_R)
+    and show the reference face (ANCHOR_SAME; sim None = no face_id_model, not judged); None when none does."""
+    ok = [x for x in rated if x[1] >= ANCHOR_R and (x[2] is None or x[2] >= ANCHOR_SAME)]
+    return max(ok, key=lambda x: x[1])[0] if ok else None
+
+
+def paint_anchor(clip, ref, tracker="solo", hint=None, variants=3, seed=1, prompt=ANCHOR_PROMPT, log=print):
+    """An anchor for takes that do not begin with their start image: the clip's own first face crop with the face of
+    ref, by qwen21.py (research licence, see there). Writes face_pass/<clip>/first.png + anchor_v<n>.png (older ones
+    are kept) -> path of the best or None. The pose must fit frame 0 and the face the reference - look at it anyway."""
+    import cv2
+    import face_id
+    clip = Path(clip)
+    if not Path(ref).is_file():
+        raise SystemExit(f"no reference picture {ref}")
+    frames = read_frames(clip)
+    t = _track(clip, frames, hint, tracker)
+    if t is None:
+        raise SystemExit(f"{clip.name}: no face found to track")
+    work = clip.parent / "face_pass" / clip.stem
+    work.mkdir(parents=True, exist_ok=True)
+    first = work / "first.png"
+    cv2.imwrite(str(first), first_crop(frames[0], t["rows"]))
+    import qwen21
+    rv = face_id.reference([str(ref)]) if face_id.available() else None
+    old = [int(m.group(1)) for p in work.glob("anchor_v*.png") if (m := re.fullmatch(r"anchor_v(\d+)", p.stem))]
+    rated = []
+    for i in range(variants):
+        out = work / f"anchor_v{max(old, default=0) + 1 + i}.png"
+        qwen21.edit([first, ref], prompt, out, 1024, 1024, seed + i)
+        im = imread(out)
+        fs = face_id.faces(im) if rv is not None else []
+        sim = None if rv is None else round(float(max(fs, key=lambda q: q[1])[0] @ rv), 2) if fs else 0.0
+        rated.append((out, round(_likeness(im, first_crop(frames[0], t["rows"])), 2), sim))
+        log(f"  {out.name}: fits frame 0 r {rated[-1][1]}, face like the reference {sim}")
+    best = best_anchor(rated)
+    log(f"  best: {best} - look at it next to {first.name}, then fix --anchor" if best else
+        f"  none fits (r >= {ANCHOR_R}, face >= {ANCHOR_SAME}) - another --seed or a sharper --ref")
+    return best
+
+
+def _likeness(a, b):
+    """Grey correlation of two pictures at 64 px."""
+    import cv2
+    a, b = (cv2.resize(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (64, 64), interpolation=cv2.INTER_AREA).astype(
+        np.float64).ravel() for x in (a, b))
+    return float(np.corrcoef(a, b)[0, 1]) if a.std() > 0 and b.std() > 0 else 0.0
+
+
+def given_anchor(anchor, frame0, rows, out, log=print):
+    """--anchor: the picture becomes the anchor or the pass stops - never a silent change to the clip's own face."""
+    import cv2
+    im = imread(anchor)
+    if im is None:
+        raise SystemExit(f"anchor not readable: {anchor}")
+    im = cv2.resize(im, (SIZE, SIZE), interpolation=cv2.INTER_AREA)
+    k = _likeness(im, first_crop(frame0, rows, SIZE))
+    if k < ANCHOR_R:
+        raise SystemExit(f"the anchor {Path(anchor).name} does not fit the clip's first face crop (r {k:.2f} < {ANCHOR_R}) - "
+                         "made with another --tracker? `face_pass.py anchor` paints one; nothing rendered")
+    cv2.imwrite(str(out), im)
+    log(f"  anchor check: {Path(anchor).name} fits (r {k:.2f})")
+    return dict(r=round(k, 3), source=str(anchor))
 
 
 def _mask(side):
@@ -576,11 +704,12 @@ def sheet(before, after, rows, out, cols=7, cell=200):
 
 # ---------------------------------------------------------------- LTX workflow
 
-def crop_prompt(meta):
-    """Prompt for the face crop from the clip's prompt: the person, the sung words, sharp eyes - no scene, no framing."""
+def crop_prompt(meta, person=None):
+    """Prompt for the face crop from the clip's prompt: the person, the sung words, sharp eyes - no scene, no framing.
+    person: the description to use instead of the one found in the clip's prompt."""
     p = meta.get("prompt", "")
     m = re.search(r"\b(an? (?:woman|man|girl|boy)\b.*?)(?:, (?:she|he) |\. )", p)
-    person = m.group(1).rstrip(" ,") if m else "the person"
+    person = person or (m.group(1).rstrip(" ,") if m else "the person")
     he = bool(re.match(r"an? (man|boy)\b", person))
     w = re.search(r'words "([^"]+)"', p)
     sing = (f' {"He" if he else "She"} sings the words "{w.group(1)}", {"his" if he else "her"} lips clearly form every '
@@ -663,17 +792,22 @@ def who(clip, hint=None, ref=None, tracker="mediapipe", any_face=False, log=prin
 
 
 def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print, tracker="mediapipe", ref=None,
-        any_face=False):
+        any_face=False, anchor=None, person=None):
     """Run the pass on one clip -> out (default <clip>_g.mp4) + json + sheet. The generated face crop is kept in
     <clip dir>/face_pass/<clip stem>/pass_<seed>.mp4: a second call only blends again (no GPU) unless redo=True.
     Before anything is rendered the lead check (lead_check) makes sure the tracked face is the person the pass is
     for: ref = reference picture(s) of that face (default: the clip json's lead_ref / Subject 1 of a reference take);
-    any_face=True accepts the face nearest the middle when no reference can decide."""
+    any_face=True accepts the face nearest the middle when no reference can decide.
+    tracker "solo": one dancing person - an unlike face does not stop the pass, it is what the pass repairs.
+    anchor: a picture of the first face crop to use instead of the start image (paint_anchor)."""
     import cv2
     clip = Path(clip)
     out = Path(out) if out else clip.with_name(clip.stem + "_g.mp4")
     meta = clips.read_meta(clip)
+    silent = meta.get("kind") == "video_ref" and not meta.get("audio")        # these takes are silent by design
     for k in ("image", "audio"):
+        if (k == "image" and anchor) or (k == "audio" and silent):
+            continue
         if not meta.get(k) or not Path(meta[k]).exists():
             raise SystemExit(f"{clip.name}: the clip json has no usable '{k}' - the pass needs the start image and the "
                              f"shot's vocals")
@@ -684,7 +818,7 @@ def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print
     t = _track(clip, frames, hint, tracker)
     if t is None:
         raise SystemExit(f"{clip.name}: no face found to track")
-    t, lead = lead_check(clip, frames, t, hint, meta, ref, tracker, any_face, log)
+    t, lead = lead_check(clip, frames, t, hint, meta, ref, tracker, any_face or tracker == "solo", log)
     (work / "lead.json").write_text(json.dumps(lead), encoding="utf-8")
     (work / "track.json").write_text(json.dumps(t, indent=0), encoding="utf-8")
     ident = identity_check(frames, t["rows"], log)
@@ -692,20 +826,41 @@ def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print
     if ident["switch"] is not None and ident["switch"] < 24:
         raise SystemExit(f"{clip.name}: the track leaves the first person at frame {ident['switch']} - give --hint x y "
                          f"on the right face, nothing rendered")
-    done = work / f"pass_{seed}.mp4"
+    done, made = work / f"pass_{seed}.mp4", work / f"pass_{seed}.json"
+    if anchor and not Path(anchor).is_file():
+        raise SystemExit(f"no anchor {anchor}")
+    recipe = dict(tracker=tracker, hint=list(hint) if hint else None,
+                  anchor=hashlib.sha256(Path(anchor).read_bytes()).hexdigest() if anchor else None)
+    if done.exists() and not redo:       # a kept pass fits only the track and anchor it was made with
+        before = json.loads(made.read_text(encoding="utf-8")) if made.exists() else None
+        if before != recipe if before else (anchor or tracker == "solo"):
+            i = 1
+            while (work / f"pass_{seed}_old{i}.mp4").exists():
+                i += 1
+            done.replace(work / f"pass_{seed}_old{i}.mp4")
+            log(f"  the kept pass was made with another track or anchor - kept as pass_{seed}_old{i}.mp4, rendering anew")
     gpu = 0
     if redo or not done.exists():
         import comfy
         write_crop(frames, t["rows"], work / "crop.mp4", fps)
-        start_crop(meta["image"], t["rows"], t["W"], t["H"], work / "start_crop.png")
-        anchor = anchor_check(frames[0], t["rows"], work / "start_crop.png", log)
-        (work / "anchor.json").write_text(json.dumps(anchor), encoding="utf-8")
+        if anchor:
+            used = given_anchor(anchor, frames[0], t["rows"], work / "start_crop.png", log)
+        else:
+            start_crop(meta["image"], t["rows"], t["W"], t["H"], work / "start_crop.png")
+            used = anchor_check(frames[0], t["rows"], work / "start_crop.png", log)
+        (work / "anchor.json").write_text(json.dumps(used), encoding="utf-8")
+        length = pass_length(len(frames))
+        sound = meta.get("audio")
+        if silent:
+            import minimax_ref
+            sound = minimax_ref.silence(work / "silence.wav", length / fps)
+            log("  the take is silent: the pass runs on silence")
         comfy.ensure()
         comfy.lock("face_pass", "comfy:ltx23")
         tag = re.sub(r"[^A-Za-z0-9_.-]", "_", f"face_{clip.stem}_{seed}")
         t0 = time.time()
         wf = workflow(comfy.upload(work / "crop.mp4", f"{tag}.mp4"), comfy.upload(work / "start_crop.png", f"{tag}.png"),
-                      comfy.upload(meta["audio"], f"{tag}.wav"), len(frames), prompt or crop_prompt(meta),
+                      comfy.upload(sound, f"{tag}.wav"), length, prompt or crop_prompt(meta, person),
                       ", ".join(x for x in (meta.get("negative"), NEG_EYES) if x), seed,
                       f"animation-studio/face_pass/{tag}")
         hist = comfy.run(wf, timeout=3600)
@@ -713,6 +868,7 @@ def fix(clip, out=None, hint=None, seed=SEED, redo=False, prompt=None, log=print
         comfy.fetch_frames(comfy.outputs(hist, "70"), fdir)
         comfy.frames_to_mp4(fdir, done, fps, crf=10)
         shutil.rmtree(fdir, ignore_errors=True)
+        made.write_text(json.dumps(recipe), encoding="utf-8")
         gpu = round(time.time() - t0)
     n = paste(clip, frames, t["rows"], read_frames(done), out, fps, stop=ident["switch"])
     sheet(frames, read_frames(out), t["rows"], out.with_suffix(".sheet.jpg"))
@@ -742,10 +898,21 @@ def main():
     f.add_argument("--seed", type=int, default=SEED)
     f.add_argument("--redo", action="store_true", help="generate the face again (else a kept pass is only re-blended)")
     f.add_argument("--tracker", choices=TRACKERS, default="mediapipe",
-                   help="retinaface: CPU PyTorch tracker for tiny faces / profiles / crowds (face_track_retina.py)")
+                   help="retinaface: CPU PyTorch tracker for tiny faces / profiles / crowds (face_track_retina.py); "
+                        "solo: the same for one dancing or jumping person")
+    f.add_argument("--anchor", help="picture of the first face crop to pin on frame 0 (see the anchor command)")
+    f.add_argument("--person", help='the person in words, e.g. "a woman with a black bob, blue eyes, freckles" '
+                                    "(default: taken from the clip's prompt)")
     f.add_argument("--ref", help="reference picture(s) of the face the pass is for, ';'-separated (lead check)")
     f.add_argument("--any-face", action="store_true",
                    help="several faces and no reference: accept the face nearest the middle")
+    n = sub.add_parser("anchor", help="paint the reference face onto the clip's first face crop (GPU, ~15 s a picture)")
+    n.add_argument("clip")
+    n.add_argument("--ref", required=True, help="one large picture of the face")
+    n.add_argument("--tracker", choices=TRACKERS, default="solo", help="the same as in the fix that follows")
+    n.add_argument("--hint", type=float, nargs=2)
+    n.add_argument("--variants", type=int, default=3)
+    n.add_argument("--seed", type=int, default=1)
     w = sub.add_parser("who", help="lead check only (CPU): is the tracked face the person the pass is for?")
     w.add_argument("clips", nargs="+")
     w.add_argument("--hint", type=float, nargs=2)
@@ -766,6 +933,8 @@ def main():
                 else "STOP " + r["why"].split(" - ", 1)[-1][:90]
             print(f"{v:60s} {c}")
         raise SystemExit(1 if bad else 0)
+    if a.cmd == "anchor":
+        raise SystemExit(0 if paint_anchor(a.clip, a.ref, a.tracker, a.hint, a.variants, a.seed) else 1)
     if a.cmd == "still":
         near = STILL_NEAR * a.width / 1344
         for p in a.images:
@@ -783,7 +952,8 @@ def main():
                                                       f"{r['hits']}/{r.get('frames', '?')} frames, {used} ")
             print(f"{v:38s}{'far' if r['far'] else '':5s}{c}")
     else:
-        fix(a.clip, a.out, a.hint, a.seed, a.redo, tracker=a.tracker, ref=a.ref, any_face=a.any_face)
+        fix(a.clip, a.out, a.hint, a.seed, a.redo, tracker=a.tracker, ref=a.ref, any_face=a.any_face, anchor=a.anchor,
+            person=a.person)
 
 
 if __name__ == "__main__":
