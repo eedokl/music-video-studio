@@ -724,3 +724,15 @@ overlays on events: film-finish `references/hud-overlays.md`. The rest:
 - **Review in small steps.** The user judged single seams, single overlays and before / after pairs, not whole films; sixteen
   versions in the end, each one kept, each compared with the last frame by frame so that only the wanted places differ.
 - Not checked: whether another singer, language or place behaves the same with this model.
+
+## The second film with Muse, from sheets only ("Drop by Drop", 2026-12-29: 4:06, 60 shots, 1080p)
+
+Prompts, lips, choir, covers, props: ai-video `references/muse.md`, "What a second film taught". Words on signs: film-finish
+`references/sign-text.md`. The rest:
+
+- **Order at the end:** cut accepted -> eyes only on the small faces (11 shots, before / after strips) -> upscale -> colour back from the
+  original -> signs painted -> overlays. The shots without an eye pass can be upscaled while the strips are being looked at.
+- **Fact cards stay about 5 s.** The first version was too short to read (user).
+- **The upscaler can bleach the pupils** of a small face in a side glance (about 80 px wide at 1280). Compare eyes before and after the
+  upscale, not only before and after the eye pass. The user looked at the full version and kept it.
+- **Judge small faults in the full 1080p file**, not on enlarged stills or the phone copy.

@@ -18,6 +18,7 @@ keys; the ones marked **new** are optional and only read by the factory and the 
 | `set`, `set_short` | a set-library name (`"server_room"`) or free place text | place + light + master in compose, checklist |
 | `look` | a look-library name (`"painted_storybook"`) or a claudia look | style sentence (compose), light sentence |
 | `line` / `sing` | the sung words | sung vs silent, `<d>` / `@Audio1` / MAGI words |
+| `sing_after` **new** | `"Until the"` / `""` | words sung between the cut and the end of the take (default: from `analysis/song_sheet.json` or the plan's `sheet`; `""` = nothing is sung there) |
 | `wardrobe` | `"a grey blazer over a white top"` | outfit (else the character's, else the brief's) |
 | `wave`, `mic` | `true` / `false` | switch rules off on purpose |
 | `hands` **new** | `"both hands around the mug"` | hand position (otherwise looked for in `action`) |
@@ -43,4 +44,4 @@ Project keys read: `takes` (`short` / `long` / `mixed`; missing = `short`, the p
 - **Vary** size, angle and start pose from shot to shot; check the start-image sheet for repeats.
 - **One place, one master picture**; singles of the same place are cut from it, not prompted anew.
 - **References are originals** from the character library, never a picture made in this project.
-- **Length**: plan + 1.5-2 s reserve per take; the user's standard for action shots is 6-9 s.
+- **Length**: plan + 1.5-2 s reserve per take (Muse Video 2: about 0.5 s, its end does not freeze), with the words sung in the reserve (`sing_after`, or from the sheet); the user's standard for action shots is 6-9 s.

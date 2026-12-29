@@ -69,6 +69,19 @@ def run_compose(ctx):
     expect("0 stop" in r.stdout, f"the composed prompts must pass the rules:\n{r.stdout}")
     ctx.note(f"compose: h3 {len(h3)} chars, magi {out['s02']['seconds']} s, seedance {out['s03']['seconds']} s, 0 stop")
 
+    # the reserve after the cut is sung too: its words come from the sheet or the shot, unknown ones are reported
+    expect(r.stdout.count("words sung there are unknown") == 2, f"two sung shots without a sheet need a note each:\n{r.stdout}")
+    plan = read_json(proj / "project.json")
+    plan["sections"][2]["sing_after"] = ""                          # said by hand: nothing is sung there
+    write_json(proj / "project.json", plan)
+    words = [("We", 1.1), ("keep", 1.6), ("on", 5.0), ("Until", 7.6), ("the", 8.2), ("morning", 8.65), ("comes", 9.4)]
+    write_json(proj / "analysis" / "song_sheet.json", {"words": [{"word": w, "t": t, "end": t + 0.3} for w, t in words]})
+    r = ctx.uv(COMPOSE, proj / "project.json", env=env)
+    out = read_json(proj / "factory_prompts.json")                  # s01: cut at 7.5, the take ends at 8.7
+    expect("<d>[English] We keep the lights on Until the</d>" in out["s01"]["prompt"]
+           and out["s01"]["sung_after_cut"] == "Until the" and out["s03"]["sung_after_cut"] == ""
+           and "words sung there are unknown" not in r.stdout, f"words of the reserve:\n{out['s01']}\n{r.stdout}")
+
     # best-of: keep s02 (a still from the start image) and find it by its action
     (proj / "start").mkdir(exist_ok=True)
     ctx.ff("-f", "lavfi", "-i", "color=c=blue:s=640x360", "-frames:v", "1", proj / "start" / "s02.png")

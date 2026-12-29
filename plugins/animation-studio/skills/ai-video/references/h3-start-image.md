@@ -126,6 +126,9 @@ middle; in "Nachtschicht im Spiegel" about 10 of 33 takes got the pass on an ext
 now runs a lead check first (`face_pass.py who` runs it alone over a batch, CPU): the tracked face is compared with
 the lead's reference (`--ref`, clip json `lead_ref`, or Subject 1 of a reference-mode take). A better match in the
 first frame is tracked instead, and a wrong face stops the pass before any GPU time is spent.
+It also stopped a shot in which the lead spins at the start and a second woman stands beside her ("Drop by Drop", 2026-12-29): while
+the lead's face was turned away, the tracker had taken the other one. Cure: begin the pass after the spin, at the first frame in which
+the lead faces the camera again; the blurred frames before it do not need it.
 
 ## How to prompt
 

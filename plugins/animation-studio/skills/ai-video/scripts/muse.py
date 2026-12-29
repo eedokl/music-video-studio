@@ -5,7 +5,7 @@
 # exclude-newer = "2026-11-14T00:00:00Z"
 # ///
 """Muse Video 2 takes (Meta) on Higgsfield through the higgsfield CLI: a singer performs a piece of our own vocal,
-starting from a picture. Hosted, PAID per second; picture, prompt and vocal leave the machine.
+built from reference pictures (face, costume, place). Hosted, PAID per second; pictures, prompt and vocal leave the machine.
 Guide with the prompt template: references/muse.md.
 
   uv run muse.py cost    <work> [take ...]            price of each take + notes on its prompt (nothing is generated)
@@ -18,23 +18,32 @@ Guide with the prompt template: references/muse.md.
 
 Nothing is sent without BOTH --send and --confirm-credits <the price the dry run printed>: the number is the user's
 release for exactly this job. A job the service rejects is reported and never retried or reworded by this script.
+A sung take whose prompt seconds do not fit the voice measured in the song is not sent either (vocal_times.py; the reserve
+after the cut counts too). --times-ok "why" overrides it knowingly.
 Login, keys and balance stay with the CLI; this script reads and stores none of them.
 
 <work>/muse/takes.json (paths relative to <work>, times in song seconds):
   {"vocals": "stems/lead.wav", "song": "song.wav", "sheet": "analysis/song_sheet.json", "aspect": "16:9",
-   "pre": 0.4, "reserve": 1.5,
-   "takes": {"07": {"from": 50.3, "to": 56.5, "image": "ai/start/07.png", "prompt": "prompts/07.txt"},
+   "pre": 0.4, "reserve": 0.5,
+   "takes": {"07": {"from": 50.3, "to": 56.5, "refs": ["refs/face.png", "refs/costume.png", "refs/place_empty.png"],
+                    "prompt": "prompts/07.txt"},
              "09": {"from": 70.0, "to": 75.0, "image": "ai/start/09.png", "audio": false, "prompt": "..."}}}
   prompt      text or a .txt path. "[[50.3-53.7]]" (song seconds) becomes "0.3-3.7 s", "[[50.3]]" becomes "0.3 s".
               The closing lines (no subtitles; the sentence that makes Muse copy the vocal) are added when missing
-  image       the start picture = @Image1;  "refs": [more pictures] = @Image2 ...
+  refs        the pictures in this order = @Image1, @Image2 ...: face sheet first, then costume, partner, empty place, and
+              if needed a layout (a faceless grey sketch). THE DEFAULT for Muse: the take does not begin on a finished
+              picture, because a slightly wrong face in it stays in the whole take
+  image       only on purpose: a start picture = @Image1 ("refs" then count from @Image2), e.g. for a take without a
+              known face in it. "cost" and "make" say so
   pick        instead of image: the start picture picked for this key in <work>/selection.json ("start")
   frame_of    instead of image: {"take": "x.mp4", "at": 3.95}, the frame of another take the cut leaves on
   audio       false = a silent take, no vocal is sent
   pre         the piece of the vocal starts this long before "from"
-  reserve     the take runs at least this much longer than "to", for the cut
+  reserve     the take runs at least this much longer than "to", for the cut (default 0.5; whole seconds are
+              rounded up). Muse does not freeze at the end, so it needs no more; MAGI-2 does
   slice       [start, seconds]: own boundaries instead of from / to / pre / reserve
-  sing        only this many seconds of the vocal, then silence up to the end of the take
+  sing        only this many seconds of the vocal, then silence up to the end of the take. Only when nothing is sung
+              there: otherwise the lips are closed while the song sings on, and the reserve cannot be used in the cut
 A take is 4 to 30 whole seconds. With "sheet" the words the vocal runs on into after "to" are added to the prompt, and every
 lyric line of the prompt is compared with the measured words: other words, or a start more than 0.12 s off, give a note.
 "song" (the full mix) gives a second file <take>_d<n>_song.mp4 with the song under the picture, to judge the lips.
@@ -53,9 +62,11 @@ import urllib.request
 import _studio  # noqa: E402
 _studio.use()
 import higgsfield as H  # noqa: E402  (same folder: the CLI, the release, the record)
+import vocal_times  # noqa: E402  (same folder: the voice in the song against the seconds in the prompt)
 
 MODEL = "muse_video_2_0"
 SHORTEST, LONGEST, SWEET, MAX_IMAGES = 4, 30, 10, 20
+RESERVE = 0.5        # seconds after the cut: room to move it, nothing else. The 1.2-2 s of other engines are for a frozen end
 COPY_LINE = "Copy the audio from @Audio1 exactly without any changes."
 # the sentences Meta's guide lists for taking a soundtrack over unchanged
 COPY = re.compile(r"(copy the audio from @audio1 (exactly without any changes|as is)|(keep|preserve) (the audio from "
@@ -86,7 +97,7 @@ def close_prompt(text, with_audio, extra=""):
     return out + ("\n" + COPY_LINE if with_audio else "")
 
 
-def prompt_notes(text, duration, with_audio, images):
+def prompt_notes(text, duration, with_audio, images, start=True):
     """Known traps (references/muse.md) as notes; a tag without a file stops."""
     notes, low = [], text.lower()
     for kind, n in (("Image", images), ("Audio", int(with_audio)), ("Video", 0)):
@@ -99,8 +110,14 @@ def prompt_notes(text, duration, with_audio, images):
                 notes.append(f"@{kind}{k} is sent but not named in the prompt")
     if re.search(r"@(image|audio|video)\d", re.sub(r"@(Image|Audio|Video)\d", "", text)):
         notes.append("tags are case-sensitive: write @Image1, @Audio1")
-    if not re.search(r"open(s|ing)?\s+(directly\s+)?on\s+@image1", low):
+    opens = re.search(r"open(s|ing)?\s+(directly\s+)?on\s+@image\d", low)
+    if start == "image":
+        notes.append("starts from a finished picture: its face stays in the take, right or wrong. Muse gets references instead "
+                     '("refs": face sheet, costume, empty place) unless this is on purpose')
+    if start and not opens:
         notes.append('no "The clip opens directly on @Image1": without it the picture is only a reference, not the first frame')
+    if not start and opens:
+        notes.append('the prompt opens on a reference picture: the sheet would be the first frame. Describe the first moment in words')
     late = [x for x in re.findall(r"(\d+(?:\.\d+)?) s\b", text) if float(x) > duration + 0.05]
     if late:
         notes.append(f"seconds after the end of the {duration} s take: {', '.join(late)}")
@@ -135,7 +152,10 @@ def line_notes(text, start, words):
     for a, b, line in re.findall(r'([\d.]+)\s*[-–]\s*([\d.]+) s, [^":\n]{1,60} sings:?\s*"([^"]+)"', text):
         a, b = float(a), float(b)
         heard = [w for w in words if a - .15 <= w["t"] - start <= b - .04]
-        if [x for w in heard for x in plain(w["word"])] != plain(line):
+        said, sung = plain(line), [x for w in heard for x in plain(w["word"])]
+        if re.search(r"([^\W\d_])\1\1", line.lower()):         # a long note is written long: "paaaaale" = "pale"
+            said, sung = ([re.sub(r"(.)\1+", r"\1", x) for x in q] for q in (said, sung))
+        if sung != said:
             notes.append(f'{a}-{b} s: the prompt has "{line}", the vocal has "{" ".join(w["word"] for w in heard) or "nothing"}" there')
         elif abs(heard[0]["t"] - start - a) > .12:
             notes.append(f'"{line}" starts at {heard[0]["t"] - start:.2f} s in the vocal, the prompt says {a} s')
@@ -155,7 +175,9 @@ def start_image(w, tid, s):
         if image:
             return image
         H.stop(f'take "{tid}": no start image is picked for "{s["pick"]}" yet (selection.json)')
-    H.stop(f'take "{tid}": "image" (the start image), "pick" or "frame_of" is missing')
+    if s.get("refs"):
+        return None
+    H.stop(f'take "{tid}": "refs" (face sheet, costume, empty place) is missing')
 
 
 def span(w, tid, s, with_audio):
@@ -169,7 +191,7 @@ def span(w, tid, s, with_audio):
         if s["to"] <= s["from"]:
             H.stop(f'take "{tid}": "to" must be later than "from"')
         start = max(0.0, s["from"] - (get("pre", 0.4) if with_audio else 0.0))
-        duration = max(SHORTEST, math.ceil(s["to"] + get("reserve", 1.5) - start - 1e-6))
+        duration = max(SHORTEST, math.ceil(s["to"] + get("reserve", RESERVE) - start - 1e-6))
     if not SHORTEST <= duration <= LONGEST:
         H.stop(f'take "{tid}" would be {duration:g} s long - Muse takes are {SHORTEST} to {LONGEST} s')
     return start, int(duration)
@@ -197,6 +219,12 @@ def build(w, tid):
         text = (w.dir / text).read_text(encoding="utf-8")
     text, extra, notes = song_marks(text.strip(), start), "", []
     sheet = w.cfg.get("sheet")
+    if with_audio and sing < duration:
+        notes.append(f'"sing" cuts the vocal after {sing:g} s; if the song sings on there, the last {duration - sing:g} s '
+                     "cannot be used in the cut (closed lips over a sung line)")
+    elif with_audio and not sheet and "to" in s and start + duration - s["to"] > 0.3:
+        notes.append('the vocal runs on past "to" - name the words it runs into in the prompt, or give "sheet" so they '
+                     "are added")
     if with_audio and sheet and "from" in s and "to" in s:
         if not (w.dir / sheet).is_file():
             H.stop(f'"sheet": {sheet} not found')
@@ -211,10 +239,11 @@ def build(w, tid):
             extra = (f"From {after[0]['t'] - start:.1f} s the same singer keeps singing, while the action simply "
                      f'continues: "{" ".join(x["word"] for x in after)}"\n')
     text = close_prompt(text, with_audio, extra)
-    images = [start_image(w, tid, s), *s.get("refs", [])]
+    first = start_image(w, tid, s)
+    images = [*([first] if first else []), *s.get("refs", [])]
     if len(images) > MAX_IMAGES:
         H.stop(f'take "{tid}": {len(images)} pictures, Muse takes {MAX_IMAGES}')
-    notes += prompt_notes(text, duration, with_audio, len(images))
+    notes += prompt_notes(text, duration, with_audio, len(images), first and ("frame" if "frame_of" in s else "image"))
 
     pf, wav = w.sd / "prompts" / f"{tid}.json", w.sd / "audio" / f"{tid}.wav"
     for d in (pf.parent, wav.parent, w.sd / "start", w.sd / "takes"):
@@ -238,6 +267,13 @@ def build(w, tid):
         opts += ["--audio-references", w.rel(wav)]
     return opts, {"slice_from": round(start, 3), "slice_to": round(end, 3), "duration": duration,
                   "audio": bool(with_audio), "image": images[0]}, notes, text
+
+
+def times(w, a_take, info, text):
+    if not info["audio"]:
+        return []
+    return vocal_times.problems(text, w.dir / w.cfg["vocals"], info["slice_from"], info["duration"],
+                                w.take(a_take).get("sing"))
 
 
 def save_take(w, entry, url):
@@ -266,7 +302,8 @@ def save_take(w, entry, url):
 def cmd_cost(a):
     w, total, unknown = Work(a.work), 0.0, 0
     for tid in a.takes or sorted(w.takes):
-        opts, info, notes, _ = build(w, tid)
+        opts, info, notes, text = build(w, tid)
+        notes += ["TIMES: " + x for x in times(w, tid, info, text)]
         c, out = H.price(w.dir, opts)
         print(f"{tid:8s} {info['duration']:2d} s  {'%g credits' % c if c is not None else 'no price: ' + out[-120:]}")
         for n in notes:
@@ -288,6 +325,8 @@ def cmd_make(a):
         print(f"   note: {x}")
     if a.show_prompt or not a.send:
         print("--- prompt ---\n" + text + "\n--------------")
+    if not vocal_times.gate(a, times(w, a.take, info, text)):
+        return H.EXIT_REFUSED
     if not H.release(a, c, f"take {a.take}"):
         return 0
     t0 = time.time()
@@ -306,6 +345,9 @@ def cmd_make(a):
         H.stop(f"take {a.take}: status {status}, no file. {err}\nIt may still be running and be charged: look at the "
                "jobs on Higgsfield before sending it again.", 1)
     print(f"{entry['file']}  ({status}, {c:g} credits)" + (f"\n{entry['with_song']}  (with the song)" if "with_song" in entry else ""))
+    if info["audio"]:
+        print("audio in / audio out (vocal_times.py --out):")
+        vocal_times.report_in_out(w.sd / "audio" / f"{a.take}.wav", f)
     print("Look at it before the next take (references/muse.md 'Checking a take'): is the face free, the gesture right, "
           "the mouth in time (mouth.py), does it move (take_motion.py)? Then `keep`, or `keep --reject --note`.")
     return 0
@@ -345,6 +387,7 @@ def main():
     add("cost", cmd_cost).add_argument("takes", nargs="*")
     m = add("make", cmd_make, "take")
     m.add_argument("--show-prompt", action="store_true")
+    m.add_argument("--times-ok", metavar="WHY", help="send although the measured voice does not fit the prompt")
     H.paid(m)
     add("fetch", cmd_fetch, "take", "n")
     H.record_commands(sub, Work)

@@ -9,6 +9,9 @@ A hosted model on the same CLI as Seedance (`seedance.md` "The CLI": binary, pro
   singer in a white dress dances with a partner among wedding guests, two lyric lines in English. One shot, no benchmark.
 - **[film]** one whole film made with it, 2026-12-27/28 ("Let Me Do That for You": 5:12, 720p takes enlarged to 1080p, most
   shots sung in English, up to ten people). One or a few takes per finding, no controlled test: strong hints, not laws.
+- **[film 2]** a second film, 2026-12-29 ("Drop by Drop": 4:00, 60 shots, sung in English by one singer and a choir), 58 shots
+  made from sheets only. The first take was used for 48 of them (two after a small retouch). Most entries compare the failed prompt with
+  the one that worked: one take each, other sentences changed too, so strong hints, not laws.
 - **[Meta]** Meta's documentation and prompting guide, read 2026-12-26 (dev.meta.ai/docs/muse-video and
   dev.meta.ai/docs/skills/muse-video-2-guide.md).
 - **[skills]** two German prompt skills by other users ("muse-prompts", "musikvideo-skill" of 2026-12-23), retold in
@@ -45,6 +48,28 @@ Blocked by Meta: famous people, politicians, well-known film characters. Results
 The pages read do not say how finished videos may be used: **read Meta's and the platform's terms before
 publishing** a film with Muse takes.
 
+## Before the first take: the sheets of the film
+
+User's rule (2026-12-29), and how the finished film was made: **first all sheets, then the takes.** Go through the shot
+list once and write down everything that appears in more than one shot. Each of these gets ONE picture of its own; every take
+of the film uses the same files, so that nothing changes from shot to shot.
+
+| Sheet | What is on it |
+|---|---|
+| every figure | front, side, back in the film's costume + one large portrait, plain background; one sheet per state (costume change, wet, greyed) |
+| every group | the whole group in a row, each person once, always the same number (dancers, colleagues, crowd figure) |
+| every reused object | the object alone, several views, one per state (glass empty / half / full; box closed / open / wet; sign front / back) |
+| every place | the EMPTY place, no people, no loose props that move; one per light (day, evening, rain). Dancers already in the place picture end up in that pose again |
+
+- Making them: draw a good storyboard picture once, then let the image model take the people out of it - that gives the empty
+  place in the look of the film. Objects the same way: "only the mug of image 1, four views".
+- Look at each sheet large before the first take: a mistake in a sheet is in every clip afterwards. Face sheets also with
+  `face_id.py`.
+- Keep a list (sheet -> file -> shots) in the project and pick the "refs" of a take from it: figures first, then objects, then
+  the place, a layout last. Up to 20 pictures are allowed; send only what is in the shot.
+- Something that appears in a single shot needs no sheet: the prompt describes it.
+- Storyboard pictures are not repaired for the takes: they are not sent.
+
 ## The recipe for a sung take
 
 1. **Vocal:** the lead stem alone, cut exactly to the length of the take (WAV, 48 kHz), handed over directly with
@@ -52,10 +77,20 @@ publishing** a film with Muse takes.
    run to the end of the piece [ours].
 2. **Word times:** measure them again on the lead stem of exactly this passage, with more than one window. Two old word
    lists of our song were up to 0.9 s apart; four Whisper runs on short windows agreed to about 0.1 s [ours].
-3. **Start image:** the finished start image of the shot, already in motion (hair and skirt flying), as the only image
-   reference. The prompt says "The clip opens directly on @Image1". It is an ordinary reference, but the first frame
-   matched our picture in all four takes [ours]. A face sheet in other clothes was not tried (with Wan 3.0 it jumped into
-   the picture, `sung-takes.md`).
+3. **References, no start picture** (user's rule, 2026-12-29). Hand over what must stay the same, each as its own picture
+   and named at first mention: the character's **face** large (the face sheet, first), the **costume** (front, side, back),
+   every partner, the **empty place**. The prompt describes the first moment in words, already in motion.
+   - Why: Muse keeps the face of the picture a take opens on. Storyboard pictures are drawn from a costume sheet and are
+     often a little off (rounder face, freckles gone); that face then stays for the whole take, worst in close-ups.
+     Sheets plus one picture of the empty place gave the best likeness in a finished film [film].
+   - Order and wording of that film: "The same office as in @Image3, now without other people. The picture is built as in
+     @Image2: Claudia from @Image1 stands beside ..." - of its 120 recorded takes none opened on a picture [film].
+   - The storyboard picture is for people. If the layout must be exact, add one picture for it, after the sheets: "The picture
+     is built as in @Image4". Look at a large face in it first: a wrong one there beats the sheet [film]. Without that
+     risk: a **grey sketch without faces** (a Blender frame; as a layout for still images it held places and camera
+     exactly, for Muse takes untested here).
+   - Exceptions, on purpose only: a shot without a known face, or a take that continues another one (`frame_of`).
+   - Not measured: the same shot once each way. Our four pilot takes had only a start picture, and the first frame matched it [ours].
 4. **Length:** plan 1-2 s more than the cut needs. About 10 s is where the model follows a script best [Meta].
 5. **Last line of the prompt, alone and word for word:** `Copy the audio from @Audio1 exactly without any changes.`
    One of eight sentences Meta lists for this. Without it Muse sings the song anew after a few seconds [skills]. With
@@ -80,9 +115,9 @@ Plain English sentences, lyric lines with their seconds. The user's verdict afte
 how to prompt it" about the second one, only with nothing happening in front of the singer. That is this template:
 
 ```
-The clip opens directly on @Image1 and is one continuous shot, no cuts. <light: source and side>, <what glows behind>, looks like a modern feature film, natural skin, soft contrast, her face bright in the warm light. The scene reaches right up to all four straight edges of the picture.
+One continuous shot, no cuts. The whole scene takes place in the room of @Image3. <light: source and side>, <what glows behind>, looks like a modern feature film, natural skin, soft contrast, her face bright in the warm light. The scene reaches right up to all four straight edges of the picture.
 
-<Name> is the woman with <hair> from @Image1. Her face, <marks> and <clothes> stay exactly as in @Image1. <Who else is in the picture, one sentence each.> <The others> dance around them with closed lips. <Name> is the only one who sings, in <language>, with the voice from @Audio1. Her lips form exactly the words that are heard. After the turn her face stays turned to the camera and sharp.
+<Name> is the woman from @Image1: her face, <hair> and <marks> stay exactly as in @Image1. She wears <clothes> from @Image2. <Who else is in the picture, one sentence each.> <The others> dance around them with closed lips. <Name> is the only one who sings, in <language>, with the voice from @Audio1. Her lips form exactly the words that are heard. After the turn her face stays turned to the camera and sharp.
 
 0.0-1.2 s: <Name> is in the middle of a fast dance turn. <Partner> keeps the raised arm up and lets go of her other hand. She spins one full turn under the raised arm, all the way around, her back to the camera for a moment, and lands with her face to the camera. Her skirt flies out into a wide circle and her hair whips around.
 0.3-3.7 s, <Name> sings: "<line 1>"
@@ -150,6 +185,12 @@ sentence. A new prompt for one fault lost the pose and the acting the user liked
   song-analysis `align_words.py`; `muse.py` compares every line of the prompt with the sheet.
 - Write pauses out ("between the lines her lips are closed"), but not where the song has none.
 - No smile, shrug or blow right on the last word: it is pulled into the word and swallows it.
+- **Reserve about 0.5 s, not 1.5-2 s** (user, 2026-12-29). The long reserve comes from MAGI-2, whose last 0.3-0.4 s freeze.
+  Three Muse takes measured that day (5, 6 and 10 s) had no still frame at all, and every second is paid. Whole seconds are
+  rounded up, so plan `from`/`to` so that the rounding is not a full extra second.
+- Song times first: `muse.py` measures the voice and refuses to send a take whose seconds do not fit (`vocal_times.py`).
+- The reserve after the cut is sung too: let the vocal run on and name its words (`sung-takes.md`, "Plan the words of the
+  reserve too"). A vocal cut off at the end of the line gives closed lips over a sung line.
 - "Only <Name> sings, <the other> says nothing, lips and jaw still", also for someone seen from behind.
 - Whispering: "she does not sing, she whispers, her lips move only a little".
 - The face is most like the sheet when it is large and one slow thing happens. A broad laugh changes it most: give her the small
@@ -162,7 +203,15 @@ sentence. A new prompt for one fault lost the pose and the acting the user liked
 - A group must be visible side by side from the start: people who hide each other in a doorway disappear.
 - A Blender dance as `--video-references` was judged much worse than a plain prompt.
 - Four solos in 8 s worked with one good still and four windows.
-- Short dress and fast turns: ask for white dance shorts under it.
+- Short dress and fast turns: write "the white skirt always falls smoothly over her thighs", and give the hands something to do
+  ("snaps the fingers of both hands at the height of her shoulders").
+- **Dance shorts under the skirt: none by default, and the user decides** (2026-12-29). Do not put them in a prompt, a sheet or
+  a picture on your own, and do not work around it either: no slower turn, no higher camera, no other change to the planned shot
+  beyond the line above. Make the take as planned and show it; the user judges the result and says whether it is fine, gets a retake or a zoom.
+- With a yes to shorts, for that shot only: they came out too long in some takes, so write the length: "short white dance shorts that end
+  well above the hem of the skirt, hidden while she stands" (wording untested), and check the length in the first take.
+  Mention them once and never next to the hands: in one shot a hand lifted the skirt in both takes whose prompt had shorts, the
+  third without them was clean [film 2]. Probably, not proven, the cause: other takes with the shorts in the prompt were fine.
 - She enjoys what she does ("dances with joy while she does it, playful look"): the user wanted this in every take that is not grave.
 
 **Hands and props**
@@ -188,6 +237,42 @@ sentence. A new prompt for one fault lost the pose and the acting the user liked
 - No big flight in under 3 s: rushed, small figures, smeared at 720p. Short shots stay near.
 - Places that come back are described in words every time (leaning, collapsed, broken panels), with the state of the costume at
   the end of the take before.
+
+## What a second film taught [film 2]
+
+**Lips: six of the nine shots that had to be repeated for a fault failed here.** Failed wording -> what the good take said:
+
+| fault | what the good take said |
+|---|---|
+| the first word has no lips: she first raised her head from the keyboard | "In the very first moment she already looks straight into the camera, her face lifted and fully visible, and her lips open for the first word \"You\"." Business with hands and props goes to the partner |
+| words behind a fixed grin, or a laugh over the first word | "she does not laugh and does not grin"; the big smile only "after the last word"; "sings every word with a lively, wide-moving mouth" |
+| mouth closes on a long note | write the word long in the lyric line ("paaaaaale", "chaaaaair"); "one single very long note, her mouth is wide open the whole time and does not close once"; "She is still singing when the clip ends" instead of "after the last line her lips are closed" |
+| lips closed during a spin | no spin on a lyric line: she leans on someone, sings the line, then pushes herself off and dances on; "her face stays turned to the camera the whole time" |
+| short words mumbled | the mouth shape of each word: "\"I'm\" with an open jaw, \"turning\" with rounded lips, \"into\" with visible teeth, \"you\" long with pushed-out round lips" |
+| a pointing or wiping hand in front of the mouth | "points from the hip, her hand stays at the height of her waist"; "her arm never passes in front of her mouth" |
+
+**Choir and soloist in one take** worked when it was said twice who sings and who is silent. First in general: "Two voices take turns in
+@Audio1. First the choir: <names> sing together, Claudia's lips are closed. Then Claudia alone, everyone else has closed lips."
+Then in the lines: `0.1-1.8 s, the choir, <names>, sings: "Drop by drop"` / `2.5-4.3 s, Claudia sings: "I'm turning into you"`.
+In the first tests, which opened on a picture, the choir sang in one shot and stayed silent in both takes of another.
+
+**A change of face, hair or clothes needs a cover.** Turning around was not enough: the face jumped in plain sight. Good: a coat held up
+"in front of her whole head: only dark grey cloth can be seen where the face would be", then thrown aside, plus "from the moment she
+turns her back her human face is never seen again"; for the hair a flash of light from behind during a fast turn. Never blur a face
+for it (user: "looks silly").
+
+**Props**
+- Say how many and in which hand: "exactly one coffee cup and exactly one phone", "the cup in her right hand, the phone in her left";
+  after handing over "then her own hands are empty". Without it a second phone appeared.
+- Describe a thing whole, also the part outside the first picture. "The thick wooden stick of a big sign" ended sawn off, without a sign.
+  "One long wooden pole, taller than both of them; on its top, high above their heads, one big empty cardboard sign", with the
+  camera moving back to show it, worked.
+
+**Layout picture:** a figure in it came twice, once from the picture and once from the text. The take without the layout picture was clean.
+Use one only when the arrangement cannot be said in words.
+
+**Retouch before paying again.** A logo on a facade and a wrong number on a counter (100000 instead of 10000) were repaired in the
+finished takes by code. Text that matters (signs, titles) is painted on afterwards: film-finish `references/sign-text.md`.
 
 Camera moves that worked: prompt-factory `references/camera-toolbox.md`, "With Muse Video 2".
 
@@ -224,7 +309,7 @@ sending again.
   model trained for cinematic scenes. Ours: light in plain words and "looks like a modern feature film" gave a natural
   picture; naming the film stock brought the black frame. For a scene that shall look like found footage, take the
   "Authentic <format> filmed by <whom>" opening, with that format's own faults and sounds (untested here).
-- *Start image.* "musikvideo-skill" advises against it. Meta describes it, and it held for us; sheets plus one picture of the
+- *Start image.* Decided: references instead (step 3). "musikvideo-skill" advises against it. Meta describes it, and it held for us; sheets plus one picture of the
   empty place worked as well and gave the best likeness for a new angle [film].
 - *Character sheet.* "musikvideo-skill" wants the front view without a head, so that the face comes from the large
   portrait; Meta recommends several views plus a face close-up. Untested here.
@@ -239,6 +324,6 @@ sending again.
    measured word times.
 4. Movement (`take_motion.py`): 6.8 / 13.2 / 7.5 / 8.1 for the four takes. The 13.2 is the user's favourite, but guests passing
    the lens count in it as well.
-5. Face, marks, jewellery and clothes against the start image.
+5. Face, marks, jewellery and clothes against the face sheet and the costume sheet, not against the storyboard picture.
 6. The user judges lips and swing in the running clip with the song; put versions side by side for that. The assistant's
    favourite of the first three was not the user's.

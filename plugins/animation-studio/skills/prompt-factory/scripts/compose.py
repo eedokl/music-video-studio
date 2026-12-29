@@ -21,6 +21,10 @@ The dialects are the ones the films found (ai-video references):
             silent), with the place and light from the set library
   magi      the style sentence first, one continuous shot, the action with an end, "sings ALL the vocals of
             audio 1 ... at their exact timing", whole seconds <= 30
+
+A take runs on after the cut (the reserve). The vocal runs on there too, so the prompt names those words as well: from
+the measured words of the song sheet ("sheet" of the plan, default analysis/song_sheet.json) or the shot's "sing_after"
+("" = nothing is sung there). Without either, a sung shot gets a note: lips without words make the reserve useless.
 """
 import argparse
 import json
@@ -97,6 +101,17 @@ def cast(P, s):
     return out
 
 
+def reserve_words(P, s, base, end):
+    """The words sung between the cut and the end of the take. None = unknown (no sheet, no "sing_after")."""
+    if "sing_after" in s:
+        return str(s["sing_after"]).strip()
+    f = base / P.get("sheet", "analysis/song_sheet.json")
+    if "to" not in s or not f.is_file():
+        return None
+    words = json.loads(f.read_text(encoding="utf-8")).get("words") or []
+    return " ".join(w["word"].strip() for w in words if s["to"] - 0.05 <= w["t"] < end - 0.15) if words else None
+
+
 def context(P, s, base, engine):
     who = cast(P, s)
     set_item = libraries.resolve("set", s.get("set"), P, base)
@@ -111,10 +126,13 @@ def context(P, s, base, engine):
     secs = plan + lead + RESERVE.get(engine, (LEAD, TAIL))[1]
     if engine == "magi":
         secs = min(30, math.ceil(secs))
+    after = reserve_words(P, s, base, s.get("from", 0) - lead + secs) if sung else ""
+    if after:
+        words = f"{words} {re.sub(chr(34), '', after)}"
     return {"s": s, "sid": factory._sid(s), "engine": engine, "who": who, "set": set_item, "look": look_item,
             "place": place, "near": near, "light": light, "objects": (set_item or {}).get("objects") or [],
             "sung": sung, "words": words.rstrip(",;:."), "lang": LANGS.get(str(s.get("language") or P.get("language", "en"))[:2], "English"),
-            "plan": plan, "seconds": round(secs, 2), "take_from": round(s.get("from", 0) - lead, 3),
+            "after": after, "plan": plan, "seconds": round(secs, 2), "take_from": round(s.get("from", 0) - lead, 3),
             "size": factory._framing_class(s.get("framing")), "world": (look_item or {}).get("world", "photo")}
 
 
@@ -283,8 +301,12 @@ def compose_shot(P, s, base, engine):
     rec = {"engine": engine, "prompt": prompt, "negative": neg, "refs": s.get("refs") or refs,
            "start_image": start, "seconds": c["seconds"], "take_from": c["take_from"],
            "audio": {"from": c["take_from"], "dur": c["seconds"]} if c["sung"] else None,
+           "sung_after_cut": c["after"] or "",
            "set": (c["set"] or {}).get("_name"), "look": (c["look"] or {}).get("_name")}
     notes = [f"{a['name']} has no wardrobe (shot / character / brief)" for a in c["who"] if not a["wardrobe"]]
+    if c["after"] is None:
+        notes.append("the take runs on after the cut, but the words sung there are unknown - give the plan a \"sheet\" "
+                     "or the shot \"sing_after\"; otherwise the lips are wrong there and the reserve cannot be used")
     if s.get("set") and not c["set"] and len(str(s["set"]).split()) <= 3:
         notes.append(f"set \"{s['set']}\" is not in the set library - used as free text")
     if s.get("look") and not c["look"]:

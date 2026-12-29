@@ -71,6 +71,21 @@ came later (2026-12-26) from another film and was not compared with Wan, Happy W
   low / medium / high with the reasons. On the twelve takes above it put the four bad ones on high and the
   middling one on medium; it called one good take with a 4.5 s pause medium and missed a slightly late second line.
 - **Generate 1.5-2 s more than the place in the film**, and never use the last 0.4 s of a MAGI-2 take (frozen).
+  Muse Video 2 has no frozen end: about 0.5 s is enough there (`muse.md`).
+- **Measure the voice in the song before every sung take and compare it with the seconds in the prompt** (user,
+  2026-12-29), over the whole take with its reserve: `vocal_times.py <lead stem> --from S --seconds N --prompt P`. Free, one
+  second. `muse.py` and `seedance.py` do it themselves and do not send a take that fails; a project script of its own and
+  the local engines need the call before the render. Whisper word times alone are not enough: a word reported at 41.94 s was
+  heard at 42.2 s.
+- **After the take: audio in against audio out first** (user, 2026-12-29): `vocal_times.py <sent.wav> --out <take.mp4>`
+  compares the vocal that was sent with the sound in the take, second by second (offset, drift, sung anew, singing in the
+  silence). Only when that fits does a mouth measurement say anything; a mouth curve against the song mixes both errors.
+- **Plan the words of the reserve too.** The vocal piece and the prompt both run on to the end of the take: same stem, the
+  words that are really sung there, with their seconds. Never fade the vocal out or pad it with silence at the end of the
+  planned line: the lips close while the song sings on, the cut cannot move and the extra seconds are worthless (it
+  happened several times, last on 2026-12-29 with three Muse takes of a project script). Closed lips, a look or a smile
+  after the line belong only where the stem is really silent - measure it. `compose.py`, `muse.py` and `seedance.py` add
+  the words from the song sheet; a project script of its own must do the same.
 - **Walking only in gaps of the song**, then a hard cut. A sung take in a wide shot with an entrance lost the
   face and the lip sync. Sung takes are close; a close-up of the character as a second image reference holds
   her face (not with Wan 3.0, see above).
@@ -93,7 +108,8 @@ the first pilot (r 0.76 at 0.04 s), with a walking singer and a moving camera.
                       0.5-4.3s: she sings "<line>", her lips forming each word exactly when it sounds in
                       audio 1; <one small action>
                       4.3-5.9s: she sings "<line>"; ...
-                      5.9-7s: lips closed; <look>
+                      5.9-7s: the words the song goes on with, as another line - "lips closed; <look>" only if the
+                      stem is silent there
 [Camera]              one line: a slow dolly back from the two-shot to a medium shot of her; the same
                       continuous take from start to end
 [Core Requirements]   lip sync word by word; faces, hair and clothes as in image 1; solid furniture; no text

@@ -61,6 +61,16 @@ The take's sound is copied; encoding through studio-core `encoding.h264` (crf 14
 
 - **A sign that seems to stand still still needs tracking.** Two signs beside a printer swung by up to 6 px; the print stood
   still and the user saw it at once.
+- **Hang the text on the surface, not on the outline.** While a sign is being raised its upper edge is outside the picture and
+  has to be guessed; in the frame in which it came into view the word jumped 6 px to the right, and the user saw it at once ("Drop by Drop",
+  2026-12-29). Cure: rectify the board per frame with the outline corners, then align the PAPER itself (creases, stains, torn edge) to
+  one sharp reference frame (OpenCV ECC on the high-passed picture, affine, chained over the frame before and older ones; hands and parts
+  outside the picture masked). The error at the jump fell from 6 to 1.4 px, afterwards mostly below 0.1. `sign_text.py` does NOT do this, it
+  follows the outline; the film used its own scripts.
+- **Check it with a second method**: optical flow of points on the bare board against the step of the track, frame by frame. Points on
+  a hand in front of the board give nonsense there, so look at those frames. A slow-motion before / after pair shows the user the result.
+- **Paint after enlarging**, on the finished 1080p piece, so that the upscaler does not redraw the letters. A painted sign must not
+  give away a line that comes later in the film: the other signs stayed blank.
 - **Look at the whole path of the sign, also when it falls or leaves the picture.** In "Schrei den Regen" a corner
   slid out at the bottom while the board fell: the "corner" found there was the edge point, the text squeezed and
   jumped for four frames. Nobody saw it on the stills of the calm part. Check `--sheet` over the full text range, run

@@ -59,6 +59,7 @@ import _studio  # noqa: E402
 _studio.use()
 import config  # noqa: E402
 import higgsfield  # noqa: E402
+import vocal_times  # noqa: E402
 from higgsfield import (EXIT_REJECTED, REJECTED, create, ffmpeg, paid, price, record_commands,  # noqa: E402
                         release, stop)
 
@@ -122,6 +123,9 @@ def build(w, tid, write=True):
     elif with_audio and duration - (s["to"] - start) > 0.5 and "sing" not in s:
         notes.append('the piece of the vocal runs on past "to" (it must fill the take) - name the words it runs into '
                      'in the prompt, or give "sheet" so they are added')
+    if with_audio and float(s.get("sing", duration)) < duration:
+        notes.append(f'"sing" cuts the vocal after {float(s["sing"]):g} s; if the song sings on there, the rest of the take '
+                     "cannot be used in the cut (closed lips over a sung line)")
     pf = w.sd / "prompts" / f"{tid}.json"
     image = s.get("image")
     if "frame_of" in s:
@@ -212,6 +216,16 @@ def cmd_make(a):
         print(f"   note: {x}")
     if a.show_prompt or not a.send:
         print("--- prompt ---\n" + text + "\n--------------")
+    if info["audio"]:           # Seedance prompts may quote a line without seconds: then only a cut-off vocal is checked
+        s, stem = w.take(a.take), w.dir / w.cfg["vocals"]
+        timed = vocal_times.LINE.search(text)
+        found = vocal_times.problems(text, stem, info["slice_from"], info["duration"], s.get("sing"))
+        found = found if timed else [x for x in found if x.startswith("the vocal is cut")]
+        if not timed:
+            print("   voice in the song: " + (", ".join(f"{x:.1f}-{y:.1f} s" for x, y in vocal_times.voiced(
+                stem, info["slice_from"], info["duration"])) or "none") + " - compare it with the words in the prompt")
+        if not vocal_times.gate(a, found):
+            return higgsfield.EXIT_REFUSED
     if not release(a, c, f"take {a.take}"):
         return 0
     t0 = time.time()
@@ -290,6 +304,7 @@ def main():
     m.add_argument("work")
     m.add_argument("take", help="ONE take per call")
     m.add_argument("--show-prompt", action="store_true")
+    m.add_argument("--times-ok", metavar="WHY", help="send although the measured voice does not fit the prompt")
     paid(m)
     p = sub.add_parser("probe")
     p.set_defaults(run=cmd_probe)

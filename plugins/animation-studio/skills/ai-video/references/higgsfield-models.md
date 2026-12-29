@@ -73,7 +73,7 @@ job without downloading it. The CLI refuses unknown roles before sending.
 | model | slots |
 |---|---|
 | `seedance_2_5` | `start_image`, `end_image`, `image_references`, `video_references`, `audio_references` (`--mode omni_reference`; `t2v` takes no media) |
-| `muse_video_2_0` | `image_references`, `video_references`, `audio_references`; no start slot, the prompt says "The clip opens directly on @Image1" |
+| `muse_video_2_0` | `image_references`, `video_references`, `audio_references`; no start slot. Send references (face sheet, costume, empty place), not a finished start picture: `muse.md` step 3 |
 | `seedance_2_0` | `image`, `start_image`, `end_image`, `video`, `audio` (audio as a media role, no `--generate-audio`) |
 | `cinematic_studio_video_4_0` | `start_image`, `end_image` (omni_reference only), `image_references`, `video_references`, `audio_references` |
 | `gemini_omni_flash_1_2` | `start_image`, `end_image`, `image_references`, `video_references`; do not mix frame slots with reference slots |
