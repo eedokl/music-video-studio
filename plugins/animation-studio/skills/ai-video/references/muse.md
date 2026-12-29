@@ -16,6 +16,8 @@ A hosted model on the same CLI as Seedance (`seedance.md` "The CLI": binary, pro
   dev.meta.ai/docs/skills/muse-video-2-guide.md).
 - **[skills]** two German prompt skills by other users ("muse-prompts", "musikvideo-skill" of 2026-12-23), retold in
   our words. Experience of their authors, not tested here unless the line also says [ours].
+- **[video]** a tutorial by Samin Yasar (YouTube Igml1iFR98M, read 2026-12-29): one silent 15 s action scene, eight
+  generations. It promotes Higgsfield; one example, not tested here.
 
 **Rules first:** every take is paid. Show the user the whole prompt and the price of `generate cost`, wait for a
 yes, make ONE take, check it, show it. A yes covers that one take. The start image and the vocal leave the machine.
@@ -202,6 +204,7 @@ sentence. A new prompt for one fault lost the pose and the acting the user liked
 - "Already in the middle of the dance in the first picture", "nobody stands still, nobody ends in a pose".
 - A group must be visible side by side from the start: people who hide each other in a doorway disappear.
 - A Blender dance as `--video-references` was judged much worse than a plain prompt.
+  The same with a silent action scene [video]: "A rehearsal in 3D" below.
 - Four solos in 8 s worked with one good still and four windows.
 - Short dress and fast turns: write "the white skirt always falls smoothly over her thighs", and give the hands something to do
   ("snaps the fingers of both hands at the height of her shoulders").
@@ -280,6 +283,20 @@ Camera moves that worked: prompt-factory `references/camera-toolbox.md`, "With M
 user's verdict - and the lessons go into the prompts of all later takes before the next block. No repeat before the user has said
 that the fault shows. A login that ran out while four jobs were sent cost nothing: look for the paid job (`fetch`) before
 sending again.
+
+## A rehearsal in 3D for a silent action shot [video]
+
+- **Use the rehearsal to write the prompt, do not send it.** Sent as a video reference together with the photos, it left its
+  3D-game look in the take. The rehearsal retold in words (action, camera, time window per shot) plus photos of person,
+  clothes, place and creature came out real. The rehearsal sent seems to have been the coloured, detailed one, so plain grey
+  boxes are not ruled out.
+- **It carries over the idea of the shot, not the exact moment:** a throw came earlier than rehearsed. When steps or hits must
+  land exactly, take H3 with a depth video instead (`video-reference.md`).
+- For sung and danced takes the rule under "Seconds" stays: seconds only in front of lyric lines.
+
+**A wrong colour in a good take** (orange flames that should be blue) can be changed by code like the logo above: select by
+colour, limit it to the area and frames concerned, keep the brightness and the sound. It needs a colour that stands apart from its
+surroundings; look for spill on skin and clothes in the running clip.
 
 ## From Meta's guide and the two skills
 
