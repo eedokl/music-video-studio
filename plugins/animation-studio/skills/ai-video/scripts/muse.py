@@ -42,6 +42,10 @@ Login, keys and balance stay with the CLI; this script reads and stores none of 
   reserve     the take runs at least this much longer than "to", for the cut (default 0.5; whole seconds are
               rounded up). Muse does not freeze at the end, so it needs no more; MAGI-2 does
   slice       [start, seconds]: own boundaries instead of from / to / pre / reserve
+  "sheets"    (top level, optional) the film's list of sheets and when a take needs them:
+              [{"name": "her dress today", "when": ["weathered white dress", "no jacket"], "file": "outfit_today"}].
+              "when" = regular expressions on the prompt, "file" = a piece of the file name (or a list: one of them).
+              "cost" notes a missing sheet as SHEETS, "make --send" refuses it; --sheets-ok "why" overrides knowingly
   sing        only this many seconds of the vocal, then silence up to the end of the take. Only when nothing is sung
               there: otherwise the lips are closed while the song sings on, and the reserve cannot be used in the cut
 A take is 4 to 30 whole seconds. With "sheet" the words the vocal runs on into after "to" are added to the prompt, and every
@@ -276,6 +280,30 @@ def times(w, a_take, info, text):
                                 w.take(a_take).get("sing"))
 
 
+def sheets(w, text, opts):
+    """Sheets the prompt needs but the take does not send. "sheets" in takes.json is the film's list:
+    [{"name": "her dress today", "when": ["weathered white dress"], "file": "outfit_today"}] - "when" are regular
+    expressions on the prompt, "file" one or more pieces of a file name; one of them must be among the pictures."""
+    sent = " ".join(str(opts[i + 1]) for i, x in enumerate(opts) if x == "--image-references")
+    out = []
+    for r in w.cfg.get("sheets", []):
+        files = [r["file"]] if isinstance(r["file"], str) else r["file"]
+        if any(re.search(m, text, re.S | re.I) for m in r["when"]) and not any(f in sent for f in files):
+            out.append(f'the prompt shows "{r["name"]}", but its sheet ({" / ".join(files)}) is not among the pictures')
+    return out
+
+
+def sheets_gate(a, gaps):
+    if not gaps or not a.send:
+        return True
+    if a.sheets_ok:
+        print(f'   sent although a sheet is missing: {a.sheets_ok}')
+        return True
+    print("not sent: " + "; ".join(gaps) + '. Add the sheet to "refs" and name it in the prompt, '
+          'or pass --sheets-ok "why" (a storyboard picture is no sheet: what it hides, the model invents).')
+    return False
+
+
 def save_take(w, entry, url):
     """Download into muse/takes and lay the song under it. A failure is recorded, never fatal: the take is paid."""
     f = w.sd / "takes" / f"{entry['take']}_d{entry['n']}.mp4"
@@ -304,6 +332,7 @@ def cmd_cost(a):
     for tid in a.takes or sorted(w.takes):
         opts, info, notes, text = build(w, tid)
         notes += ["TIMES: " + x for x in times(w, tid, info, text)]
+        notes += ["SHEETS: " + x for x in sheets(w, text, opts)]
         c, out = H.price(w.dir, opts)
         print(f"{tid:8s} {info['duration']:2d} s  {'%g credits' % c if c is not None else 'no price: ' + out[-120:]}")
         for n in notes:
@@ -326,6 +355,8 @@ def cmd_make(a):
     if a.show_prompt or not a.send:
         print("--- prompt ---\n" + text + "\n--------------")
     if not vocal_times.gate(a, times(w, a.take, info, text)):
+        return H.EXIT_REFUSED
+    if not sheets_gate(a, sheets(w, text, opts)):
         return H.EXIT_REFUSED
     if not H.release(a, c, f"take {a.take}"):
         return 0
@@ -387,6 +418,7 @@ def main():
     add("cost", cmd_cost).add_argument("takes", nargs="*")
     m = add("make", cmd_make, "take")
     m.add_argument("--show-prompt", action="store_true")
+    m.add_argument("--sheets-ok", metavar="WHY", help='send although a sheet from "sheets" in takes.json is missing')
     m.add_argument("--times-ok", metavar="WHY", help="send although the measured voice does not fit the prompt")
     H.paid(m)
     add("fetch", cmd_fetch, "take", "n")

@@ -70,6 +70,16 @@ of the film uses the same files, so that nothing changes from shot to shot.
 - Keep a list (sheet -> file -> shots) in the project and pick the "refs" of a take from it: figures first, then objects, then
   the place, a layout last. Up to 20 pictures are allowed; send only what is in the shot.
 - Something that appears in a single shot needs no sheet: the prompt describes it.
+- **Every take carries the sheet of everything it shows** (user's rule, 2026-12-30): the face, the costume of THIS shot,
+  every partner, the object, and for a gesture that must be read (crossed fingers) a close picture of it. A storyboard
+  picture is no sheet: what it hides, the model invents. Two takes of film 3 show it: one was sent with face, group and
+  storyboard picture only, and in that picture a jacket covered the dress - she came in a shirt dress with collar and
+  buttons; one showed a hand "with crossed fingers" as a V until the close picture of the gesture was among the pictures
+  and each finger was described (one take each, so which of the two did it is open).
+- Let the script hold the rule: put the list into takes.json as `"sheets": [{"name": "her dress today", "when": ["weathered
+  white dress", "no jacket"], "file": "outfit_today"}, ...]`. `cost` then notes every missing sheet as `SHEETS:`, and
+  `make --send` refuses the take until the sheet is in "refs" (or `--sheets-ok "why"`). Write the list once, right after
+  the sheets are made, with the words the prompts of this film use for each figure and costume.
 - Storyboard pictures are not repaired for the takes: they are not sent.
 
 ## The recipe for a sung take
