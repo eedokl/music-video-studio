@@ -68,6 +68,27 @@ With `--quality` the takes are sampled with Spark Attention (ComfyUI node `Block
   no take with reference pictures has been measured with Spark yet. The one-pass builds are dense unless `--spark`
   is given (not measured here; the Spark paper reports about 2x with the 8-step LoRA).
 
+### ForecastCache: a switch, off by default (ComfyUI 0.50.0 or newer)
+
+`--forecast [THRESHOLD]` puts ComfyUI's experimental node `ForecastCache` behind Spark: a model call whose predicted
+change stays below the threshold is not computed but forecast from the last computed ones (at most two in a row; the
+first 15 % and the last 10 % of the steps are always computed). A bare `--forecast` is 0.2, the node's default.
+Measured 2026-12-30 on ComfyUI 0.50.0, `dev`, Spark 20 %, one seed, one run each:
+
+| take | without | 0.1 | 0.2 | 0.35 |
+|---|---|---|---|---|
+| start image, vocal locked, 124 frames | 186 s | nothing forecast, same file | 152 s (-18 %), SSIM 0.96 | 148 s (-21 %), SSIM 0.95 |
+| start image, vocal locked, 192 frames | 225 s | | | 196 s (-13 %), SSIM 0.92 |
+| reference mode, context chain, 156 frames | 303 s | | nothing forecast, same file | 290 s (-4 %) |
+
+- Mouth against the vocal stayed the same (r 0.79 without, 0.80 at 0.2, 0.75 at 0.35); faces and hands were clean
+  in the crops. A take that sang its own sound without the lock still did (r 0.57 -> 0.51).
+- **The time is saved almost only when a step of the second, large pass is forecast** (1 of 4 in the takes above,
+  none in the chain take). So the gain differs from take to take and can be nothing.
+- The take is another take than the one without (like a neighbouring seed): decide per film, not in the middle of one.
+- Not tried: a dance, other seeds, `prod` / `prem`, the one-pass builds. A server without the node renders without
+  it and says so. The take's json records `forecast`. Not in night_run jobs and not in `h3_chain.py` yet.
+
 ### Native latent upscaler and Sol-H3 VAE (since 0.69.0, both with a fallback)
 
 - **Latent upscaler:** between the two passes the latent is enlarged by ComfyUI's own nodes

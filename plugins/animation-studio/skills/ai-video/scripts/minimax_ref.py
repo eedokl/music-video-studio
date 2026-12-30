@@ -66,6 +66,7 @@ Usage:
          [--quality dev|prod|prod-h|prem] [--audio-mode ref|guide|silence] [--lock on|auto|off] [--frames 124] [--seed 31]
          [--steps 20] [--width 1024 --height 576] [--song-start 12.3] [--dry-run]
          [--spark 20 | --no-spark]                              # Spark Attention: default 20 with --quality, else off
+         [--forecast [0.2]]                                     # ForecastCache (ComfyUI >= 0.50.0): off by default
          [--upscaler auto|native|own]                           # latent upscaler between the two passes (default auto)
          [--vae auto|sol|std]                                   # VAE that decodes the take (default auto)
 From Python: minimax_ref.render(refs, prompt, out, audio=None, mode=None, quality="dev", ...)
@@ -165,8 +166,9 @@ def _lock(wf, lock, mode):
 
 def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="ref", quality=None, sound=False,
              spark=None, native_upscaler=None, sol_vae=None, lock=False, context=None,
-             end=None, hold=None, keep=False):
-    """hold: locked latent handover instead of context (_hold). keep: also save the latents of this take (_keep).
+             end=None, hold=None, keep=False, forecast=None):
+    """forecast: reuse_threshold of ForecastCache (minimax._forecast); None / 0 = every model call is computed.
+    hold: locked latent handover instead of context (_hold). keep: also save the latents of this take (_keep).
     end: name of a picture in ComfyUI's input folder that is anchored on the LAST frame (frame_idx -1, both passes).
     context: name of a video in ComfyUI's input folder whose LAST CONTEXT_FRAMES frames are anchored at frame 0
     (MiniMaxH3AddGuide, both passes) - the take continues that shot seamlessly (multi-shot "context" mode).
@@ -241,7 +243,8 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
         if keep:
             _keep(wf, prefix)
         _lock(wf, lock, mode)
-        return _sound(_spark(wf, spark), "34", prefix) if sound else _spark(wf, spark)
+        _forecast(_spark(wf, spark), forecast)
+        return _sound(wf, "34", prefix) if sound else wf
     if q["beta57"]:                                   # beta schedule with alpha 0.5 / beta 0.7, a stock node
         wf["32"] = {"class_type": "BetaSamplingScheduler", "inputs": {"model": ["1", 0], "steps": steps,
                                                                       "alpha": 0.5, "beta": 0.7}}
@@ -277,6 +280,7 @@ def workflow(refs, wav, prompt, frames, seed, prefix, w=W, h=H, steps=20, mode="
     if keep:
         _keep(wf, prefix)
     _lock(wf, lock, mode)
+    _forecast(wf, forecast)
     return _sound(wf, "56", prefix) if sound else wf
 
 
@@ -313,6 +317,14 @@ def held_latents(context, quality, w, h, drop=0):
     return files, start
 
 
+def _forecast(wf, threshold):
+    """ForecastCache behind Spark (node 85, built by minimax.py); nothing without a threshold."""
+    if threshold:
+        import minimax
+        minimax._forecast(wf, threshold)
+    return wf
+
+
 def _spark(wf, spark):
     """Spark Attention on the model of both passes (node 80, built by minimax.py); nothing without spark."""
     if spark:
@@ -346,8 +358,10 @@ def silence(path, seconds):
 
 def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31, w=W, h=H, steps=20, meta=None,
            quality=None, sound=True, spark="default", upscaler_choice=None, vae=None, lock="off", context=None,
-           end_image=None, handover="guide", drop=0, keep_latent=False):
+           end_image=None, handover="guide", drop=0, keep_latent=False, forecast=None):
     """Reference pictures (+ vocals) -> out.mp4 (24 fps, no sound) + out.json.
+    forecast: reuse_threshold of ForecastCache (minimax.FORECAST = 0.2); None (default) = off; used only if the
+    running ComfyUI has the node (>= 0.50.0). On a chain take it saved 4 % (h3-ref2va.md). out.json: "forecast".
     end_image: a picture the take ends on (h3-context-chain.md, "A fixed end image on a link").
     handover, drop: how --context is handed over (module text). keep_latent: also write <out stem>_first.latent and
     _final.latent, which a following take with handover "latent" needs.
@@ -379,6 +393,7 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     wav = Path(audio) if mode != "silence" else silence(out.with_name(out.stem + "_silence.wav"), frames / FPS)
     comfy.ensure()
     spark = minimax.spark_usable(minimax.spark_default(quality) if spark == "default" else spark)
+    forecast = minimax.forecast_usable(forecast)
     native = minimax.upscaler(upscaler_choice) if quality else None
     sol = minimax.decode_vae(vae)
     lmode = "off" if mode == "silence" else minimax.lock_usable(lmode)
@@ -401,7 +416,8 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
     def take(locked):
         t0 = time.time()
         wf = workflow(names, up, prompt, frames, seed, f"animation-studio/minimax_h3_ref/{tag}", w, h, steps, mode,
-                      quality, sound, spark, native, sol, lock=locked, context=ctx, end=end, hold=hold, keep=keep_latent)
+                      quality, sound, spark, native, sol, lock=locked, context=ctx, end=end, hold=hold, keep=keep_latent,
+                      forecast=forecast)
         hist = comfy.run(wf, timeout=6 * 3600)
         fdir = out.with_suffix("")
         n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
@@ -418,6 +434,8 @@ def render(refs, prompt, out, audio=None, mode=None, frames=MIN_FRAMES, seed=31,
                  size=list(QUALITY[quality]["final"]) if quality else [w, h],
                  refs=[str(r) for r in refs], prompt=prompt, context=str(context) if context else None,
                  context_frames=CONTEXT_FRAMES if context else 0, delay_frames=0, seconds=round(time.time() - t0, 1))
+        if forecast:
+            m["forecast"] = forecast
         if context:
             m.update(handover=handover, context_drop=drop)
         if end_image:
@@ -490,6 +508,9 @@ def main():
                     help="Spark Attention, per cent of the attention blocks kept (default: config h3_spark, else 20 "
                          "with --quality and dense without; lower = faster, further from the dense take)")
     ap.add_argument("--no-spark", action="store_true", help="dense attention (the build before Spark)")
+    ap.add_argument("--forecast", type=float, nargs="?", const=0.2, metavar="THRESHOLD",
+                    help="ForecastCache (ComfyUI >= 0.50.0), off by default - model calls whose predicted change "
+                         "stays below the threshold are forecast (bare --forecast = 0.2)")
     ap.add_argument("--vae", choices=("auto", "sol", "std"),
                     help="VAE that decodes the take - auto (default; config h3_vae) = Sol-H3 if ComfyUI has the "
                          "file (faster decode), else the standard one")
@@ -530,17 +551,17 @@ def main():
                       lock=a.lock == "on", context="prev.mp4" if a.context and a.handover == "guide" else None,
                       hold={"first": "first.latent", "final": "final.latent", "start": 0}
                       if a.context and a.handover == "latent" else None, keep=a.keep_latent,
-                      end=Path(a.end_image).name if a.end_image else None)
+                      end=Path(a.end_image).name if a.end_image else None, forecast=a.forecast)
         size = QUALITY[a.quality]["final"] if a.quality else (a.width, a.height)
         print(json.dumps({"frames": align(a.frames), "seconds": round(align(a.frames) / FPS, 2), "audio_mode": mode,
-                          "quality": a.quality, "spark": spark, "lock": a.lock, "size": f"{size[0]}x{size[1]}",
+                          "quality": a.quality, "spark": spark, "forecast": a.forecast, "lock": a.lock, "size": f"{size[0]}x{size[1]}",
                           "nodes": {k: v["class_type"] for k, v in wf.items()},
                           "estimate_s": estimate(a.frames, a.steps, a.quality, spark)}, indent=1))
         return
     print("->", render(a.ref, prompt, a.out, a.audio, mode, a.frames, a.seed, a.width, a.height, a.steps,
                        meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark,
                        upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock, context=a.context, end_image=a.end_image,
-                       handover=a.handover, drop=a.drop, keep_latent=a.keep_latent))
+                       handover=a.handover, drop=a.drop, keep_latent=a.keep_latent, forecast=a.forecast))
 
 
 if __name__ == "__main__":

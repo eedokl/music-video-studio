@@ -26,6 +26,11 @@ Usage:
   --plan-only            write <out>.abc and <out>.plan.yaml and stop
   --max-seconds N        upper limit (default 240, max. 600); the song can end earlier
   --steps N              diffusion steps (default 15, the template's value)
+  --render ace|yue2      who turns the song's tokens into sound: ace (default) = ACE's own diffusion model;
+                         yue2 = YuE2 3B renders ACE's audio codes (ComfyUI >= 0.50.0, template
+                         audio_ace_music_flash_yue2; needs the YuE2 checkpoint, its licence applies as well).
+                         In the trial it did not clip but was duller and no nearer to a studio mix - an option
+                         to compare by ear, not the default (references/ace-flash.md)
   --seed / --variants N  another seed is another plan, score and performance
   --mp3                  also write <out>.mp3 for listening
   --replace              write over an existing <out>.flac (default: stop)
@@ -52,6 +57,11 @@ MAX_SECONDS = 600.0
 LICENCE = ('[ace_flash] ACE Music v1 Flash Community License: free commercial use below 500,000 USD yearly revenue; '
            'a product that shows the music names "ACE Music" with a link to acemusic.ai; no music service, outputs '
            'not for training')
+RENDERS = ("ace", "yue2")
+YUE2_ROLE = "yue2"                                               # the checkpoint yue2.py uses (bf16)
+YUE2_NODE = "YuE2EncodeAceMusicFlashAudioCodes"                  # core node of ComfyUI >= 0.50.0
+YUE2_LICENCE = ("[ace_flash] --render yue2: the sound is rendered by YuE2 - its weights are CC BY-NC 4.0 + "
+                "individual-creator permission (a company needs a commercial licence)")
 _told = []
 
 
@@ -72,10 +82,36 @@ def plan_workflow(caption, lyrics, seed, max_seconds=240.0, plan=""):
     }
 
 
-def workflow(caption, lyrics, abc, plan, seed, max_seconds=240.0, steps=15, prefix="animation-studio/ace_flash"):
+def workflow(caption, lyrics, abc, plan, seed, max_seconds=240.0, steps=15, prefix="animation-studio/ace_flash",
+             render="ace"):
     """After ComfyUI's template audio_ace_music_flash: the language model writes the song's tokens on the plan and the
     score (it also decides the length), the diffusion model renders them. Empty score = music without one; empty
-    plan = the node plans by itself."""
+    plan = the node plans by itself.
+    render="yue2" (template audio_ace_music_flash_yue2): ACE still writes the tokens, YuE2's text encoder takes
+    their audio codes and YuE2's diffusion model and VAE make the sound (32 steps, the template's values; `steps`
+    is ACE's own and unused then)."""
+    if render not in RENDERS:
+        raise ValueError(f"render {render!r}: one of {', '.join(RENDERS)}")
+    if render == "yue2":
+        return {
+            "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": comfy_models.file(ROLE)}},
+            "2": {"class_type": "TextEncodeAceMusicFlash", "inputs": {
+                "clip": ["1", 1], "caption": caption, "lyrics": lyrics,
+                "duration": min(float(max_seconds), MAX_SECONDS), "seed": seed, "use_abc": False, "abc": abc,
+                **_plan_mode(plan)}},
+            "10": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": comfy_models.file(YUE2_ROLE)}},
+            "11": {"class_type": YUE2_NODE, "inputs": {
+                "clip": ["10", 1], "conditioning": ["2", 0], "style": caption, "lyrics": lyrics}},
+            "3": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["11", 0]}},
+            "4": {"class_type": "EmptyYuE2LatentAudio", "inputs": {"seconds": ["11", 1], "batch_size": 1}},
+            "5": {"class_type": "KSampler", "inputs": {
+                "model": ["10", 0], "positive": ["11", 0], "negative": ["3", 0], "latent_image": ["4", 0],
+                "seed": seed, "steps": 32, "cfg": 1.0, "sampler_name": "dpm_2", "scheduler": "sgm_uniform",
+                "denoise": 1.0}},
+            "6": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["5", 0], "vae": ["10", 2]}},
+            "7": {"class_type": "SaveAudioAdvanced", "inputs": {"audio": ["6", 0], "filename_prefix": prefix,
+                                                              "format": "flac"}},
+        }
     return {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": comfy_models.file(ROLE)}},
         "2": {"class_type": "TextEncodeAceMusicFlash", "inputs": {
@@ -119,10 +155,24 @@ def peak_db(flac):
     return float(m[-1]) if m else None
 
 
+def yue2_usable():
+    """Stops with a clear line when the running ComfyUI cannot render ACE's codes with YuE2."""
+    try:
+        ok = YUE2_NODE in json.loads(comfy.call(f"/object_info/{YUE2_NODE}"))
+    except (Exception, SystemExit):
+        ok = False
+    if not ok:
+        raise SystemExit(f"ace_flash: --render yue2 needs ComfyUI >= 0.50.0 (node {YUE2_NODE}) - this server does "
+                         "not have it; render without --render yue2")
+
+
 def song(caption, lyrics, out, seed=1, abc="", given_plan="", score=True, max_seconds=240.0, steps=15, mp3=False,
-         plan_only=False, replace=False, timeout=3600):
+         plan_only=False, replace=False, timeout=3600, render="ace"):
     """Caption + lyrics (+ score, + plan) -> <out>.flac, <out>.abc, <out>.plan.yaml and <out>.json.
+    render: "ace" (default) or "yue2" - YuE2 renders ACE's audio codes (workflow()); the json records it.
     Returns the json's content."""
+    if render not in RENDERS:
+        raise ValueError(f"render {render!r}: one of {', '.join(RENDERS)}")
     out = Path(out)
     out = out.with_suffix("") if out.suffix.lower() in (".flac", ".mp3", ".wav", ".json", ".abc") else out
     flac = out.with_name(out.name + ".flac")
@@ -134,7 +184,7 @@ def song(caption, lyrics, out, seed=1, abc="", given_plan="", score=True, max_se
     out.parent.mkdir(parents=True, exist_ok=True)
     info = {"model": "ACE-Music-V1-Flash", "caption": caption, "lyrics": lyrics, "seed": seed, "steps": steps,
             "max_seconds": max_seconds, "score": bool(score or abc), "score_given": bool(abc),
-            "plan_given": bool(given_plan), "machine_generated": True}
+            "plan_given": bool(given_plan), "render": render, "machine_generated": True}
     yaml = given_plan
     if score and not abc:
         abc, yaml, took = plan(caption, lyrics, seed, max_seconds, given_plan)
@@ -146,9 +196,12 @@ def song(caption, lyrics, out, seed=1, abc="", given_plan="", score=True, max_se
     if plan_only:
         return info
     comfy.ensure()
-    comfy.lock("ace_flash", "comfy:ace_music_flash")
+    if render == "yue2":
+        yue2_usable()
+        print(YUE2_LICENCE, file=sys.stderr, flush=True)
+    comfy.lock("ace_flash", "comfy:ace_music_flash+yue2" if render == "yue2" else "comfy:ace_music_flash")
     t0 = time.time()
-    h = comfy.run(workflow(caption, lyrics, abc, yaml, seed, max_seconds, steps), timeout=timeout)
+    h = comfy.run(workflow(caption, lyrics, abc, yaml, seed, max_seconds, steps, render=render), timeout=timeout)
     items = [i for o in h.get("outputs", {}).values() for v in o.values() if isinstance(v, list)
              for i in v if isinstance(i, dict) and i.get("filename")]
     if not items:
@@ -186,6 +239,8 @@ def main():
     ap.add_argument("--variants", type=int, default=1, help="N songs with seed, seed+1 ...")
     ap.add_argument("--max-seconds", type=float, default=240.0)
     ap.add_argument("--steps", type=int, default=15)
+    ap.add_argument("--render", choices=RENDERS, default="ace",
+                    help="ace (default) = ACE's own sound; yue2 = YuE2 3B renders ACE's audio codes (ComfyUI >= 0.50.0)")
     ap.add_argument("--mp3", action="store_true")
     ap.add_argument("--replace", action="store_true")
     a = ap.parse_args()
@@ -200,7 +255,7 @@ def main():
     for k in range(a.variants):
         dst = out if a.variants == 1 else out.with_name(f"{out.name}_v{k + 1}")
         info = song(caption, lyrics, dst, a.seed + k, abc, given_plan, not a.no_score, a.max_seconds, a.steps, a.mp3,
-                    a.plan_only, a.replace)
+                    a.plan_only, a.replace, render=a.render)
         if a.plan_only:
             print(f"-> {dst}.abc + {dst}.plan.yaml (planned in {info.get('seconds_to_plan', 0):.0f} s, seed {a.seed + k})")
             continue

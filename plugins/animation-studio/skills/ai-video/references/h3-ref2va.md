@@ -67,6 +67,10 @@ built in but not measured yet - compare the first take against a dense one (`--n
 `--spark PCT` sets the density; `--no-spark` or config `h3_spark` = `off` renders dense; a ComfyUI older than
 0.48.2 renders dense by itself.
 
+**ForecastCache (switch `--forecast [0.2]`, off by default, ComfyUI 0.50.0 or newer):** forecasts model calls instead
+of computing them, see `h3-start-image.md`. With reference pictures it was measured on one chain take only: 0.2
+forecast nothing, 0.35 saved 4 %. Not worth switching on here until a take shows more.
+
 **Latent upscaler and VAE (since 0.69.0):** as in `minimax.py` - ComfyUI's own latent-upscaler nodes when the server
 has them, else the plugin's node (`--upscaler auto|native|own`); the Sol-H3 video VAE for the final decode when its
 file is there, else the standard VAE (`--vae auto|sol|std`). Details in `h3-start-image.md`.

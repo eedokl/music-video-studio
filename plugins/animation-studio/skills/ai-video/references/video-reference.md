@@ -66,6 +66,34 @@ uv run face_pass.py fix take.mp4 --tracker solo --anchor face_pass/take/anchor_v
   with the joints exported from Blender, or look at the strip.
 - Not tried: other seeds, a phone video of a real person, two dancers, singing.
 
+## Another person in a finished take: the Character Swap LoRA (tested, not built in)
+
+ComfyUI's template `video_minimax_h3_character_swap` (templates 0.11.145) replaces one person of a take by the
+character of a portrait; set, camera and movement come from the video. It is the reference mode with one more file:
+`MiniMaxH3ReferenceToVideo` with the take as `<Video 1>` (`ref_videos`) and the portrait as `<Picture 1>`, the plain
+Ref2VA int8 model, one pass, and the LoRA `h3_character_swap_v1.5.safetensors` at strength 1.0 (155 MB,
+huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA, folder `loras`; licence of H3 - a test engine). No new node:
+it runs on ComfyUI 0.49.3 too. **`video_ref.py` has no engine for it yet** - it is the opposite of `h3-motion`, which
+makes a NEW take and takes only the movement.
+
+One trial (2026-12-30): a singer with a hand microphone in half profile before an audience, 5 s, 848x480, 124 frames,
+no context windows, no upscale; prompt "Replace the singer in <Video 1> with the woman in <Picture 1>. Match her face
+... Keep the dress and the microphone from the video. Follow the source performance ... Preserve the hall ...".
+
+| | 20 steps (res_multistep / simple) | Turbo LoRA, 4 steps |
+|---|---|---|
+| time, VRAM | 930 s, 15.6 GB | 247 s, 15.6 GB |
+| face_id against the portrait (source take: 0.05) | 0.29-0.46, mean 0.37 | 0.20-0.39, mean 0.29 |
+
+- Kept: hall, lights, audience, camera, posture, the hand gesture, microphone and dress. Taken from the portrait:
+  hair cut, the coloured streak, the hair clip.
+- **The face goes only half the way**: clearly away from the source, but below `face_id`'s stranger line (0.40) on
+  a face of 70-110 px in profile. Plan a face pass (`face_pass.py`) or a larger picture.
+- **The sound is written anew** - a sung take loses its song. For singing the vocal would have to be locked
+  (`--lock`), which was not tried.
+- Not tried: 1344x768, the latent upscale, the PRISM build with Spark, two people, a cut inside the take (the LoRA's
+  card wants one continuous shot of 4-15 s at 24 fps).
+
 ## Which one to take
 
 - **A dance or a gesture that must be exact: `h3-motion --face` + face pass.** About 14 min for 5 s.

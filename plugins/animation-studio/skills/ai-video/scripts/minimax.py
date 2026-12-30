@@ -60,6 +60,7 @@ Usage:
   uv run minimax.py start.png vocals.wav "prompt" -o clip.mp4 [--seed 31] [--song-start 12.3]
          [--frames 124] [--width 1024 --height 576] [--dry-run]                       # local H3
          [--spark 20 | --no-spark]                              # Spark Attention: default 20 with --quality, else off
+         [--forecast [0.2]]                                     # ForecastCache (ComfyUI >= 0.50.0): off by default
          [--upscaler auto|native|own]                           # latent upscaler between the two passes (default auto)
          [--vae auto|sol|std]                                   # VAE that decodes the take (default auto)
          [--lock auto|on|off]                                   # vocal lock: default auto with --quality, else off
@@ -96,6 +97,8 @@ H3_SUFFIX = (" The scene opens exactly on image 1. She sings along to the given 
 OPENS = " The scene opens exactly on image 1."      # suffix with a quality profile: the prompt itself says the rest
 SPARK = 20.0                                        # Spark Attention: per cent of the attention blocks kept
 SPARK_NODE = "BlockSparseAttention"
+FORECAST = 0.2                                      # ForecastCache: reuse_threshold of a bare --forecast
+FORECAST_NODE = "ForecastCache"
 UPSCALERS = ("auto", "native", "own")               # latent upscaler of the two-pass profiles
 VAES = ("auto", "sol", "std")                       # video VAE that decodes the take
 LOCKS = ("auto", "on", "off")                       # vocal lock: auto = only when the unlocked take leaves the vocal
@@ -201,6 +204,24 @@ def _spark(wf, model, keep):
     return wf
 
 
+def _forecast(wf, threshold):
+    """ForecastCache on the sampled model (node 85, behind Spark where Spark is on): model calls whose predicted
+    change stays below `threshold` are forecast from the last computed ones, in both passes. Nothing without a
+    threshold. Call it last, when every node that samples already takes its model."""
+    if not threshold:
+        return wf
+    if not 0 < threshold <= 3:
+        raise ValueError(f"forecast {threshold!r}: reuse_threshold of ForecastCache, above 0 up to 3 (0.2 = the node's default)")
+    src = wf["30"]["inputs"]["model"]
+    for n in wf.values():
+        for name, v in n["inputs"].items():
+            if v == src:
+                n["inputs"][name] = ["85", 0]
+    wf["85"] = {"class_type": FORECAST_NODE, "inputs": {
+        "model": src, "reuse_threshold": float(threshold), "start_percent": 0.15, "end_percent": 0.9, "max_skip": 2}}
+    return wf
+
+
 def _upscale(wf, w, h, native=None):
     """Node 52: the video latent of the first pass (node 34) enlarged to w x h. native = model file name for
     ComfyUI's own nodes (loader = node 57); None = the plugin's node H3LatentUpscaleOwn."""
@@ -275,8 +296,9 @@ def upscaler(choice=None):
 
 
 def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=None, suffix=None, sound=False,
-             spark=None, native_upscaler=None, sol_vae=None, lock=False, end=None):
+             spark=None, native_upscaler=None, sol_vae=None, lock=False, end=None, forecast=None):
     """end: name of a picture in ComfyUI's input folder that the take ends on (last_frame, both passes).
+    forecast: reuse_threshold of ForecastCache (_forecast); None / 0 = every model call is computed.
     lock: the given vocal is locked into the audio half of the latent in both passes (nodes 90, 91).
     quality: a two-pass profile of minimax_ref.QUALITY on the PRISM build (w, h, steps from the profile).
     sound: add the nodes that save the model's own sound (node 72).
@@ -327,6 +349,7 @@ def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=
             _spark(wf, ["2", 0], spark)
         if lock:
             _lock(wf)
+        _forecast(wf, forecast)
         return _sound(wf, "34", prefix) if sound else wf
     # PRISM build: no Turbo LoRA, euler; second pass at the final size with the same start image and audio anchor
     m = ["1", 0]
@@ -354,6 +377,7 @@ def workflow(img, wav, prompt, frames, seed, prefix, w=W, h=H, steps=8, quality=
         _spark(wf, m, spark)
     if lock:
         _lock(wf)
+    _forecast(wf, forecast)
     return _sound(wf, "56", prefix) if sound else wf
 
 
@@ -441,8 +465,23 @@ def spark_usable(spark):
     return None
 
 
+def forecast_usable(threshold):
+    """threshold if the running ComfyUI has the ForecastCache node, else None (and a line that says so)."""
+    if not threshold:
+        return None
+    import comfy
+    try:
+        if FORECAST_NODE in json.loads(comfy.call(f"/object_info/{FORECAST_NODE}")):
+            return threshold
+    except (Exception, SystemExit):
+        pass
+    print(f"NOTE: this ComfyUI has no {FORECAST_NODE} node (needs >= 0.50.0) - rendering without it, every model "
+          "call is computed", flush=True)
+    return None
+
+
 def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta=None, quality=None, suffix=None,
-           sound=True, spark="default", upscaler_choice=None, vae=None, lock="default", end_image=None):
+           sound=True, spark="default", upscaler_choice=None, vae=None, lock="default", end_image=None, forecast=None):
     """Local H3: start image + vocals (>= frames/24 s) -> out.mp4 (24 fps, no sound) + out.json.
     end_image: a picture the take ends on exactly (h3-start-image.md, "A fixed end image").
     quality: PRISM build in two passes (dev 1344x768, prod 1920x1088, prem 2048x1152).
@@ -452,6 +491,9 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
     and the take will not be lip-synced to the song.
     spark: Spark Attention, per cent of the attention blocks kept. "default" = spark_default() (config h3_spark,
     else 20 with a quality profile); None / 0 = dense. Used only if the running ComfyUI has the node.
+    forecast: reuse_threshold of ForecastCache (0.2 = FORECAST); None (default) = off. Used only if the running
+    ComfyUI has the node (>= 0.50.0). Saves time where a step of the large pass is forecast, see
+    references/h3-start-image.md "ForecastCache". out.json records "forecast".
     upscaler_choice: auto | native | own (upscaler() above; None = config h3_upscaler, else auto).
     vae: auto | sol | std for the final decode (decode_vae() above; None = config h3_vae, else auto).
     lock: vocal lock, auto | on | off; "default" = lock_default() (config h3_lock, else auto with a quality
@@ -464,6 +506,7 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
         raise SystemExit(f"MiniMax H3 needs >= {MIN_FRAMES} frames (shortest trained length)")
     comfy.ensure()
     spark = spark_usable(spark_default(quality) if spark == "default" else spark)
+    forecast = forecast_usable(forecast)
     native = upscaler(upscaler_choice) if quality else None
     sol = decode_vae(vae)
     mode = lock_default(quality) if lock in ("default", None) else "on" if lock is True else "off" if lock is False else lock
@@ -485,7 +528,7 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
         t0 = time.time()
         wf = workflow(img, wav, prompt, frames, seed, f"animation-studio/minimax_h3/{tag}", w, h, quality=quality,
                       suffix=suffix, sound=sound, spark=spark, native_upscaler=native, sol_vae=sol, lock=locked,
-                      end=end)
+                      end=end, forecast=forecast)
         hist = comfy.run(wf, timeout=4 * 3600)
         fdir = out.with_suffix("")
         n = comfy.fetch_frames(comfy.outputs(hist, "60"), fdir)
@@ -494,6 +537,8 @@ def render(image, audio, prompt, out, frames=MIN_FRAMES, seed=31, w=W, h=H, meta
         m = dict(kind="minimax_h3_prism" if quality else "minimax_h3", fps=FPS, frames=n, seed=seed, image=str(image),
                  prompt=prompt, delay_frames=0, quality=quality, spark=spark, seconds=round(time.time() - t0, 1))
         m["vae"] = "sol" if sol else "std"
+        if forecast:
+            m["forecast"] = forecast
         m["audio_lock"], m["lock_mode"] = locked, mode
         if end_image:
             m["end_image"] = str(end_image)
@@ -634,6 +679,10 @@ def main():
                     help="local: Spark Attention, per cent of the attention blocks kept (default: config h3_spark, "
                          "else 20 with --quality and dense without; lower = faster, further from the dense take)")
     ap.add_argument("--no-spark", action="store_true", help="local: dense attention (the build before Spark)")
+    ap.add_argument("--forecast", type=float, nargs="?", const=FORECAST, metavar="THRESHOLD",
+                    help="local: ForecastCache (ComfyUI >= 0.50.0), off by default - model calls whose predicted "
+                         f"change stays below the threshold are forecast (bare --forecast = {FORECAST}; higher = "
+                         "faster, further from the take without it)")
     ap.add_argument("--vae", choices=VAES,
                     help="local: VAE that decodes the take - auto (default; config h3_vae) = Sol-H3 if ComfyUI has "
                          "the file (faster decode), else the standard one")
@@ -671,16 +720,17 @@ def main():
     if a.dry_run:
         wf = workflow(Path(a.image).name, Path(a.audio).name, a.prompt, a.frames, a.seed, "dry", a.width, a.height,
                       quality=a.quality, sound=a.sound, spark=spark, lock=a.lock == "on",
-                      end=Path(a.end_image).name if a.end_image else None)
+                      end=Path(a.end_image).name if a.end_image else None, forecast=a.forecast)
         size = (wf["50"] if a.quality else wf["20"])["inputs"]
         print(json.dumps({"backend": "comfy", "frames": a.frames, "seconds": round(a.frames / FPS, 2),
-                          "quality": a.quality, "spark": spark, "lock": a.lock or lock_default(a.quality), "size": f"{size['width']}x{size['height']}",
+                          "quality": a.quality, "spark": spark, "forecast": a.forecast, "lock": a.lock or lock_default(a.quality), "size": f"{size['width']}x{size['height']}",
                           "nodes": {k: v["class_type"] for k, v in wf.items()},
                           "estimate_s": estimate(a.frames, a.quality, spark)}, indent=1))
         return
     print("->", render(a.image, a.audio, a.prompt, a.out, a.frames, a.seed, a.width, a.height,
                        meta={"song_start": a.song_start}, quality=a.quality, sound=a.sound, spark=spark,
-                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock or "default", end_image=a.end_image))
+                       upscaler_choice=a.upscaler, vae=a.vae, lock=a.lock or "default", end_image=a.end_image,
+                       forecast=a.forecast))
 
 
 if __name__ == "__main__":

@@ -42,6 +42,25 @@ It needs ComfyUI 0.49 or newer (core nodes `AceMusicFlashGenerateABC`, `TextEnco
 
 So far this is one trial with one caption style. Treat the table above as a first reading, not as settled.
 
+## The sound rendered by YuE2 (`--render yue2`, off by default)
+
+ComfyUI 0.50.0 brought the node `YuE2EncodeAceMusicFlashAudioCodes` (template `audio_ace_music_flash_yue2`): ACE still
+writes plan, score and the song's tokens, but YuE2's diffusion model and VAE turn them into sound. `--render yue2`
+does that with the YuE2 3B checkpoint of `yue2.py`; on an older server the script stops and says so. YuE2's licence
+applies to such a song as well (`yue2.md`).
+
+Measured 2026-12-30 on the four pieces of the first trial (same caption, lyrics, seed, score):
+
+- **Words** stayed complete (Whisper large-v3).
+- **No clipping** in three of four (true peak -0.7 / -0.8 / -1.7 dBTP instead of +0.75 / +0.26 / -1.05; the
+  instrumental still +0.3), about 1 LU quieter.
+- **Duller, not cleaner**: 2-3 dB less above 6 kHz, and the ear model (earshot, "professionally mixed and mastered")
+  put all four slightly BELOW the ACE-only pieces (z -1.8 ... -2.5 against -1.4 ... -1.8).
+- 20-39 s instead of 16-26 s per piece, 13.2 GB of VRAM instead of about 7.5.
+
+So the hoped-for better sound did not show in the numbers. It stays a switch to compare by ear; the default is ACE's
+own sound. Not tried: the 4.6B YuE2 as renderer, a whole song.
+
 ## Plan and score by hand
 
 ```
