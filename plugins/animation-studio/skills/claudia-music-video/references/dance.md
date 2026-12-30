@@ -34,6 +34,9 @@ at a time.
    dance track at 136 beats per minute") does not put her on the beat. Stage the dance so that it need not sit on the
    beat (romping in the rain instead of club dancing), and where the beat matters let the cut make it: short shots
    of 1-2 s cut into movement that is already running, placed on the beat.
+   With Muse a dance shot without singing can take the whole song as its sound and then comes close to the beat
+   (about 0.2 s off after 4 s) and stays natural; the drum stem alone or a Blender mannequin video are more exact
+   and more mechanical. The order and the numbers: ai-video `references/muse.md`, "Dance".
 7. **When it must be club or solo dancing:** small steps, feet under the body, the whole figure in the picture, and
    the sentence "it looks like someone really enjoying the music on her own, never like a workout or a stage show:
    feet under the body, small movements, nothing held". Written as a timed chain of four small things. These takes

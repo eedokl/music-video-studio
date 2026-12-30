@@ -205,6 +205,27 @@ sentence. A new prompt for one fault lost the pose and the acting the user liked
 - A group must be visible side by side from the start: people who hide each other in a doorway disappear.
 - A Blender dance as `--video-references` was judged much worse than a plain prompt.
   The same with a silent action scene [video]: "A rehearsal in 3D" below.
+- **A dance without singing, on the beat** [film, one shot of 6 s, four takes, steps measured against the beats;
+  one beat = 0.46 s]. Muse has a step tempo of its own, about 0.5 s, sung or not: the vocal holds the lips, not the
+  feet. Sung takes only seem to sit on the beat because they are short. The tighter the beat was forced, the more
+  mechanical the dance became, and the user took the natural take, not the exact one. So, in this order:
+  1. **Default: the whole song as @Audio1** (the mix, not the vocal stem; `"vocals"` of the work file points to the
+     song, `"pre": 0`, `--times-ok`), with "The music from @Audio1 plays loudly on the dance place, and everybody
+     dances exactly on its beat: one small hop for every drum beat of @Audio1 ... Nobody sings and nobody speaks: all
+     lips are closed or laughing, also when a voice is heard in the music." Step every 0.50 s, about 0.2 s behind
+     after 4 s, which the user did not notice; a real step with swing and a way forward. Lay the first landing on a
+     beat in the edit. A silent take with the tempo only in words ("about two steps a second") came 26 % slow.
+  2. **Option, when that does not fit at all: the drum stem alone as @Audio1.** Step every 0.47 s, a constant lag of
+     about 0.1 s that the edit takes out, hardly any drift. But the dancers only bobbed on the spot with both feet
+     on the ground, which the user read as stomping.
+  3. **Exception: a Blender mannequin video as `--video-references`** (grey figures that land exactly on the beats,
+     large in the frame; "Use @Video1 only for the timing and the step of the hops, not for the look, the place, the
+     light or the camera"). Every landing within 0.03 s of the beat and the picture unharmed, but Muse follows the
+     video very exactly, the size and stiffness of the move included, whatever the sentence says: the dancers
+     stomped like the mannequins. What the mannequins do is what you get, so this costs the good movement; if it
+     must be used, animate a small soft step that travels, not a knee lift on every beat.
+  Do not speed a take up to reach the beat for a drift of this size. `muse.py` sends no video reference: add
+  `--video-references` to the call yourself.
 - Four solos in 8 s worked with one good still and four windows.
 - Short dress and fast turns: write "the white skirt always falls smoothly over her thighs", and give the hands something to do
   ("snaps the fingers of both hands at the height of her shoulders").
